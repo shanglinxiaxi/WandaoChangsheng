@@ -91,9 +91,15 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 people[person.Id] = person with { Active = false, Energy = 0 };
                 if (home is not null && home.Population > 0)
                 {
-                    var child = ageYears < 16 ? 1 : 0;
-                    var elder = ageYears >= 65 ? 1 : 0;
-                    var adult = child == 0 && elder == 0 ? 1 : 0;
+                    var child = ageYears < 16 && home.ChildCount > 0 ? 1 : 0;
+                    var elder = ageYears >= 65 && home.ElderCount > 0 ? 1 : 0;
+                    var adult = ageYears is >= 16 and < 65 && home.AdultCount > 0 ? 1 : 0;
+                    if (child + adult + elder == 0)
+                    {
+                        if (home.AdultCount >= home.ChildCount && home.AdultCount >= home.ElderCount) adult = 1;
+                        else if (home.ChildCount >= home.ElderCount) child = 1;
+                        else elder = 1;
+                    }
                     households[home.Id] = home with
                     {
                         Population = Math.Max(0, home.Population - 1),
