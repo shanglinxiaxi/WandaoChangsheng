@@ -2,6 +2,8 @@
 
 import 'dart:convert';
 
+import 'valley_world_engine.dart';
+
 enum SocietyRole { farmer, merchant, carrier, official }
 enum SocietyAction { harvest, store, transport, trade, assessTax, relief, rest, migrate, splitHousehold, transferLand }
 enum ValleySeason { spring, summer, autumn, winter }
