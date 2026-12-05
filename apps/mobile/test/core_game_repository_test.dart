@@ -216,7 +216,7 @@ void main() {
   test('database schema upgrade preserves existing inventory and sign-in data', () async {
     final db = await database.database;
     final version = await db.getVersion();
-    expect(version, 4);
+    expect(version, 5);
     final tables = await db.rawQuery(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
     );
