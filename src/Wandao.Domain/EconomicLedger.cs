@@ -80,6 +80,12 @@ public sealed record EconomicLeaseSettlementResult(
     IReadOnlyList<LandLeaseContract> Leases,
     IReadOnlyList<string> SettlementSummaries);
 
+public sealed record EconomicDebtSettlementResult(
+    IReadOnlyList<EconomicAccount> Accounts,
+    IReadOnlyList<EconomicLedgerEntry> Entries,
+    IReadOnlyList<EconomicDebtContract> Debts,
+    IReadOnlyList<string> SettlementSummaries);
+
 /// <summary>
 /// Double-entry cash ledger. Every transfer debits one account and credits another by
 /// the same amount; no operation can mint or destroy currency.
@@ -293,6 +299,87 @@ public static class EconomicLedgerEngine
             workingAccounts.AsReadOnly(),
             workingEntries.AsReadOnly(),
             updatedLeases.AsReadOnly(),
+            summaries.AsReadOnly());
+    }
+
+    public static EconomicDebtSettlementResult AccrueAndSettleDebts(
+        IReadOnlyList<EconomicAccount> accounts,
+        IReadOnlyList<EconomicLedgerEntry> entries,
+        IReadOnlyList<EconomicDebtContract> debts,
+        int day)
+    {
+        const long annualDenominator = 3_600_000;
+        var workingAccounts = accounts.ToList();
+        var workingEntries = entries.ToList();
+        var updatedDebts = new List<EconomicDebtContract>(debts.Count);
+        var summaries = new List<string>();
+
+        foreach (var debt in debts.OrderBy(item => item.Id, StringComparer.Ordinal))
+        {
+            if (!debt.Active)
+            {
+                updatedDebts.Add(debt);
+                continue;
+            }
+            if (day < debt.LastAccruedDay)
+                throw new InvalidOperationException("债务计息日期不能倒退：" + debt.Id);
+
+            var elapsedDays = day - debt.LastAccruedDay;
+            var numerator = (System.Numerics.BigInteger)debt.PrincipalOutstanding *
+                debt.AnnualInterestBasisPoints * elapsedDays + debt.InterestRemainder;
+            var interest = numerator / annualDenominator;
+            var remainder = numerator % annualDenominator;
+            if (interest > long.MaxValue)
+                throw new OverflowException("债务利息超出可表示范围：" + debt.Id);
+            var accruedInterest = checked(debt.AccruedInterest + (long)interest);
+            var accrued = debt with
+            {
+                LastAccruedDay = day,
+                AccruedInterest = accruedInterest,
+                InterestRemainder = (long)remainder
+            };
+
+            if (day < debt.DueDay)
+            {
+                updatedDebts.Add(accrued);
+                continue;
+            }
+
+            var amountDue = checked(accrued.PrincipalOutstanding + accrued.AccruedInterest);
+            if (amountDue == 0)
+            {
+                updatedDebts.Add(accrued with { Active = false });
+                continue;
+            }
+
+            var transfer = Transfer(workingAccounts, workingEntries,
+                $"debt:{debt.Id}:repayment:{day}", day,
+                debt.BorrowerAccountId, debt.LenderAccountId, amountDue,
+                "debt_repayment", debt.Id);
+            if (transfer.Success)
+            {
+                workingAccounts = transfer.Accounts.ToList();
+                workingEntries = transfer.Entries.ToList();
+                updatedDebts.Add(accrued with
+                {
+                    PrincipalOutstanding = 0,
+                    AccruedInterest = 0,
+                    InterestRemainder = 0,
+                    Active = false
+                });
+                summaries.Add($"债务 {debt.Id} 已偿还本息 {amountDue}");
+            }
+            else
+            {
+                updatedDebts.Add(accrued);
+                summaries.Add($"债务 {debt.Id} 到期未能偿还，继续计入欠款 {amountDue}");
+            }
+        }
+
+        return new EconomicDebtSettlementResult(
+            workingAccounts.AsReadOnly(),
+            workingEntries.AsReadOnly(),
+            updatedDebts.AsReadOnly(),
             summaries.AsReadOnly());
     }
 
