@@ -16,7 +16,7 @@ void main() {
     final indus = ArchiveLibrary.books.singleWhere(
       (book) => book.id == 'indus_script',
     );
-    expect(indus.summary, contains('尚未'));
+    expect(indus.summary, contains('尚无学界共识'));
     expect(indus.gameUse, contains('不生成伪造'));
   });
 
