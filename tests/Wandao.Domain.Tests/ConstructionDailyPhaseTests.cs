@@ -157,7 +157,7 @@ public sealed class ConstructionDailyPhaseTests
 
         Assert.Equal(11, next.ProjectItems.Single().Progress);
         Assert.Equal(0, initial.ProjectItems.Single().Progress);
-        Assert.Equal(0, next.EconomicLedgerItems.Count);
+        Assert.Empty(next.EconomicLedgerItems);
     }
 
     [Fact]
