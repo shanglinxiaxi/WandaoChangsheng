@@ -535,9 +535,7 @@ ${book.gameUse}'),
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(doctrine.name),
-                  subtitle: Text('${doctrine.principle}
-得：${doctrine.benefit}
-失：${doctrine.cost}'),
+                  subtitle: Text('${doctrine.principle}\n得：${doctrine.benefit}\n失：${doctrine.cost}'),
                   isThreeLine: true,
                 );
               }).toList(),
@@ -553,9 +551,7 @@ ${book.gameUse}'),
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(era.name),
-                  subtitle: Text('${era.periodLabel}
-${era.development}
-知识遗产：${era.knowledgeLegacy}'),
+                  subtitle: Text('${era.periodLabel}\n${era.development}\n知识遗产：${era.knowledgeLegacy}'),
                   isThreeLine: true,
                 );
               }).toList(),
@@ -571,9 +567,7 @@ ${era.development}
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(era.name),
-                  subtitle: Text('${era.periodLabel}
-${era.development}
-史料边界：${era.confidenceNote}'),
+                  subtitle: Text('${era.periodLabel}\n${era.development}\n史料边界：${era.confidenceNote}'),
                   isThreeLine: true,
                 );
               }).toList(),
