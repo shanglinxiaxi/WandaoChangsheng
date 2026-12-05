@@ -260,9 +260,16 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 people.TryGetValue(profile.PersonId, out var person) && person.Active &&
                 person.RegionId == region.Id && profile.Health >= 20);
 
-            if (region.TreasuryAccountId is not null &&
-                accounts.Any(account => account.Id == region.TreasuryAccountId && account.Active))
+            var treasury = region.TreasuryAccountId is null ? null :
+                accounts.FirstOrDefault(account => account.Id == region.TreasuryAccountId && account.Active);
+            if (treasury is not null)
             {
+                var availablePayroll = Math.Max(0m,
+                    (decimal)treasury.Balance + treasury.CreditLimit -
+                    contracts.Where(contract => contract.Active &&
+                        contract.EmployerAccountId == treasury.Id)
+                        .Sum(contract => (decimal)contract.DailyWage));
+                var dailyWage = Math.Max(1, region.WageIndex / 10);
                 var alreadyEmployed = contracts.Where(contract => contract.Active)
                     .Select(contract => contract.PersonId).ToHashSet(StringComparer.Ordinal);
                 var roleDemand = new Dictionary<SocietyRole, int>
@@ -300,13 +307,15 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                         .Take(vacanciesForRole).ToArray();
                     foreach (var candidate in candidates)
                     {
+                        if (availablePayroll < dailyWage) break;
                         var worker = people[candidate.PersonId];
                         var skill = PrimarySkill(worker);
                         var contractId = $"employment:{worker.Id}:{day}";
                         if (contracts.Any(contract => contract.Id == contractId)) continue;
                         contracts.Add(new EmploymentContract(
                             contractId, worker.Id, region.Id, region.TreasuryAccountId,
-                            Math.Max(1, region.WageIndex / 10), skill, day));
+                            dailyWage, skill, day));
+                        availablePayroll -= dailyWage;
                         profiles[worker.Id] = candidate with { Employment = EmploymentStatus.Employed };
                         people[worker.Id] = worker with { Role = role };
                         alreadyEmployed.Add(worker.Id);
