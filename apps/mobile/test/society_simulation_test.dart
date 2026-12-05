@@ -222,7 +222,8 @@ void main() {
     expect(households.firstWhere((h) => h.id == 'a').grain, 177);
     expect(households.firstWhere((h) => h.id == 'b').grain, 118);
     final ledger = await repository.loadValleyLedger();
-    expect(ledger.any((row) => row['action_id'] == 'coupled-tax-tick' && row['resource'] == 'society:household:a:grain' && row['delta'] == -63), isTrue);
+    expect(ledger.any((row) => row['action_id'] == 'coupled-tax-tick' && row['resource'] == 'society:household:a:grain' && row['delta'] == -60), isTrue);
+    expect(ledger.any((row) => row['action_id'] == 'coupled-tax-tick' && row['resource'] == 'society:household:a:grain:action' && row['delta'] == -3), isTrue);
     expect(result.valley.state.grain, region.warehouse);
     expect(result.valley.state.order, region.order);
   });
@@ -246,6 +247,9 @@ void main() {
     expect(region.treasury, 85);
     expect(region.order, 70);
     expect(result.society.state.households.single.grain, 100);
+    final ledger = await repository.loadValleyLedger();
+    expect(ledger.any((row) => row['action_id'] == 'coupled-relief-tick' && row['resource'] == 'society:household:h:grain:action' && row['delta'] == 10), isTrue);
+    expect(ledger.any((row) => row['action_id'] == 'coupled-relief-tick' && row['resource'] == 'society:household:h:grain' && row['delta'] == -10), isTrue);
     expect(result.valley.state.order, region.order);
   });
 
