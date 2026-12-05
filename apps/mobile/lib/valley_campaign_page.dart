@@ -50,12 +50,13 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         society = _initialSociety(state);
       }
       var integrated = await _repository.loadIntegratedWorldState();
-      if (integrated.land.isEmpty && integrated.stocks.isEmpty) {
-        integrated = _initialIntegratedWorld(state, society);
+      if (integrated.map.nodes.isEmpty) {
+        integrated = _upgradeLegacyWorldMap(integrated, state, society);
         await _repository.saveIntegratedWorldState(integrated);
       } else {
         society = integrated.society;
       }
+      society = integrated.society;
       if (!mounted) return;
       setState(() {
         _state = state;
@@ -306,6 +307,83 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       ),
     ],
   );
+
+  IntegratedWorldState _upgradeLegacyWorldMap(
+    IntegratedWorldState current,
+    ValleyWorldState valley,
+    SocietyWorldState legacySociety,
+  ) {
+    final seed = _initialIntegratedWorld(valley, _initialSociety(valley));
+    final baseSociety = current.society.regions.isEmpty
+        ? legacySociety
+        : current.society;
+    final people = [...baseSociety.people];
+    final personIds = people.map((person) => person.id).toSet();
+    people.addAll(seed.society.people.where((person) => personIds.add(person.id)));
+    final households = [...baseSociety.households];
+    final householdIds = households.map((home) => home.id).toSet();
+    households.addAll(seed.society.households.where((home) => householdIds.add(home.id)));
+    final regions = [...baseSociety.regions];
+    final regionIds = regions.map((region) => region.id).toSet();
+    regions.addAll(seed.society.regions.where((region) => regionIds.add(region.id)));
+    final mergedSociety = SocietyWorldState(
+      day: baseSociety.day,
+      people: people,
+      households: households,
+      regions: regions,
+      tasks: baseSociety.tasks,
+      completedTaskIds: baseSociety.completedTaskIds,
+      weatherSeed: baseSociety.weatherSeed,
+      taxCost: baseSociety.taxCost,
+      version: baseSociety.version,
+      couplingVersion: baseSociety.couplingVersion,
+    );
+
+    final land = [...current.land];
+    final landIds = land.map((parcel) => parcel.id).toSet();
+    land.addAll(seed.land.where((parcel) => landIds.add(parcel.id)));
+    final stocks = [...current.stocks];
+    final stockRegions = stocks.map((stock) => stock.regionId).toSet();
+    stocks.addAll(seed.stocks.where((stock) => stockRegions.add(stock.regionId)));
+    final health = [...current.health];
+    final healthHouseholds = health.map((record) => record.householdId).toSet();
+    health.addAll(seed.health.where((record) => healthHouseholds.add(record.householdId)));
+    final contractors = [...current.contractors];
+    final contractorIds = contractors.map((item) => item.id).toSet();
+    contractors.addAll(seed.contractors.where((item) => contractorIds.add(item.id)));
+
+    final mapNodes = [...seed.map.nodes];
+    final mappedRegions = mapNodes.map((node) => node.regionId).toSet();
+    for (var index = 0; index < regions.length; index++) {
+      final region = regions[index];
+      if (!mappedRegions.add(region.id)) continue;
+      mapNodes.add(WorldMapNode(
+        id: 'node-${region.id}',
+        regionId: region.id,
+        name: region.name,
+        x: 8 + (index * 17) % 84,
+        y: 8 + (index * 29) % 84,
+        terrain: WorldTerrain.plains,
+      ));
+    }
+    return IntegratedWorldState(
+      society: mergedSociety,
+      land: land,
+      buildings: current.buildings,
+      projects: current.projects,
+      stocks: stocks,
+      health: health,
+      contractors: contractors,
+      events: current.events,
+      schemaVersion: current.schemaVersion,
+      map: WorldMapState(
+        width: seed.map.width,
+        height: seed.map.height,
+        nodes: mapNodes,
+        routes: seed.map.routes,
+      ),
+    );
+  }
 
   Future<void> _scheduleSocietyTask(
     SocietyAction action,
