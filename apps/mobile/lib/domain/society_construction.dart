@@ -228,6 +228,7 @@ class SocietyConstructionEngine {
         .where((building) => building.regionId == context.regionId)
         .map((building) => building.type)
         .toSet();
+    if (completed.contains(type)) throw StateError('该地区已存在此类建筑，需走扩建或升级流程');
     final missing = blueprint.prerequisites.difference(completed);
     if (missing.isNotEmpty) {
       throw StateError('缺少前置建筑：${missing.map((item) => item.name).join(',')}');
@@ -300,14 +301,23 @@ class SocietyConstructionEngine {
   SocietyConstructionProject advance(
     SocietyConstructionProject project, {
     required int availableLabor,
-    required int constructionSkill,
-    required int engineeringSkill,
+    required Map<SocietySkill, int> workerSkills,
   }) {
-    if (availableLabor <= 0) throw StateError('没有可用劳动力，工程停工');
     final blueprint = quote(project.type);
-    final skill = project.delegated ? project.contractorSkill : constructionSkill + engineeringSkill;
-    final minimum = blueprint.minimumSkills.values.fold<int>(0, (sum, value) => sum + value);
-    if (skill < minimum) throw StateError('施工技能不足，工程不能推进');
+    if (availableLabor < blueprint.minimumLabor) {
+      throw StateError('施工劳动力不足，工程停工');
+    }
+    var skill = project.contractorSkill;
+    if (!project.delegated) {
+      skill = 0;
+      for (final requirement in blueprint.minimumSkills.entries) {
+        final actual = workerSkills[requirement.key] ?? 0;
+        if (actual < requirement.value) {
+          throw StateError('施工技能不足：${requirement.key.name}');
+        }
+        skill += actual;
+      }
+    }
     final laborFactor = (availableLabor ~/ blueprint.minimumLabor).clamp(1, 3).toInt();
     final progress = project.progress + (10 + skill ~/ 3) * laborFactor;
     return project.copyWith(progress: progress.clamp(0, 100).toInt());
