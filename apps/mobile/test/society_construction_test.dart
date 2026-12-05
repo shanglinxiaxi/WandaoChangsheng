@@ -209,6 +209,39 @@ void main() {
     );
   });
 
+  test('building upgrade is bounded by labor construction skill materials and treasury', () {
+    const building = SocietyBuilding(
+      id: 'granary-1',
+      regionId: 'river',
+      type: SocietyBuildingType.granary,
+      level: 1,
+      condition: 80,
+    );
+    final result = engine.upgrade(
+      building,
+      availableLabor: 5,
+      constructionSkill: 5,
+      treasury: 100,
+      materials: const {'timber': 50, 'stone': 30},
+    );
+    expect(result.building.level, 2);
+    expect(result.building.condition, 80);
+    expect(result.materialsAfter['timber'], 30);
+    expect(result.materialsAfter['stone'], 20);
+    expect(result.treasuryAfter, 90);
+    expect(engine.shouldMaintain(result.building), isFalse);
+    expect(
+      () => engine.upgrade(
+        building,
+        availableLabor: 1,
+        constructionSkill: 5,
+        treasury: 100,
+        materials: const {'timber': 50, 'stone': 30},
+      ),
+      throwsA(isA<StateError>()),
+    );
+  });
+
   test('repair restores condition while consuming real materials and treasury', () {
     const building = SocietyBuilding(
       id: 'old-wall',
