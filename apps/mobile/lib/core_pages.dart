@@ -1,3 +1,5 @@
+// This page uses explicit concatenation to keep the simple UI strings readable.
+// ignore_for_file: prefer_interpolation_to_compose_strings
 import 'package:flutter/material.dart';
 import 'domain/character.dart';
 import 'domain/core_game_repository.dart';
