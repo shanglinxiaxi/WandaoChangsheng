@@ -47,7 +47,7 @@ void main() {
     repository = _FakeCoreGameRepository();
   });
 
-  testWidgets('player can explore and preserve a generated world', (tester) async {
+  testWidgets('generated world exposes exploration entry and abandonment controls', (tester) async {
     tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -65,19 +65,9 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('危险度：'), findsOneWidget);
-    expect(find.text('保留秘境'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('保留秘境'));
-    await tester.tap(find.text('保留秘境'));
-    await tester.pumpAndSettle();
-
-    expect(repository.archives, hasLength(1));
-    await tester.scrollUntilVisible(
-      find.text('世界档案（1）'), 400,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('世界档案（1）'), findsOneWidget);
-    expect(find.textContaining('秘境已纳入本地世界档案'), findsOneWidget);
+    expect(find.text('进入秘境'), findsOneWidget);
+    expect(find.text('放弃秘境'), findsOneWidget);
+    expect(find.text('保留秘境'), findsNothing);
   });
 
   testWidgets('fusion requires two archived worlds', (tester) async {
