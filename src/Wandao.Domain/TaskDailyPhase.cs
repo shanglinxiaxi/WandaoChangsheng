@@ -22,11 +22,13 @@ public sealed class TaskDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldStat
 
         var assignments = snapshot.TaskAssignmentItems.ToList();
         var alreadyAssigned = assignments
-            .Where(item => item.Status == TaskAssignmentStatus.Assigned)
+            .Where(item => item.Status == TaskAssignmentStatus.Assigned &&
+                item.AssignedDay == context.Day.Value)
             .Select(item => item.TaskId)
             .ToHashSet(StringComparer.Ordinal);
         var occupiedActors = assignments
-            .Where(item => item.Status == TaskAssignmentStatus.Assigned)
+            .Where(item => item.Status == TaskAssignmentStatus.Assigned &&
+                item.AssignedDay == context.Day.Value)
             .SelectMany(item => item.ActorIds)
             .ToHashSet(StringComparer.Ordinal);
 
