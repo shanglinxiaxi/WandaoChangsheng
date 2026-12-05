@@ -1,100 +1,47 @@
-import 'dart:convert';
-
-import 'package:shared_preferences/shared_preferences.dart';
-
+import 'game_inventory_repository.dart';
 import 'sign_in_milestone.dart';
 import 'sign_in_service.dart';
 import 'sign_in_state.dart';
+import 'sqlite_sign_in_repository.dart';
 
 class SignInSnapshot {
   const SignInSnapshot({required this.state, required this.inventory});
-
   final SignInState state;
   final Map<String, int> inventory;
 }
 
-/// Offline persistence using one serialized snapshot key. Sign-in claims and
-/// reward inventory are encoded together and committed by one setString call,
-/// preventing the app from recording a claim without its matching inventory
-/// update. This is local consistency, not protection against save-file edits.
+/// Facade over the shared SQLite game database. Sign-in claims and inventory
+/// grants are committed in one SQLite transaction with an idempotency ledger.
 class SignInLocalStore {
-  SignInLocalStore({SharedPreferencesAsync? preferences})
-      : _preferences = preferences ?? SharedPreferencesAsync();
+  SignInLocalStore({SqliteSignInRepository? repository,
+    GameInventoryRepository? inventory})
+      : _repository = repository ?? SqliteSignInRepository(),
+        _inventory = inventory ?? GameInventoryRepository();
 
-  static const _storageKey = 'wandao.sign_in.snapshot.v1';
-  final SharedPreferencesAsync _preferences;
-  final _service = const SignInService();
+  final SqliteSignInRepository _repository;
+  final GameInventoryRepository _inventory;
 
   Future<SignInSnapshot> load() async {
-    final raw = await _preferences.getString(_storageKey);
-    if (raw == null || raw.isEmpty) {
-      return const SignInSnapshot(state: SignInState(), inventory: {});
-    }
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, dynamic>) {
-        throw const FormatException('Invalid sign-in snapshot root');
-      }
-      final stateJson = decoded['state'];
-      final inventoryJson = decoded['inventory'];
-      final inventory = <String, int>{};
-      if (inventoryJson is Map) {
-        for (final entry in inventoryJson.entries) {
-          if (entry.key is String && entry.value is int &&
-              (entry.value as int) >= 0) {
-            inventory[entry.key as String] = entry.value as int;
-          }
-        }
-      }
-      if (stateJson is! Map<String, dynamic>) {
-        throw const FormatException('Invalid sign-in state');
-      }
-      return SignInSnapshot(
-        state: SignInState.fromJson(stateJson),
-        inventory: inventory,
-      );
-    } on FormatException catch (error) {
-      // Never silently replace a damaged save with a fresh zero-day profile.
-      throw StateError('Sign-in save is unreadable: $error');
-    }
+    final state = await _repository.load();
+    final entries = await _inventory.load();
+    return SignInSnapshot(
+      state: state,
+      inventory: {for (final entry in entries) entry.item.id: entry.quantity},
+    );
   }
 
-  Future<SignInOutcome> signIn(DateTime now) async {
-    final current = await load();
-    final outcome = _service.signIn(current.state, now);
-    if (outcome.result == SignInResult.success) {
-      await _write(SignInSnapshot(
-        state: outcome.state,
-        inventory: current.inventory,
-      ));
-    }
-    return outcome;
-  }
+  Future<SignInOutcome> signIn(DateTime now) =>
+      _repository.signInAtomically(now);
 
   Future<SignInMilestone?> claim(String milestoneId) async {
-    final current = await load();
-    final claim = _service.claimMilestone(current.state, milestoneId);
+    final state = await _repository.load();
+    final claim = const SignInService().claimMilestone(state, milestoneId);
     final milestone = claim.milestone;
     if (milestone == null) return null;
-
-    final nextInventory = Map<String, int>.from(current.inventory);
-    nextInventory[milestone.rewardKey] =
-        (nextInventory[milestone.rewardKey] ?? 0) + milestone.quantity;
-
-    // Both changes are serialized into one snapshot before the single write.
-    await _write(SignInSnapshot(
-      state: claim.state,
-      inventory: nextInventory,
-    ));
-    return milestone;
-  }
-
-  Future<void> _write(SignInSnapshot snapshot) async {
-    final payload = jsonEncode({
-      'schemaVersion': 1,
-      'state': snapshot.state.toJson(),
-      'inventory': snapshot.inventory,
-    });
-    await _preferences.setString(_storageKey, payload);
+    final committed = await _repository.commitMilestoneClaim(
+      updatedState: claim.state,
+      milestone: milestone,
+    );
+    return committed ? milestone : null;
   }
 }
