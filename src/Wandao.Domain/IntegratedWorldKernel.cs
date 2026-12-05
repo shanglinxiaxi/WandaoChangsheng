@@ -83,6 +83,84 @@ public sealed class IntegratedWorldKernel
         });
     }
 
+    /// <summary>Registers a resting market order through the unified world transaction.</summary>
+    public WorldKernelResult<IntegratedWorldState> PlaceMarketOrder(
+        string transactionId,
+        long expectedRevision,
+        WorldDay day,
+        MarketOrder order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
+        {
+            if (string.IsNullOrWhiteSpace(order.Id) ||
+                candidate.MarketOrderItems.Any(existing => existing.Id == order.Id) ||
+                order.CreatedDay != day.Value || order.Quantity <= 0 ||
+                order.RemainingQuantity != order.Quantity || !order.Active ||
+                !candidate.Society.Regions.Any(region => region.Id == order.RegionId) ||
+                !candidate.EconomicAccountItems.Any(account => account.Id == order.AccountId && account.Active))
+                throw new InvalidOperationException("市场订单参数无效、账户不可用或订单编号重复");
+
+            var next = candidate with
+            {
+                MarketOrders = candidate.MarketOrderItems.Append(order).ToArray()
+            };
+            var eventId = "market-order:" + order.Id;
+            var worldEvent = new WorldEvent(
+                eventId, day, "market_order_placed", order.Id,
+                $"账户 {order.AccountId} 挂单 {order.Side} {order.CommodityId} 数量 {order.Quantity}");
+            next = next with
+            {
+                Events = next.EventItems.Append(new WorldEventRecord(
+                    eventId, day.Value, worldEvent.EventType, worldEvent.Payload, order.Id)).ToArray()
+            };
+            return (next, (IReadOnlyList<WorldEvent>)[worldEvent]);
+        });
+    }
+
+    /// <summary>Registers a land lease whose rent is settled by the daily economy phase.</summary>
+    public WorldKernelResult<IntegratedWorldState> RegisterLandLease(
+        string transactionId,
+        long expectedRevision,
+        WorldDay day,
+        LandLeaseContract lease)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
+        {
+            if (string.IsNullOrWhiteSpace(lease.Id) ||
+                candidate.LandLeaseItems.Any(existing => existing.Id == lease.Id) ||
+                !candidate.LandItems.Any(parcel => parcel.Id == lease.ParcelId) ||
+                lease.RentPerPeriod < 0 || lease.PeriodDays < 1 ||
+                lease.NextDueDay <= day.Value || lease.Arrears != 0 || !lease.Active)
+                throw new InvalidOperationException("土地租赁合同参数无效或编号重复");
+
+            var lessor = candidate.EconomicAccountItems.FirstOrDefault(account =>
+                account.Id == lease.LessorAccountId && account.Active);
+            var lessee = candidate.EconomicAccountItems.FirstOrDefault(account =>
+                account.Id == lease.LesseeAccountId && account.Active);
+            var parcel = candidate.LandItems.Single(x => x.Id == lease.ParcelId);
+            if (lessor is null || lessee is null || lessor.Id == lessee.Id ||
+                !StringComparer.Ordinal.Equals(lessor.OwnerId, parcel.OwnerId))
+                throw new InvalidOperationException("出租方账户必须对应地块登记权利人，且承租账户必须有效");
+
+            var next = candidate with
+            {
+                LandLeases = candidate.LandLeaseItems.Append(lease).ToArray()
+            };
+            var eventId = "land-lease:" + lease.Id;
+            var worldEvent = new WorldEvent(
+                eventId, day, "land_lease_registered", lease.Id,
+                $"地块 {lease.ParcelId} 已登记租赁合同 {lease.Id}");
+            next = next with
+            {
+                Events = next.EventItems.Append(new WorldEventRecord(
+                    eventId, day.Value, worldEvent.EventType, worldEvent.Payload, lease.Id)).ToArray()
+            };
+            return (next, (IReadOnlyList<WorldEvent>)[worldEvent]);
+        });
+    }
+
     /// <summary>
     /// Issues a loan by transferring lender cash to the borrower and recording the debt contract
     /// in the same atomic world transaction.
