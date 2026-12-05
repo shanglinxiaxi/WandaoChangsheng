@@ -1,42 +1,381 @@
 namespace Wandao.Domain;
 
 /// <summary>
-/// Deterministic task dependency and actor-dispatch phase.
-/// It owns only task assignment records; domain effects are left to their owning phases.
+/// Executes previously dispatched society tasks after all daily domain settlements.
+/// This is deliberately sequential: task effects must observe the same day's completed
+/// population, agriculture, economy, construction, governance and health results.
 /// </summary>
-public sealed class TaskDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldState>
+public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldState>
 {
     public string PhaseId => "tasks";
     public int Order => 7;
     public IReadOnlyList<string> DependsOn => ["cultivation"];
 
     public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
-        Propose(candidate, context).Apply(candidate);
+        ExecuteWithEvents(candidate, context).State;
 
-    public IWorldTickProposal<IntegratedWorldState> Propose(
-        IntegratedWorldState snapshot, WorldTickContext context)
+    public (IntegratedWorldState State, IReadOnlyList<WorldEvent> Events) ExecuteWithEvents(
+        IntegratedWorldState candidate, WorldTickContext context)
     {
-        var tasks = snapshot.Society.Tasks.ToDictionary(task => task.Id, StringComparer.Ordinal);
-        var completed = snapshot.Society.CompletedTaskIds.ToHashSet(StringComparer.Ordinal);
-        ValidateGraph(tasks, completed);
+        var people = candidate.Society.People.ToList();
+        var households = candidate.Society.Households.ToList();
+        var regions = candidate.Society.Regions.ToList();
+        var tasks = candidate.Society.Tasks.ToDictionary(task => task.Id, StringComparer.Ordinal);
+        var completed = candidate.Society.CompletedTaskIds.ToHashSet(StringComparer.Ordinal);
+        var assignments = candidate.TaskAssignmentItems.ToList();
+        var land = candidate.LandItems.ToList();
+        var health = candidate.HealthItems.ToList();
+        var accounts = candidate.EconomicAccountItems;
+        var ledger = candidate.EconomicLedgerItems;
+        var inventories = candidate.EconomicInventoryItems.ToList();
+        var eventRecords = candidate.EventItems.ToList();
+        var emitted = new List<WorldEvent>();
+        var occupied = new HashSet<string>(StringComparer.Ordinal);
 
-        var assignments = snapshot.TaskAssignmentItems.ToList();
-        var alreadyAssigned = assignments
-            .Where(item => item.Status == TaskAssignmentStatus.Assigned &&
-                item.AssignedDay == context.Day.Value)
-            .Select(item => item.TaskId)
-            .ToHashSet(StringComparer.Ordinal);
-        var occupiedActors = assignments
-            .Where(item => item.Status == TaskAssignmentStatus.Assigned &&
-                item.AssignedDay == context.Day.Value)
-            .SelectMany(item => item.ActorIds)
-            .ToHashSet(StringComparer.Ordinal);
+        int HouseholdIndex(string id) => households.FindIndex(item => item.Id == id);
+        int RegionIndex(string id) => regions.FindIndex(item => item.Id == id);
+        int PersonIndex(string id) => people.FindIndex(item => item.Id == id);
+        void Emit(SocietyTask task, string outcome, string type, string detail)
+        {
+            var id = $"tick:{context.TickId}:task:{task.Id}:{outcome}";
+            var item = new WorldEvent(id, context.Day, type, task.Id, detail);
+            emitted.Add(item);
+            eventRecords.Add(new WorldEventRecord(id, context.Day.Value, type, detail, task.Id));
+        }
+        void SetAssignment(int index, SocietyTaskAssignment value) => assignments[index] = value;
+        (int Children, int Adults, int Elders) SplitCohorts(Household home, int splitPopulation)
+        {
+            var children = Math.Clamp(home.ChildCount, 0, home.Population);
+            var elders = Math.Clamp(home.ElderCount, 0, home.Population - children);
+            var adults = home.Population - children - elders;
+            var groups = new[] { children, adults, elders };
+            var allocations = groups.Select(value =>
+                (int)((long)value * splitPopulation / Math.Max(1, home.Population))).ToArray();
+            var remaining = splitPopulation - allocations.Sum();
+            var remainders = groups.Select((value, index) => new
+            {
+                Index = index,
+                Remainder = (long)value * splitPopulation % Math.Max(1, home.Population)
+            }).OrderByDescending(item => item.Remainder).ThenBy(item => item.Index).ToArray();
+            foreach (var item in remainders)
+            {
+                if (remaining == 0) break;
+                if (allocations[item.Index] < groups[item.Index])
+                {
+                    allocations[item.Index]++;
+                    remaining--;
+                }
+            }
+            if (remaining != 0) throw new InvalidOperationException("家庭分户年龄结构分配失败");
+            return (allocations[0], allocations[1], allocations[2]);
+        }
+        bool TryExecute(SocietyTask task, out string reason, out bool permanent)
+        {
+            reason = string.Empty;
+            permanent = false;
+            var actors = task.ActorIds.Select(id => people.FirstOrDefault(person => person.Id == id)).ToArray();
+            if (actors.Any(person => person is null || !person.Active || person.Energy <= 0))
+            {
+                reason = "任务人员已离岗或精力不足";
+                return false;
+            }
 
-        foreach (var task in snapshot.Society.Tasks
+            var householdIndex = task.HouseholdId is null ? -1 : HouseholdIndex(task.HouseholdId);
+            var home = householdIndex < 0 ? null : households[householdIndex];
+            var regionIndex = RegionIndex(task.RegionId);
+            if (regionIndex < 0)
+            {
+                reason = "任务来源地区不存在";
+                permanent = true;
+                return false;
+            }
+            var region = regions[regionIndex];
+
+            switch (task.Action)
+            {
+                case SocietyAction.Rest:
+                    foreach (var actor in actors)
+                    {
+                        var index = PersonIndex(actor!.Id);
+                        people[index] = people[index] with
+                        {
+                            Energy = Math.Clamp(people[index].Energy + Math.Max(10, task.Amount * 10), 0, 100),
+                            Workload = Math.Max(0, people[index].Workload - task.Amount)
+                        };
+                    }
+                    break;
+
+                case SocietyAction.Harvest:
+                    if (home is null) { reason = "收获任务缺少家庭"; permanent = true; return false; }
+                    if (!actors.Any(actor => actor!.Role == SocietyRole.Farmer))
+                    { reason = "收获任务没有农户"; permanent = true; return false; }
+                    households[householdIndex] = home with
+                    {
+                        Grain = checked(home.Grain + task.Amount),
+                        LastHarvestDay = context.Day.Value
+                    };
+                    break;
+
+                case SocietyAction.Store:
+                    if (home is null) { reason = "入仓任务缺少家庭"; permanent = true; return false; }
+                    var storable = Math.Min(task.Amount,
+                        Math.Min(Math.Max(0, home.Grain - home.Population),
+                            Math.Max(0, region.Capacity - region.Warehouse)));
+                    if (storable <= 0) { reason = "家庭口粮储备或地区仓储容量不足"; return false; }
+                    households[householdIndex] = home with { Grain = home.Grain - storable };
+                    regions[regionIndex] = region with { Warehouse = region.Warehouse + storable };
+                    break;
+
+                case SocietyAction.Transport:
+                    if (string.IsNullOrWhiteSpace(task.TargetRegionId))
+                    { reason = "运输任务缺少目标地区"; permanent = true; return false; }
+                    var targetIndex = RegionIndex(task.TargetRegionId);
+                    if (targetIndex < 0 || targetIndex == regionIndex)
+                    { reason = "运输目标地区无效"; permanent = true; return false; }
+                    var target = regions[targetIndex];
+                    var moved = Math.Min(task.Amount,
+                        Math.Min(region.Warehouse, Math.Max(0, target.Capacity - target.Warehouse)));
+                    if (moved <= 0) { reason = "运输货物不足或目标仓储已满"; return false; }
+                    regions[regionIndex] = region with { Warehouse = region.Warehouse - moved };
+                    regions[targetIndex] = target with { Warehouse = target.Warehouse + moved };
+                    break;
+
+                case SocietyAction.Trade:
+                    if (string.IsNullOrWhiteSpace(task.CommodityId) ||
+                        task.BuyerAccountId is null || task.SellerAccountId is null || task.UnitPrice <= 0)
+                    { reason = "交易任务缺少商品、买卖账户或价格"; permanent = true; return false; }
+                    var sellerStockIndex = inventories.FindIndex(item =>
+                        item.AccountId == task.SellerAccountId && item.CommodityId == task.CommodityId);
+                    if (sellerStockIndex < 0 || inventories[sellerStockIndex].Quantity < task.Amount)
+                    { reason = "卖方商品库存不足"; return false; }
+                    long total;
+                    try { total = checked((long)task.Amount * task.UnitPrice); }
+                    catch (OverflowException) { reason = "交易金额溢出"; permanent = true; return false; }
+                    var transfer = EconomicLedgerEngine.Transfer(
+                        accounts, ledger, $"task:{task.Id}:trade:{context.Day.Value}",
+                        context.Day.Value, task.BuyerAccountId, task.SellerAccountId,
+                        total, "society_task_trade", task.Id);
+                    if (!transfer.Success) { reason = transfer.RejectionReason ?? "交易付款失败"; return false; }
+                    accounts = transfer.Accounts;
+                    ledger = transfer.Entries;
+                    inventories[sellerStockIndex] = inventories[sellerStockIndex] with
+                    {
+                        Quantity = inventories[sellerStockIndex].Quantity - task.Amount
+                    };
+                    var buyerStockIndex = inventories.FindIndex(item =>
+                        item.AccountId == task.BuyerAccountId && item.CommodityId == task.CommodityId);
+                    if (buyerStockIndex >= 0)
+                        inventories[buyerStockIndex] = inventories[buyerStockIndex] with
+                        {
+                            Quantity = checked(inventories[buyerStockIndex].Quantity + task.Amount)
+                        };
+                    else
+                        inventories.Add(new EconomicInventory(task.BuyerAccountId, task.CommodityId, task.Amount));
+                    break;
+
+                case SocietyAction.AssessTax:
+                case SocietyAction.Relief:
+                    if (home is null || home.EconomicAccountId is null || region.TreasuryAccountId is null)
+                    { reason = "税收或救济任务缺少家庭账户或地区财政账户"; permanent = true; return false; }
+                    var debit = task.Action == SocietyAction.AssessTax
+                        ? home.EconomicAccountId : region.TreasuryAccountId;
+                    var credit = task.Action == SocietyAction.AssessTax
+                        ? region.TreasuryAccountId : home.EconomicAccountId;
+                    var fiscal = EconomicLedgerEngine.Transfer(
+                        accounts, ledger, $"task:{task.Id}:fiscal:{context.Day.Value}",
+                        context.Day.Value, debit, credit, task.Amount,
+                        task.Action == SocietyAction.AssessTax ? "society_task_tax" : "society_task_relief",
+                        task.Id);
+                    if (!fiscal.Success) { reason = fiscal.RejectionReason ?? "财政结算失败"; return false; }
+                    accounts = fiscal.Accounts;
+                    ledger = fiscal.Entries;
+                    break;
+
+                case SocietyAction.Migrate:
+                    if (home is null || string.IsNullOrWhiteSpace(task.TargetRegionId) ||
+                        !candidate.Society.Regions.Any(item => item.Id == task.TargetRegionId) ||
+                        task.TargetRegionId == home.RegionId)
+                    { reason = "迁徙任务缺少有效家庭或目标地区"; permanent = true; return false; }
+                    households[householdIndex] = home with { RegionId = task.TargetRegionId };
+                    for (var index = 0; index < people.Count; index++)
+                        if (people[index].HouseholdId == home.Id)
+                            people[index] = people[index] with { RegionId = task.TargetRegionId };
+                    var healthIndex = health.FindIndex(item => item.HouseholdId == home.Id);
+                    if (healthIndex >= 0)
+                        health[healthIndex] = health[healthIndex] with
+                        {
+                            DiseaseBurden = Math.Clamp(health[healthIndex].DiseaseBurden + task.RouteDanger / 10, 0, 100)
+                        };
+                    break;
+
+                case SocietyAction.SplitHousehold:
+                    if (home is null) { reason = "分户任务缺少原家庭"; permanent = true; return false; }
+                    var newHouseholdId = task.NewHouseholdId ?? task.Id + ":household";
+                    if (households.Any(item => item.Id == newHouseholdId))
+                    { reason = "新家庭编号已经存在"; permanent = true; return false; }
+                    if (actors.Length == 0 || actors.Any(actor => actor!.HouseholdId != home.Id) ||
+                        actors.Length >= home.Population)
+                    { reason = "分户人员必须属于原家庭且分户后原家庭仍有人口"; permanent = true; return false; }
+                    var cohortSplit = SplitCohorts(home, actors.Length);
+                    var grainSplit = (int)((long)home.Grain * actors.Length / Math.Max(1, home.Population));
+                    households[householdIndex] = home with
+                    {
+                        Population = home.Population - actors.Length,
+                        Grain = home.Grain - grainSplit,
+                        ChildCount = home.ChildCount - cohortSplit.Children,
+                        AdultCount = home.AdultCount - cohortSplit.Adults,
+                        ElderCount = home.ElderCount - cohortSplit.Elders
+                    };
+                    var newHome = home with
+                    {
+                        Id = newHouseholdId,
+                        Population = actors.Length,
+                        Grain = grainSplit,
+                        Farmland = 0,
+                        CultivatedArea = 0,
+                        HasLandRight = false,
+                        LandQuality = 50,
+                        OwnerId = actors[0]!.Id,
+                        ChildCount = cohortSplit.Children,
+                        AdultCount = cohortSplit.Adults,
+                        ElderCount = cohortSplit.Elders,
+                        LastTaxDay = context.Day.Value,
+                        LastHarvestDay = 0,
+                        EconomicAccountId = null,
+                        ParentHouseholdId = home.Id
+                    };
+                    households.Add(newHome);
+                    foreach (var actor in actors)
+                    {
+                        var index = PersonIndex(actor!.Id);
+                        people[index] = people[index] with { HouseholdId = newHouseholdId };
+                    }
+                    var parentHealthIndex = health.FindIndex(item => item.HouseholdId == home.Id);
+                    if (parentHealthIndex >= 0)
+                        health.Add(health[parentHealthIndex] with { HouseholdId = newHouseholdId });
+                    break;
+
+                case SocietyAction.TransferLand:
+                    if (task.ParcelId is null || task.TargetOwnerId is null)
+                    { reason = "土地转让任务缺少地块或受让家庭"; permanent = true; return false; }
+                    var parcelIndex = land.FindIndex(item => item.Id == task.ParcelId);
+                    if (parcelIndex < 0 || !households.Any(item => item.Id == task.TargetOwnerId))
+                    { reason = "土地或受让家庭不存在"; permanent = true; return false; }
+                    if (land[parcelIndex].ReservedByProjectId is not null)
+                    { reason = "建设占用地块不能转让"; return false; }
+                    if (home is not null && land[parcelIndex].OwnerId != home.Id)
+                    { reason = "委托家庭不是地块登记权利人"; permanent = true; return false; }
+                    land[parcelIndex] = land[parcelIndex] with { OwnerId = task.TargetOwnerId };
+                    break;
+
+                case SocietyAction.TrainSkill:
+                    if (task.TrainingSkill is null || actors.Length < 2 ||
+                        actors[0]!.SkillRank(task.TrainingSkill.Value) < 1)
+                    { reason = "训练任务缺少合格师者或训练技能"; permanent = true; return false; }
+                    foreach (var actor in actors)
+                    {
+                        var index = PersonIndex(actor!.Id);
+                        var person = people[index];
+                        var skills = (person.Skills ?? new Dictionary<SocietySkill, int>())
+                            .ToDictionary(pair => pair.Key, pair => pair.Value);
+                        if (person.Id != actors[0]!.Id)
+                            skills[task.TrainingSkill.Value] = Math.Clamp(
+                                skills.GetValueOrDefault(task.TrainingSkill.Value) + task.Amount, 0, 100);
+                        people[index] = person with
+                        {
+                            Skills = skills,
+                            Energy = Math.Max(0, person.Energy - 2),
+                            Experience = checked(person.Experience + (person.Id == actors[0]!.Id ? 0 : task.Amount))
+                        };
+                    }
+                    break;
+
+                default:
+                    reason = "未实现的任务动作：" + task.Action;
+                    permanent = true;
+                    return false;
+            }
+
+            foreach (var actor in actors)
+            {
+                var index = PersonIndex(actor!.Id);
+                if (task.Action is not SocietyAction.Rest and not SocietyAction.TrainSkill)
+                    people[index] = people[index] with
+                    {
+                        Energy = Math.Max(0, people[index].Energy - Math.Max(1, task.RouteCost / 2 + 1)),
+                        Workload = checked(people[index].Workload + task.Amount)
+                    };
+            }
+            return true;
+        }
+
+        // Finish tasks assigned on an earlier day. New assignments never execute on their dispatch day.
+        for (var index = 0; index < assignments.Count; index++)
+        {
+            var assignment = assignments[index];
+            if (assignment.Status is not (TaskAssignmentStatus.Assigned or
+                TaskAssignmentStatus.InProgress or TaskAssignmentStatus.Deferred) ||
+                assignment.AssignedDay >= context.Day.Value)
+                continue;
+            if (!tasks.TryGetValue(assignment.TaskId, out var task) || completed.Contains(task.Id))
+                continue;
+
+            if (assignment.RemainingTravelDays > 1)
+            {
+                SetAssignment(index, assignment with
+                {
+                    Status = TaskAssignmentStatus.InProgress,
+                    RemainingTravelDays = assignment.RemainingTravelDays - 1,
+                    AssignedDay = context.Day.Value
+                });
+                foreach (var actorId in assignment.ActorIds) occupied.Add(actorId);
+                continue;
+            }
+
+            if (TryExecute(task, out var reason, out var permanent))
+            {
+                completed.Add(task.Id);
+                SetAssignment(index, assignment with
+                {
+                    Status = TaskAssignmentStatus.Completed,
+                    RemainingTravelDays = 0,
+                    Note = "执行完成",
+                    AttemptCount = checked(assignment.AttemptCount + 1)
+                });
+                Emit(task, "completed", "society_task_completed",
+                    $"任务 {task.Id} 已执行完成：{task.Action}");
+            }
+            else
+            {
+                SetAssignment(index, assignment with
+                {
+                    Status = permanent ? TaskAssignmentStatus.Failed : TaskAssignmentStatus.Deferred,
+                    RemainingTravelDays = 0,
+                    AssignedDay = context.Day.Value,
+                    Note = reason,
+                    AttemptCount = checked(assignment.AttemptCount + 1)
+                });
+                Emit(task, permanent ? "failed" : "deferred",
+                    permanent ? "society_task_failed" : "society_task_deferred",
+                    $"任务 {task.Id} 执行未完成：{reason}");
+            }
+        }
+
+        // Active travel and assignments reserve their actors for this day.
+        foreach (var assignment in assignments.Where(item =>
+            item.Status is TaskAssignmentStatus.Assigned or TaskAssignmentStatus.InProgress))
+            if (assignment.AssignedDay == context.Day.Value || assignment.RemainingTravelDays > 0)
+                foreach (var actorId in assignment.ActorIds) occupied.Add(actorId);
+
+        foreach (var task in candidate.Society.Tasks
             .OrderByDescending(item => item.Priority)
             .ThenBy(item => item.Id, StringComparer.Ordinal))
         {
-            if (completed.Contains(task.Id) || alreadyAssigned.Contains(task.Id))
+            if (completed.Contains(task.Id)) continue;
+            var existing = assignments.FindIndex(item => item.TaskId == task.Id);
+            if (existing >= 0 && assignments[existing].Status is
+                TaskAssignmentStatus.Assigned or TaskAssignmentStatus.InProgress or
+                TaskAssignmentStatus.Completed or TaskAssignmentStatus.Failed)
                 continue;
             if ((task.DependsOn ?? []).Any(dependency => !completed.Contains(dependency)))
                 continue;
@@ -44,34 +383,51 @@ public sealed class TaskDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldStat
                 task.Action == SocietyAction.TrainSkill && task.ActorIds.Count < 2 ||
                 task.Action == SocietyAction.TrainSkill && task.TrainingSkill is null)
                 continue;
-
-            var actors = task.ActorIds.Select(id => snapshot.Society.People.FirstOrDefault(person =>
+            var actors = task.ActorIds.Select(id => people.FirstOrDefault(person =>
                 person.Id == id && person.Active && person.RegionId == task.RegionId && person.Energy > 0))
                 .ToArray();
             if (actors.Any(person => person is null) ||
-                task.ActorIds.Any(occupiedActors.Contains))
-                continue;
-            var resolvedActors = actors.Cast<Person>().ToArray();
-            if (!RolesSatisfy(task.Action, resolvedActors))
+                task.ActorIds.Any(occupied.Contains) ||
+                !RolesSatisfy(task.Action, actors.Cast<Person>().ToArray()))
                 continue;
 
-            assignments.Add(new SocietyTaskAssignment(
-                task.Id, context.Day.Value, task.ActorIds.ToArray()));
-            alreadyAssigned.Add(task.Id);
-            foreach (var actorId in task.ActorIds) occupiedActors.Add(actorId);
+            var assignment = new SocietyTaskAssignment(
+                task.Id, context.Day.Value, task.ActorIds.ToArray(),
+                task.TravelDays > 0 ? TaskAssignmentStatus.InProgress : TaskAssignmentStatus.Assigned,
+                "已分派，等待下一日执行",
+                task.TravelDays, 0);
+            if (existing >= 0) assignments[existing] = assignment;
+            else assignments.Add(assignment);
+            foreach (var actorId in task.ActorIds) occupied.Add(actorId);
+            Emit(task, "assigned", "society_task_assigned",
+                $"任务 {task.Id} 已分派给 {string.Join(",", task.ActorIds)}");
         }
 
-        var proposedAssignments = assignments.ToArray();
-        return new WorldTickProposal<IntegratedWorldState>(current => current with
+        var next = candidate with
         {
-            TaskAssignments = proposedAssignments
-        });
+            Society = candidate.Society with
+            {
+                People = people.ToArray(),
+                Households = households.ToArray(),
+                Regions = regions.ToArray(),
+                CompletedTaskIds = completed.OrderBy(id => id, StringComparer.Ordinal).ToArray()
+            },
+            Land = land.ToArray(),
+            Health = health.ToArray(),
+            EconomicAccounts = accounts,
+            EconomicLedger = ledger,
+            EconomicInventories = inventories.ToArray(),
+            TaskAssignments = assignments.ToArray(),
+            Events = eventRecords.ToArray()
+        };
+        next = WorldTransactionEngine.SyncLand(next);
+        return (next, emitted.AsReadOnly());
     }
 
     public IReadOnlyList<WorldEvent> Events(WorldTickContext context) =>
     [
         new WorldEvent($"tick:{context.TickId}:tasks", context.Day,
-            "task_dispatch_settled", "tasks", "任务依赖与人员可用性检查完成，生成确定性分派记录")
+            "task_execution_settled", "tasks", "已完成任务执行、迁徙、分户、资源结算与新任务分派")
     ];
 
     private static bool RolesSatisfy(SocietyAction action, IReadOnlyList<Person> actors)
@@ -85,28 +441,5 @@ public sealed class TaskDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldStat
             _ => (SocietyRole?)null
         };
         return requiredRole is null || actors.Any(actor => actor.Role == requiredRole);
-    }
-
-    private static void ValidateGraph(
-        IReadOnlyDictionary<string, SocietyTask> tasks,
-        IReadOnlySet<string> completed)
-    {
-        var visiting = new HashSet<string>(StringComparer.Ordinal);
-        var visited = new HashSet<string>(StringComparer.Ordinal);
-        void Visit(string id)
-        {
-            if (completed.Contains(id) || visited.Contains(id)) return;
-            if (!tasks.TryGetValue(id, out var task))
-                throw new InvalidOperationException("任务依赖不存在且未完成：" + id);
-            if (!visiting.Add(id))
-                throw new InvalidOperationException("任务依赖存在循环：" + id);
-            foreach (var dependency in task.DependsOn ?? [])
-                Visit(dependency);
-            visiting.Remove(id);
-            visited.Add(id);
-        }
-
-        foreach (var id in tasks.Keys.OrderBy(value => value, StringComparer.Ordinal))
-            Visit(id);
     }
 }
