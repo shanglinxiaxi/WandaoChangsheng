@@ -253,6 +253,20 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         couplingVersion: state.couplingVersion,
       );
       await _repository.saveSocietyWorldState(updated);
+      final integrated = _integratedWorld;
+      if (integrated != null) {
+        _integratedWorld = IntegratedWorldState(
+          society: updated,
+          land: integrated.land,
+          buildings: integrated.buildings,
+          projects: integrated.projects,
+          stocks: integrated.stocks,
+          health: integrated.health,
+          contractors: integrated.contractors,
+          events: integrated.events,
+          schemaVersion: integrated.schemaVersion,
+        );
+      }
       if (mounted) {
         setState(() {
           _society = updated;
@@ -278,6 +292,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         action: ValleyActionType.advanceDay,
         actorId: state.actorId,
         initialSocietyState: society,
+        initialIntegratedState: _integratedWorld,
       );
       final ledger = result.ledger;
       final events = result.events;
@@ -285,6 +300,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       setState(() {
         _state = result.valley.state;
         _society = result.society.state;
+        _integratedWorld = result.integrated ?? _integratedWorld;
         _ledger = ledger;
         _events = events;
         _societyMessage = result.society.summaries.isEmpty
@@ -398,6 +414,8 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
                     const SizedBox(height: 16),
                     _buildSocietyPanel(),
                     const SizedBox(height: 12),
+                    _buildIntegratedWorldPanel(),
+                    const SizedBox(height: 12),
                     const Text('资源账本', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     if (_ledger.isEmpty)
                       const Text('尚无资源变动。')
@@ -419,7 +437,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
                           )),
                     const SizedBox(height: 16),
                     const Text(
-                      '规则边界：成功行动推进一天并消耗人物精力；失败行动不推进时间、不扣资源。当前已实现人口规模税粮、田间生产、仓储容量、运输成本、市场交易和赈济。尚未模拟家庭每日口粮、人口自然增长、季节天气和市场外部供需。',
+                      '规则边界：人口、土地、技能、建筑、教育、医疗、市场、财政和城防通过统一世界事务结算。建设失败不扣资源；委托建设也必须满足土地、前置建筑、合同、技能与劳动力条件。',
                       style: TextStyle(color: Colors.white60),
                     ),
                   ],
@@ -497,6 +515,20 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
                       couplingVersion: state.couplingVersion,
                     );
                     await _repository.saveSocietyWorldState(updated);
+                    final integrated = _integratedWorld;
+                    if (integrated != null) {
+                      _integratedWorld = IntegratedWorldState(
+                        society: updated,
+                        land: integrated.land,
+                        buildings: integrated.buildings,
+                        projects: integrated.projects,
+                        stocks: integrated.stocks,
+                        health: integrated.health,
+                        contractors: integrated.contractors,
+                        events: integrated.events,
+                        schemaVersion: integrated.schemaVersion,
+                      );
+                    }
                     if (mounted) {
                       setState(() {
                         _society = updated;
