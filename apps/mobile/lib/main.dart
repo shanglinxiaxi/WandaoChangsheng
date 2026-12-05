@@ -49,7 +49,6 @@ class _ChroniclePageState extends State<ChroniclePage> {
   final _generator = DungeonGenerator();
   final _forge = const DungeonForge();
   final List<Dungeon> _archives = [];
-  int _seed = 20261205;
   Dungeon? _current;
   String _message = '天地初开，万道未定。你在一处古老洞府中醒来。';
 
