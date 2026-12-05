@@ -1,0 +1,291 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wandao_changsheng/domain/society_construction.dart';
+import 'package:wandao_changsheng/domain/society_simulation.dart';
+import 'package:wandao_changsheng/domain/world_transaction_engine.dart';
+
+void main() {
+  const engine = WorldTransactionEngine();
+
+  test('land ownership, use and quality control agricultural production', () {
+    IntegratedWorldState make(int quality) => IntegratedWorldState(
+      society: const SocietyWorldState(
+        day: 90,
+        people: [SocietyPerson(id: 'farmer', name: '农户', role: SocietyRole.farmer)],
+        households: [
+          SocietyHousehold(id: 'family', regionId: 'river', grain: 100),
+        ],
+        regions: [SocietyRegion(id: 'river', name: '河谷')],
+        tasks: [
+          SocietyTask(
+            id: 'harvest',
+            action: SocietyAction.harvest,
+            actorIds: ['farmer'],
+            regionId: 'river',
+            householdId: 'family',
+          ),
+        ],
+      ),
+      land: [
+        WorldLandParcel(
+          id: 'field',
+          regionId: 'river',
+          area: 2,
+          quality: quality,
+          ownerId: 'family',
+          use: WorldLandUse.farmland,
+        ),
+      ],
+    );
+
+    final fertile = engine.execute(
+      initial: make(100),
+      transactionId: 'fertile-harvest',
+      intents: const [],
+    ).state.society.households.single.grain;
+    final poor = engine.execute(
+      initial: make(25),
+      transactionId: 'poor-harvest',
+      intents: const [],
+    ).state.society.households.single.grain;
+    expect(fertile, greaterThan(poor));
+
+    final nonFarm = IntegratedWorldState(
+      society: const SocietyWorldState(
+        day: 90,
+        people: [SocietyPerson(id: 'farmer', name: '农户', role: SocietyRole.farmer)],
+        households: [SocietyHousehold(id: 'family', regionId: 'river', grain: 100)],
+        regions: [SocietyRegion(id: 'river', name: '河谷')],
+        tasks: [
+          SocietyTask(id: 'harvest', action: SocietyAction.harvest,
+            actorIds: ['farmer'], regionId: 'river', householdId: 'family'),
+        ],
+      ),
+      land: [
+        const WorldLandParcel(
+          id: 'plot', regionId: 'river', area: 2, quality: 90,
+          ownerId: 'family', use: WorldLandUse.residential,
+        ),
+      ],
+    );
+    final noHarvest = engine.execute(
+      initial: nonFarm,
+      transactionId: 'residential-harvest',
+      intents: const [],
+    ).state;
+    expect(noHarvest.society.households.single.grain, 99);
+    expect(noHarvest.society.completedTaskIds, isNot(contains('harvest')));
+  });
+
+  test('self construction reserves land and commits material and treasury costs atomically', () {
+    final builder = const SocietyPerson(
+      id: 'builder', name: '工匠', role: SocietyRole.official,
+    ).allocateSkills({SocietySkill.construction.name: 3});
+    final initial = IntegratedWorldState(
+      society: SocietyWorldState(
+        people: [
+          builder,
+          const SocietyPerson(id: 'worker-2', name: '劳工乙', role: SocietyRole.farmer),
+          const SocietyPerson(id: 'worker-3', name: '劳工丙', role: SocietyRole.carrier),
+        ],
+        households: const [
+          SocietyHousehold(id: 'family', regionId: 'river', population: 10, grain: 100),
+        ],
+        regions: const [
+          SocietyRegion(id: 'river', name: '河谷', treasury: 100),
+        ],
+      ),
+      land: const [
+        WorldLandParcel(
+          id: 'site', regionId: 'river', area: 10, quality: 70,
+          ownerId: 'player', use: WorldLandUse.wilderness,
+        ),
+      ],
+      stocks: const [
+        WorldResourceStock(regionId: 'river', items: {'timber': 20, 'stone': 10}),
+      ],
+    );
+    final result = engine.execute(
+      initial: initial,
+      transactionId: 'build-granary',
+      advanceDay: false,
+      intents: const [
+        WorldIntent(
+          id: 'start-granary',
+          type: WorldIntentType.startConstruction,
+          regionId: 'river',
+          requesterId: 'player',
+          actorIds: ['builder', 'worker-2', 'worker-3'],
+          projectId: 'granary-project',
+          parcelId: 'site',
+          buildingType: SocietyBuildingType.granary,
+        ),
+      ],
+    ).state;
+    expect(result.projects.single.landParcelId, 'site');
+    expect(result.land.single.use, WorldLandUse.constructionSite);
+    expect(result.land.single.reservedByProjectId, 'granary-project');
+    expect(result.society.regions.single.treasury, 90);
+    expect(result.stocks.single.items['timber'], 0);
+    expect(result.stocks.single.items['stone'], 0);
+    expect(initial.society.regions.single.treasury, 100);
+    expect(initial.land.single.use, WorldLandUse.wilderness);
+  });
+
+  test('failed construction leaves the original state untouched', () {
+    final builder = const SocietyPerson(
+      id: 'builder', name: '工匠', role: SocietyRole.official,
+    ).allocateSkills({SocietySkill.construction.name: 3});
+    final initial = IntegratedWorldState(
+      society: SocietyWorldState(
+        people: [
+          builder,
+          const SocietyPerson(id: 'worker-2', name: '劳工乙', role: SocietyRole.farmer),
+          const SocietyPerson(id: 'worker-3', name: '劳工丙', role: SocietyRole.carrier),
+        ],
+        regions: const [SocietyRegion(id: 'river', name: '河谷', treasury: 100)],
+      ),
+      land: const [
+        WorldLandParcel(
+          id: 'site', regionId: 'river', area: 10, quality: 70,
+          ownerId: 'player', use: WorldLandUse.wilderness,
+        ),
+      ],
+      stocks: const [
+        WorldResourceStock(regionId: 'river', items: {'timber': 1, 'stone': 0}),
+      ],
+    );
+    expect(
+      () => engine.execute(
+        initial: initial,
+        transactionId: 'failed-build',
+        advanceDay: false,
+        intents: const [
+          WorldIntent(
+            id: 'start-granary',
+            type: WorldIntentType.startConstruction,
+            regionId: 'river',
+            requesterId: 'player',
+            actorIds: ['builder', 'worker-2', 'worker-3'],
+            projectId: 'granary-project',
+            parcelId: 'site',
+            buildingType: SocietyBuildingType.granary,
+          ),
+        ],
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(initial.society.regions.single.treasury, 100);
+    expect(initial.land.single.use, WorldLandUse.wilderness);
+    expect(initial.projects, isEmpty);
+  });
+
+  test('training is deferred until a suitable academy or workshop exists', () {
+    final mentor = const SocietyPerson(
+      id: 'mentor', name: '导师', role: SocietyRole.official,
+    ).allocateSkills({SocietySkill.agriculture.name: 3});
+    const learner = SocietyPerson(id: 'learner', name: '学徒', role: SocietyRole.farmer);
+    IntegratedWorldState make(List<SocietyBuilding> buildings) => IntegratedWorldState(
+      society: SocietyWorldState(
+        people: [mentor, learner],
+        regions: const [SocietyRegion(id: 'river', name: '河谷', treasury: 20)],
+        tasks: const [
+          SocietyTask(
+            id: 'agri-training',
+            action: SocietyAction.trainSkill,
+            actorIds: ['mentor', 'learner'],
+            regionId: 'river',
+            trainingSkill: SocietySkill.agriculture,
+          ),
+        ],
+      ),
+      buildings: buildings,
+    );
+
+    final blocked = engine.execute(
+      initial: make(const []),
+      transactionId: 'training-blocked',
+    ).state;
+    expect(blocked.society.people.last.skillRank(SocietySkill.agriculture), 0);
+    expect(blocked.society.tasks.map((task) => task.id), contains('agri-training'));
+
+    final trained = engine.execute(
+      initial: make(const [
+        SocietyBuilding(
+          id: 'academy', regionId: 'river',
+          type: SocietyBuildingType.academy,
+        ),
+      ]),
+      transactionId: 'training-enabled',
+    ).state;
+    expect(trained.society.people.last.skillRank(SocietySkill.agriculture), 1);
+    expect(trained.society.completedTaskIds, contains('agri-training'));
+  });
+
+  test('disease burden affects health, population and regional labor capacity', () {
+    const initial = IntegratedWorldState(
+      society: SocietyWorldState(
+        households: [
+          SocietyHousehold(
+            id: 'family', regionId: 'river', population: 100,
+            grain: 500, childCount: 20, adultCount: 60, elderCount: 20,
+          ),
+        ],
+        regions: [SocietyRegion(id: 'river', name: '河谷')],
+      ),
+      health: [
+        WorldHealthRecord(
+          householdId: 'family',
+          diseaseBurden: 95,
+          sanitation: 10,
+          nutrition: 70,
+        ),
+      ],
+    );
+    final result = engine.execute(
+      initial: initial,
+      transactionId: 'disease-tick',
+    ).state;
+    expect(result.society.households.single.population, lessThan(100));
+    expect(result.health.single.diseaseBurden, greaterThanOrEqualTo(80));
+    expect(const WorldTransactionEngine().laborByRegion(result).single.availableLabor,
+        lessThan(60));
+    expect(result.events.any((event) => event.type == 'disease_mortality'), isTrue);
+  });
+
+  test('construction projects, land, buildings and health records round-trip', () {
+    const state = IntegratedWorldState(
+      society: SocietyWorldState(),
+      land: [
+        WorldLandParcel(
+          id: 'field', regionId: 'river', area: 4, quality: 80,
+          ownerId: 'family', irrigation: 40,
+        ),
+      ],
+      buildings: [
+        SocietyBuilding(
+          id: 'academy', regionId: 'river',
+          type: SocietyBuildingType.academy, level: 2,
+        ),
+      ],
+      projects: [
+        SocietyConstructionProject(
+          id: 'wall-project', regionId: 'river',
+          type: SocietyBuildingType.wall, progress: 40,
+          landParcelId: 'field',
+        ),
+      ],
+      stocks: [
+        WorldResourceStock(regionId: 'river', items: {'stone': 20}),
+      ],
+      health: [WorldHealthRecord(householdId: 'family', diseaseBurden: 25)],
+      contractors: [
+        WorldContractor(
+          id: 'builder-co', regionId: 'river', name: '营造队',
+          skills: {'construction': 10}, availableLabor: 12,
+        ),
+      ],
+    );
+    final decoded = IntegratedWorldState.fromJson(state.toJson());
+    expect(decoded.toJson(), state.toJson());
+  });
+}
