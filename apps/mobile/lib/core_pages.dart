@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'cultivation_page.dart';
 import 'domain/progression_names.dart';
 import 'domain/progression_names_repository.dart';
+import 'domain/game_inventory.dart';
+import 'domain/game_inventory_repository.dart';
+import 'domain/faction_progression.dart';
 import 'domain/character.dart';
 import 'domain/core_game_repository.dart';
 import 'domain/faction.dart';
@@ -177,6 +180,8 @@ class FactionPage extends StatefulWidget {
 class _FactionPageState extends State<FactionPage> {
   final repo = CoreGameRepository();
   final namesRepository = ProgressionNamesRepository();
+  final inventory = GameInventoryRepository();
+  final progression = const FactionProgressionEngine();
   ProgressionNames names = const ProgressionNames();
   PlayerCharacter? player;
   Faction? faction;
@@ -300,6 +305,43 @@ class _FactionPageState extends State<FactionPage> {
     }
   }
 
+  Future<void> _donateSpiritStone() async {
+    final current = faction;
+    final character = player;
+    if (current == null || character == null || busy) return;
+    final member = current.members[character.id];
+    if (member == null) {
+      setState(() => message = '只有势力成员可以向库房捐献。');
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      final sourceId = 'faction-donation:${current.id}:${character.id}:${member.contribution}';
+      await inventory.apply(InventoryChange(
+        itemId: 'spirit_stone',
+        delta: -1,
+        sourceType: 'faction_contribution',
+        sourceId: sourceId,
+        note: '向${current.name}捐献灵石',
+      ));
+      final contributed = current
+          .changeResource('spirit_stone', 1)
+          .contribute(character.id, 1)
+          .copyWith(reputation: current.reputation + 1);
+      final evaluated = progression.evaluate(contributed).faction;
+      await repo.saveFaction(evaluated);
+      if (!mounted) return;
+      setState(() {
+        faction = evaluated;
+        message = '捐献成功：库房增加 1 枚灵石，个人贡献与势力声望各增加 1。';
+      });
+    } catch (error) {
+      if (mounted) setState(() => message = '捐献未能完成：$error');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   String _typeName(FactionType type) => switch (type) {
     FactionType.sect => '宗门',
     FactionType.clan => '家族',
@@ -393,6 +435,8 @@ class _FactionPageState extends State<FactionPage> {
                   _panel(Column(children: [
                     _infoRow('组织类型', _typeName(f.type)),
                     _infoRow('势力等级', '${f.level} · ${names.factionGrade((f.level - 1).clamp(0, 6))}'),
+                    _infoRow('发展积分', progression.evaluate(f).score.toString()),
+                    _infoRow('下级门槛', progression.evaluate(f).nextThreshold.toString()),
                     _infoRow('当前声望', f.reputation.toString()),
                     _infoRow('成员人数', f.members.length.toString()),
                     _infoRow('建立纪日', f.foundedAtDay.toString()),
@@ -426,6 +470,12 @@ class _FactionPageState extends State<FactionPage> {
                       onPressed: busy ? null : _rename,
                       icon: const Icon(Icons.edit_outlined),
                       label: const Text('自定义势力名称'),
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      onPressed: busy ? null : _donateSpiritStone,
+                      icon: const Icon(Icons.volunteer_activism),
+                      label: const Text('捐献 1 枚灵石 · 增加贡献与声望'),
                     ),
                   ])),
                 ],
