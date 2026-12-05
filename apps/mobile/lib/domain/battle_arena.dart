@@ -226,7 +226,7 @@ class BattleArena {
     if (aliveAttackers.isEmpty || defenders.every((unit) => unit.health <= 0)) {
       return _StrikeResult(defenders, 0);
     }
-    var updated = defenders.toList();
+    final updated = defenders.toList();
     var totalDamage = 0;
     for (final attacker in aliveAttackers) {
       final liveIndices = <int>[
