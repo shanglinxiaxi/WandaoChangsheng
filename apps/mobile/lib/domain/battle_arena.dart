@@ -223,17 +223,18 @@ class BattleArena {
   ) {
     final aliveAttackers = attackers.where((unit) => unit.health > 0).toList()
       ..sort((a, b) => b.speed.compareTo(a.speed));
-    final targets = defenders.where((unit) => unit.health > 0).toList()
-      ..sort((a, b) => a.health.compareTo(b.health));
-    if (aliveAttackers.isEmpty || targets.isEmpty) {
+    if (aliveAttackers.isEmpty || defenders.every((unit) => unit.health <= 0)) {
       return _StrikeResult(defenders, 0);
     }
     var updated = defenders.toList();
     var totalDamage = 0;
     for (final attacker in aliveAttackers) {
-      final targetIndex = updated.indexWhere((unit) =>
-          unit.health > 0 && unit.name == targets.first.name);
-      if (targetIndex < 0) continue;
+      final liveIndices = <int>[
+        for (var i = 0; i < updated.length; i++)
+          if (updated[i].health > 0) i,
+      ]..sort((a, b) => updated[a].health.compareTo(updated[b].health));
+      if (liveIndices.isEmpty) break;
+      final targetIndex = liveIndices.first;
       final target = updated[targetIndex];
       final moraleFactor = 75 + attacker.morale ~/ 4;
       final raw = attacker.attack + random.nextInt(5) - target.defense ~/ 2;
