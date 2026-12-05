@@ -1,0 +1,16 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wandao_changsheng/beginner_guide_page.dart';
+
+void main() {
+  testWidgets('beginner guide explains core actions and current save limits',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: BeginnerGuidePage()));
+
+    expect(find.text('新手操作指引'), findsOneWidget);
+    expect(find.text('一、认识主界面'), findsOneWidget);
+    await tester.tap(find.text('七、离线与存档说明'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('签到状态和统一物品库存'), findsOneWidget);
+    expect(find.textContaining('秘境档案、角色成长和征战记录'), findsOneWidget);
+  });
+}
