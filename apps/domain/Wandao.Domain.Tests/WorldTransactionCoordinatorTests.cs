@@ -1,4 +1,5 @@
-using Wandao.Domain;\nusing Xunit;
+using Wandao.Domain;
+using Xunit;
 namespace Wandao.Domain.Tests;
 
 public sealed class WorldTransactionCoordinatorTests
