@@ -66,10 +66,33 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
             });
         }
 
-        var proposedHouseholds = households.AsReadOnly();
+        var householdChanges = households.ToDictionary(home => home.Id, home => new
+        {
+            GrainConsumed = candidate.Society.Households.Single(source => source.Id == home.Id).Grain - home.Grain,
+            home.Population,
+            home.AgeYears,
+            home.ChildCount,
+            home.AdultCount,
+            home.ElderCount
+        }, StringComparer.Ordinal);
         return new WorldTickProposal<IntegratedWorldState>(current => current with
         {
-            Society = current.Society with { Households = proposedHouseholds }
+            Society = current.Society with
+            {
+                Households = current.Society.Households.Select(home =>
+                {
+                    if (!householdChanges.TryGetValue(home.Id, out var change)) return home;
+                    return home with
+                    {
+                        Grain = home.Grain - change.GrainConsumed,
+                        Population = change.Population,
+                        AgeYears = change.AgeYears,
+                        ChildCount = change.ChildCount,
+                        AdultCount = change.AdultCount,
+                        ElderCount = change.ElderCount
+                    };
+                }).ToArray()
+            }
         });
     }
 
@@ -147,10 +170,27 @@ public sealed class AgricultureDailyPhase : IWorldSnapshotTickPhase<IntegratedWo
             };
         }).ToArray();
 
-        var proposedHouseholds = households;
+        var harvests = households
+            .Where(home => home.LastHarvestDay == day)
+            .ToDictionary(home => home.Id, home => new
+            {
+                GrainAdded = home.Grain - candidate.Society.Households.Single(source => source.Id == home.Id).Grain,
+                home.LastHarvestDay
+            }, StringComparer.Ordinal);
         return new WorldTickProposal<IntegratedWorldState>(current => current with
         {
-            Society = current.Society with { Households = proposedHouseholds }
+            Society = current.Society with
+            {
+                Households = current.Society.Households.Select(home =>
+                {
+                    if (!harvests.TryGetValue(home.Id, out var harvest)) return home;
+                    return home with
+                    {
+                        Grain = checked(home.Grain + harvest.GrainAdded),
+                        LastHarvestDay = harvest.LastHarvestDay
+                    };
+                }).ToArray()
+            }
         });
     }
 
