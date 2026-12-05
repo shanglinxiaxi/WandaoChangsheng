@@ -1,4 +1,5 @@
 <linker>
   <assembly fullname="Wandao.Domain" preserve="all" />
+  <assembly fullname="Wandao.Unity.Persistence" preserve="all" />
   <assembly fullname="Newtonsoft.Json" preserve="all" />
 </linker>
