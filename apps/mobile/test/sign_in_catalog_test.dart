@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/domain/sign_in_reward_catalog.dart';
+import 'package:wandao_changsheng/domain/sign_in_reward_catalog.dart';
 import '../lib/domain/sign_in_reward_policy.dart';
 
 void main() {
