@@ -1344,7 +1344,7 @@ class WorldTransactionEngine {
         }
         if (endedJobs > 0) {
           economy = economy.copyWith(employment: jobs);
-          summaries.add('迁徙反馈：家庭${movedHome.id}迁出，${endedJobs}项原地区雇佣关系转为终止，成员进入迁入地区劳动力池');
+          summaries.add('迁徙反馈：家庭${movedHome.id}迁出，$endedJobs项原地区雇佣关系转为终止，成员进入迁入地区劳动力池');
         }
       }
       working = IntegratedWorldState(
