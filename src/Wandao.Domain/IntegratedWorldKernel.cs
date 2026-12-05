@@ -1,0 +1,124 @@
+namespace Wandao.Domain;
+
+/// <summary>
+/// Public application-facing entry for integrated world writes. Command batches and daily ticks
+/// are committed by the same WorldTransactionCoordinator instance.
+/// </summary>
+public sealed class IntegratedWorldKernel
+{
+    private const string DayAdvancePhaseId = "world.day.advance";
+    private readonly WorldTransactionCoordinator<IntegratedWorldState> _coordinator;
+    private readonly WorldTransactionEngine _commands;
+
+    public IntegratedWorldKernel(
+        IntegratedWorldState initialState,
+        IEnumerable<IWorldTickPhase<IntegratedWorldState>>? initialTickPhases = null)
+    {
+        _coordinator = new WorldTransactionCoordinator<IntegratedWorldState>(
+            initialState, Array.Empty<IWorldIntentHandler<IntegratedWorldState>>());
+        _commands = new WorldTransactionEngine();
+        TickPhases = (initialTickPhases ?? []).ToArray();
+        if (TickPhases.Any(x => x.PhaseId == DayAdvancePhaseId))
+            throw new ArgumentException("world.day.advance 是内核保留阶段 ID", nameof(initialTickPhases));
+    }
+
+    public IntegratedWorldState State => _coordinator.State;
+    public long Revision => _coordinator.Revision;
+    public IReadOnlyList<WorldEvent> EventLog => _coordinator.EventLog;
+    public IReadOnlyList<IWorldTickPhase<IntegratedWorldState>> TickPhases { get; }
+
+    /// <summary>
+    /// Calculates a domain command batch on a private candidate and commits it through the kernel.
+    /// This is the only supported way for application code to commit IntegratedWorldState changes.
+    /// </summary>
+    public WorldKernelResult<IntegratedWorldState> CommitIntents(
+        string transactionId,
+        long expectedRevision,
+        WorldDay day,
+        IReadOnlyList<DomainWorldIntent> intents)
+    {
+        ArgumentNullException.ThrowIfNull(intents);
+        if (intents.Any(x => string.IsNullOrWhiteSpace(x.Id)) ||
+            intents.Select(x => x.Id).Distinct(StringComparer.Ordinal).Count() != intents.Count)
+            return new(false, "invalid_or_duplicate_intent_id", State, Revision, []);
+
+        return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
+        {
+            var result = _commands.Execute(candidate, transactionId, intents, advanceDay: false);
+            return result.State;
+        }, BuildNewEvents(intents, transactionId, day));
+    }
+
+    /// <summary>
+    /// Executes all configured daily phases and advances the calendar in one atomic commit.
+    /// No partial phase result is published if any phase fails.
+    /// </summary>
+    public WorldKernelResult<IntegratedWorldState> RunWorldTick(
+        string tickId,
+        long expectedRevision,
+        WorldDay targetDay)
+    {
+        if (targetDay.Value != State.Society.Day + 1)
+            return new(false, "world_day_not_next:" + State.Society.Day, State, Revision, []);
+
+        var context = new WorldTickContext(tickId, targetDay, expectedRevision);
+        var phases = TickPhases.ToList();
+        phases.Add(new AdvanceIntegratedWorldDayPhase(TickPhases.Select(x => x.PhaseId).ToArray()));
+        return _coordinator.RunWorldTick(context, phases);
+    }
+
+    private IReadOnlyList<WorldEvent> BuildNewEvents(
+        IReadOnlyList<DomainWorldIntent> intents,
+        string transactionId,
+        WorldDay day)
+    {
+        // The engine's event IDs are stable within this transaction. The candidate state receives
+        // the records; this projection is the coordinator's append-only committed event stream.
+        return intents.Select((intent, index) => new WorldEvent(
+            $"{transactionId}:{intent.Id}:command:{index}",
+            day,
+            "world_command_applied",
+            intent.ParcelId ?? intent.ProjectId ?? intent.BuildingId ?? intent.PersonId ?? intent.RegionId,
+            intent.Type.ToString())).ToArray();
+    }
+
+    private sealed class AdvanceIntegratedWorldDayPhase(
+        IReadOnlyList<string> dependencies) : IWorldTickPhase<IntegratedWorldState>
+    {
+        public string PhaseId => DayAdvancePhaseId;
+        public int Order => int.MaxValue;
+        public IReadOnlyList<string> DependsOn => dependencies;
+
+        public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context)
+        {
+            if (context.Day.Value != candidate.Society.Day + 1)
+                throw new InvalidOperationException("世界日期必须连续推进");
+            var nextVersion = checked(candidate.Society.Version + 1);
+            var eventId = $"world-day-advanced:{context.Day.Value}";
+            if (candidate.EventItems.Any(x => x.Id == eventId))
+                throw new InvalidOperationException("世界日结算事件已存在");
+            var dayEvent = new WorldEventRecord(
+                eventId, context.Day.Value, "world_day_advanced",
+                $"世界进入第 {context.Day.Value} 日");
+            return candidate with
+            {
+                Society = candidate.Society with
+                {
+                    Day = context.Day.Value,
+                    Version = nextVersion
+                },
+                Events = candidate.EventItems.Append(dayEvent).ToArray()
+            };
+        }
+
+        public IReadOnlyList<WorldEvent> Events(WorldTickContext context) =>
+        [
+            new WorldEvent(
+                $"world-day-advanced:{context.Day.Value}",
+                context.Day,
+                "world_day_advanced",
+                "world",
+                $"世界进入第 {context.Day.Value} 日")
+        ];
+    }
+}
