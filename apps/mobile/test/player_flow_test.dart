@@ -3,8 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wandao_changsheng/main.dart';
 
 void main() {
+  setUp(() {});
   testWidgets('player can explore and preserve a generated world', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const WandaoApp());
+    await tester.pumpAndSettle();
 
     expect(find.text('万道长生'), findsOneWidget);
     await tester.scrollUntilVisible(
