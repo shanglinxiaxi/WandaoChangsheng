@@ -83,6 +83,79 @@ public sealed class IntegratedWorldKernel
         });
     }
 
+    /// <summary>
+    /// Accepts a completed construction project after an engineering/governance inspection.
+    /// Building creation, quality acceptance, final contract payment and event publication are atomic.
+    /// </summary>
+    public WorldKernelResult<IntegratedWorldState> CommissionConstruction(
+        string transactionId,
+        long expectedRevision,
+        WorldDay day,
+        string projectId,
+        IReadOnlyList<string> inspectorPersonIds)
+    {
+        ArgumentNullException.ThrowIfNull(inspectorPersonIds);
+        return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
+        {
+            var project = candidate.ProjectItems.FirstOrDefault(item => item.Id == projectId)
+                ?? throw new InvalidOperationException("建设项目不存在：" + projectId);
+            if (project.Progress < 100 || project.Defaulted || project.QualityAccepted)
+                throw new InvalidOperationException("工程未完工、已违约或已验收，不能重复验收");
+            if (inspectorPersonIds.Count == 0 ||
+                inspectorPersonIds.Distinct(StringComparer.Ordinal).Count() != inspectorPersonIds.Count)
+                throw new InvalidOperationException("验收人员为空或重复");
+            var inspectors = inspectorPersonIds.Select(id =>
+                candidate.Society.People.FirstOrDefault(person =>
+                    person.Id == id && person.Active && person.RegionId == project.RegionId)
+                ?? throw new InvalidOperationException("验收人员不存在、未在岗或不属于工程地区：" + id)).ToArray();
+            if (inspectors.Sum(person => person.SkillRank(SocietySkill.Engineering)) < 3 ||
+                inspectors.Sum(person => person.SkillRank(SocietySkill.Governance)) < 2)
+                throw new InvalidOperationException("竣工验收需要工程技能合计至少3级、治理技能合计至少2级");
+            if (candidate.BuildingItems.Any(building => building.Id == project.Id))
+                throw new InvalidOperationException("同编号建筑已经存在");
+
+            var accounts = candidate.EconomicAccountItems;
+            var ledger = candidate.EconomicLedgerItems;
+            if (project.Delegated && project.ContractTotal > project.ContractPaid)
+            {
+                var contractor = candidate.ContractorItems.FirstOrDefault(item => item.Id == project.ContractorId);
+                var region = candidate.Society.Regions.First(item => item.Id == project.RegionId);
+                if (contractor?.AccountId is not null && region.TreasuryAccountId is not null)
+                {
+                    var amount = project.ContractTotal - project.ContractPaid;
+                    var transfer = EconomicLedgerEngine.Transfer(
+                        accounts, ledger, $"construction:{project.Id}:milestone:{project.ContractTotal}",
+                        day.Value, region.TreasuryAccountId, contractor.AccountId,
+                        amount, "construction_final_payment", project.Id);
+                    if (transfer.Success)
+                    {
+                        accounts = transfer.Accounts;
+                        ledger = transfer.Entries;
+                        project = project with { ContractPaid = project.ContractTotal };
+                    }
+                }
+            }
+
+            var building = new Building(
+                project.Id, project.RegionId, project.Type, Condition: Math.Clamp(project.QualityScore, 0, 100));
+            var eventId = $"construction:{project.Id}:commission:{day.Value}";
+            var worldEvent = new WorldEvent(
+                eventId, day, "construction_commissioned", project.Id,
+                $"建设项目 {project.Id} 已通过竣工验收并转为正式建筑");
+            var next = candidate with
+            {
+                Buildings = candidate.BuildingItems.Append(building).ToArray(),
+                Projects = candidate.ProjectItems.Select(item =>
+                    item.Id == project.Id ? project with { QualityAccepted = true } : item).ToArray(),
+                EconomicAccounts = accounts,
+                EconomicLedger = ledger,
+                Events = candidate.EventItems.Append(new WorldEventRecord(
+                    eventId, day.Value, worldEvent.EventType, worldEvent.Payload, project.Id)).ToArray()
+            };
+            return (next, (IReadOnlyList<WorldEvent>)[worldEvent]);
+        });
+    }
+
     /// <summary>Registers a resting market order through the unified world transaction.</summary>
     public WorldKernelResult<IntegratedWorldState> PlaceMarketOrder(
         string transactionId,
