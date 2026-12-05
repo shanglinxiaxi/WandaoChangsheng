@@ -87,6 +87,11 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                 return false;
             }
 
+            if (actors.Any(actor => actor!.RegionId != task.RegionId))
+            {
+                reason = "任务人员已离开任务所在地区";
+                return false;
+            }
             if (!RolesSatisfy(task.Action, actors.Cast<Person>().ToArray()))
             {
                 reason = "任务人员不满足该动作的职业角色要求";
