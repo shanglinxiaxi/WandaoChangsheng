@@ -95,7 +95,7 @@ public sealed record IntegratedWorldState(
             {
                 Skills = person.Skills is null
                     ? null
-                    : new ReadOnlyDictionary<SocietySkill, int>(new Dictionary<SocietySkill, int>(person.Skills))
+                    : new ReadOnlyDictionary<SocietySkill, int>(person.Skills.ToDictionary(pair => pair.Key, pair => pair.Value))
             }).ToArray(),
             Households = Society.Households.ToArray(),
             Regions = Society.Regions.ToArray(),
@@ -112,17 +112,17 @@ public sealed record IntegratedWorldState(
         {
             ContractorSkills = project.ContractorSkills is null
                 ? null
-                : new ReadOnlyDictionary<SocietySkill, int>(new Dictionary<SocietySkill, int>(project.ContractorSkills)),
+                : new ReadOnlyDictionary<SocietySkill, int>(project.ContractorSkills.ToDictionary(pair => pair.Key, pair => pair.Value)),
             WorkerIds = project.WorkerIds?.ToArray()
         }).ToArray(),
         Stocks = StockItems.Select(stock => stock with
         {
-            Items = new ReadOnlyDictionary<string, int>(new Dictionary<string, int>(stock.Items, StringComparer.Ordinal))
+            Items = new ReadOnlyDictionary<string, int>(stock.Items.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal))
         }).ToArray(),
         Health = HealthItems.ToArray(),
         Contractors = ContractorItems.Select(contractor => contractor with
         {
-            Skills = new ReadOnlyDictionary<string, int>(new Dictionary<string, int>(contractor.Skills, StringComparer.Ordinal))
+            Skills = new ReadOnlyDictionary<string, int>(contractor.Skills.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal))
         }).ToArray(),
         Events = EventItems.ToArray(),
         Map = Map is null ? null : Map with
