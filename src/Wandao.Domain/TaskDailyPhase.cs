@@ -414,6 +414,8 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                         (requiredRole is null || person.Role == requiredRole))
                     .OrderByDescending(person => requiredSkill is null ? 0 : person.SkillRank(requiredSkill.Value))
                     .ThenByDescending(person => candidate.PersonProfileItems
+                        .FirstOrDefault(profile => profile.PersonId == person.Id)?.Employment == EmploymentStatus.Unemployed ? 1 : 0)
+                    .ThenByDescending(person => candidate.PersonProfileItems
                         .FirstOrDefault(profile => profile.PersonId == person.Id)?.Health ?? 100)
                     .ThenByDescending(person => person.Energy)
                     .ThenBy(person => person.Workload)
@@ -648,7 +650,8 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
         return person.Active && person.RegionId == task.RegionId &&
             !occupied.Contains(person.Id) &&
             (person.Energy > 0 || task.Action == SocietyAction.Rest) &&
-            (profile is null || profile.DeathDay is null && profile.Health >= 20);
+            (profile is null || profile.DeathDay is null && profile.Health >= 20 &&
+                profile.Employment != EmploymentStatus.Retired);
     }
 
     private static SocietyRole? RequiredRole(SocietyAction action) => action switch
