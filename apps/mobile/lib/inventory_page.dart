@@ -135,7 +135,7 @@ class _InventoryPageState extends State<InventoryPage> {
                   leading: Icon(_icon(entry.item.category),
                     color: const Color(0xFFD7BD88)),
                   title: Text(entry.item.name),
-                  subtitle: Text('${_category(entry.item.category)} · ${entry.item.description}'),
+                  subtitle: Text('${_category(entry.item.category)} · ${entry.item.description}\n用途：${_usageHint(entry.item.id)}'),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
