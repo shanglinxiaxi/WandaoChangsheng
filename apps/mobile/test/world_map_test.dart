@@ -100,6 +100,28 @@ void main() {
     expect(settled.society.regions.firstWhere((item) => item.id == 'harbor').market, 9);
   });
 
+  test('world validation rejects map nodes that reference unknown regions', () {
+    const state = IntegratedWorldState(
+      society: SocietyWorldState(
+        regions: [SocietyRegion(id: 'river', name: '河谷')],
+      ),
+      map: WorldMapState(
+        nodes: [
+          WorldMapNode(id: 'a', regionId: 'river', name: '河谷', x: 10, y: 10),
+          WorldMapNode(id: 'missing', regionId: 'unknown', name: '未知', x: 90, y: 90),
+        ],
+      ),
+    );
+    expect(
+      () => const WorldTransactionEngine().execute(
+        initial: state,
+        transactionId: 'invalid-map',
+        intents: const [],
+      ),
+      throwsA(isA<StateError>()),
+    );
+  });
+
   test('cross-region tasks cannot be scheduled without a connected road', () {
     const state = IntegratedWorldState(
       society: SocietyWorldState(
