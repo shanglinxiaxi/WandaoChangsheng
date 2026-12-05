@@ -549,9 +549,6 @@ void main() {
       WorldEconomicAccount(
         id: 'bank-account', ownerId: 'bank', regionId: 'river', cash: 15,
       ),
-      WorldEconomicAccount(
-        id: 'bank-account', ownerId: 'bank', regionId: 'river', cash: 100,
-      ),
     ]);
     state = engine.apply(
       initial: state,
