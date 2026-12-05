@@ -151,6 +151,8 @@ class Faction {
   }
 
   Faction copyWith({
+    String? name,
+    FactionType? type,
     int? level,
     Map<String, FactionMember>? members,
     Map<String, int>? resources,
@@ -158,8 +160,8 @@ class Faction {
   }) =>
       Faction(
         id: id,
-        name: name,
-        type: type,
+        name: name ?? this.name,
+        type: type ?? this.type,
         level: level ?? this.level,
         members: members ?? this.members,
         resources: resources ?? this.resources,
