@@ -172,7 +172,7 @@ public sealed class TaskDailyPhaseTests
         Assert.Equal(["replacement"], next.Society.Tasks.Single().ActorIds);
         Assert.Equal(11, next.TaskAssignmentItems.Single().AssignedDay);
         Assert.Contains(result.Events, item => item.EventType == "society_task_reassigned");
-        Assert.Empty(initial.TaskAssignmentItems.Where(item => item.ActorIds.Contains("replacement")));
+        Assert.DoesNotContain(initial.TaskAssignmentItems, item => item.ActorIds.Contains("replacement"));
     }
 
     [Fact]
