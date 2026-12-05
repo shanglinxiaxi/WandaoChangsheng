@@ -437,7 +437,7 @@ class SocietySimulationEngine {
           final net=gross>cost?gross-cost:0;
           if(gross<=0||home.grain<gross||region.capacity-region.warehouse<net||region.treasury<cost){note='税册、纳税能力或仓容不足';break;}
           homes[home.id]=home.copyWith(grain:home.grain-gross);
-          regions[region.id]=region.copyWith(warehouse:region.warehouse+net,treasury:region.treasury-cost);
+          regions[region.id]=region.copyWith(warehouse:region.warehouse+net,treasury:region.treasury-cost,order:(region.order-1).clamp(0,100).toInt());
           note='核征 '+gross.toString()+' 石，执行成本 '+cost.toString()+'，净入仓 '+net.toString();ok=true;break;
         case SocietyAction.relief:
           if(!roles.contains(SocietyRole.official)||home==null){note='赈济需官吏与家庭';break;}
@@ -445,7 +445,7 @@ class SocietySimulationEngine {
           final issued=[region.warehouse,home.population,affordable].reduce((a,b)=>a<b?a:b);
           if(issued<=0){note='仓廪粮食或赈济财政不足';break;}
           homes[home.id]=home.copyWith(grain:home.grain+issued);
-          regions[region.id]=region.copyWith(warehouse:region.warehouse-issued,treasury:region.treasury-issued*2);
+          regions[region.id]=region.copyWith(warehouse:region.warehouse-issued,treasury:region.treasury-issued*2,order:(region.order+issued).clamp(0,100).toInt());
           note='发放赈粮 '+issued.toString()+' 石';ok=true;break;
         case SocietyAction.rest:
           note='参与者休整';ok=true;break;
@@ -498,7 +498,13 @@ class SocietySimulationEngine {
         childCount:h.childCount-matured,
         adultCount:h.adultCount+matured-becameElder,
         elderCount:h.elderCount+becameElder);
-      if(shortage>0)notes.add(h.id+':口粮短缺 '+shortage.toString());
+      if(shortage>0) {
+        final local = regions[h.regionId];
+        if (local != null) {
+          regions[local.id] = local.copyWith(order:(local.order-((shortage+9)~/10)).clamp(0,100).toInt());
+        }
+        notes.add(h.id+':口粮短缺 '+shortage.toString());
+      }
     }
     // Seasonal/weather spoilage and regional supply-demand price convergence.
     final lossRate=state.season==ValleySeason.summer||state.weather==ValleyWeather.rain?3:1;
@@ -507,8 +513,11 @@ class SocietySimulationEngine {
       final supply=r.warehouse+r.market;
       final demand=homes.values.where((h)=>h.regionId==r.id).fold<int>(r.demandBonus,(s,h)=>s+h.population);
       final target=(r.basePrice*(demand+1)~/ (supply+1)).clamp(1,r.basePrice*4).toInt();
+      final priceStress = r.price > r.basePrice * 2 ? 2 : (r.price > r.basePrice ? 1 : 0);
+      final weatherStress = state.weather == ValleyWeather.drought || state.weather == ValleyWeather.storm ? 1 : 0;
       regions[r.id]=r.copyWith(warehouse:r.warehouse-loss,
-        price:(r.price*3+target)~/4);
+        price:(r.price*3+target)~/4,
+        order:(r.order-priceStress-weatherStress).clamp(0,100).toInt());
       if(loss>0)notes.add(r.name+':仓储损耗 '+loss.toString()+' 石');
     }
     final next=SocietyWorldState(day:state.day+1,
