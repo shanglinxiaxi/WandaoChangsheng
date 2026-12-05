@@ -727,7 +727,7 @@ class SocietySimulationEngine {
           if (region.treasury < task.routeToll) {note='迁徙路费不足';break;}
           homes[home.id]=home.copyWith(regionId:task.targetRegionId);
           regions[region.id]=region.copyWith(treasury:region.treasury-task.routeToll);
-          note='${home.id}迁往 ${task.targetRegionId}，路程 ${task.routeDistance}';ok=true;break;
+          note='${home.id}迁往 ${task.targetRegionId}，路程 ${task.routeCost}';ok=true;break;
         case SocietyAction.splitHousehold:
           if(home==null||task.amount<=0||task.amount>=home.population||homes.containsKey(task.id)){note='家庭分化人数或新家庭编号无效';break;}
           final childShare=home.childCount*task.amount~/home.population;
