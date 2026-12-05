@@ -70,7 +70,7 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
             var weatherPressure = environment.Weather switch
             {
                 WorldWeather.Storm => 2,
-                WorldWeather.Drought or WorldWeather.Snow => 1,
+                WorldWeather.Drought => 1,
                 _ => 0
             };
             var nutritionPressure = nutrition < 25 ? 3 : nutrition < 50 ? 1 : -1;
