@@ -160,11 +160,11 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
             {
                 var sourceIndex = inventories.FindIndex(existing =>
                     existing.AccountId == source.Id && existing.CommodityId == item.CommodityId);
+                if (sourceIndex < 0) continue;
+                inventories.RemoveAt(sourceIndex);
                 var targetIndex = inventories.FindIndex(existing =>
                     existing.AccountId == heirPerson.EconomicAccountId &&
                     existing.CommodityId == item.CommodityId);
-                if (sourceIndex < 0) continue;
-                inventories.RemoveAt(sourceIndex);
                 if (targetIndex >= 0)
                 {
                     inventories[targetIndex] = inventories[targetIndex] with
