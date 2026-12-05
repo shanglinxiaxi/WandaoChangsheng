@@ -490,6 +490,18 @@ class SocietyTaskGraph {
   const SocietyTaskGraph();
 
   void validate(SocietyWorldState state) {
+    for (final person in state.people) {
+      final allocated = person.skills.values.fold<int>(0, (sum, rank) => sum + rank);
+      for (final entry in person.skills.entries) {
+        if (!SocietySkill.values.any((skill) => skill.name == entry.key) ||
+            entry.value < 0 || entry.value > 100) {
+          throw StateError('人物技能配置无效：${person.id}/${entry.key}');
+        }
+      }
+      if (allocated > person.skillPointBudget) {
+        throw StateError('人物技能点超出成长上限：${person.id}');
+      }
+    }
     final byId = <String, SocietyTask>{};
     for (final task in state.tasks) {
       if (byId.containsKey(task.id)) {
