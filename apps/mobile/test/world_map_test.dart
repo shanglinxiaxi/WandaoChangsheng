@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wandao_changsheng/domain/society_construction.dart';
 import 'package:wandao_changsheng/domain/society_simulation.dart';
 import 'package:wandao_changsheng/domain/world_map.dart';
 import 'package:wandao_changsheng/domain/world_transaction_engine.dart';
