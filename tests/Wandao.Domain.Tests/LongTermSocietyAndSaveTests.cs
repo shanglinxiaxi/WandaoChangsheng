@@ -151,4 +151,38 @@ public sealed class LongTermSocietyAndSaveTests
         Assert.Equal("basic", profile.Technique!.Id);
         Assert.Equal("cultivation_dispersed", rebuilt.Event.EventType);
     }
+    [Fact]
+    public async Task Json_save_store_persists_only_seven_day_checkpoints_and_restores_latest()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "wandao-save-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new Wandao.Infrastructure.JsonWorldSaveStore(directory);
+            var daySix = new IntegratedWorldState(
+                new SocietyState(6, [], [], [new Region("river", "河谷")], [], []));
+            Assert.Null(await store.SaveIfDueAsync(daySix, 6));
+
+            var daySeven = daySix with { Society = daySix.Society with { Day = 7 } };
+            var first = await store.SaveIfDueAsync(daySeven, 7);
+            Assert.NotNull(first);
+            Assert.Equal(7, first!.WorldDay);
+            Assert.Equal(first, await store.SaveIfDueAsync(daySeven, 7));
+
+            var dayFourteen = daySeven with { Society = daySeven.Society with { Day = 14 } };
+            var second = await store.SaveIfDueAsync(dayFourteen, 14);
+            Assert.NotNull(second);
+            Assert.Equal(first.Id, second!.PreviousCheckpointId);
+
+            var restored = await store.LoadLatestAsync();
+            Assert.Equal(14, restored.State.Society.Day);
+            Assert.Equal(second.Id, restored.Checkpoint.Id);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                store.SaveIfDueAsync(daySeven, 15));
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
 }
