@@ -419,10 +419,12 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
                       couplingVersion: state.couplingVersion,
                     );
                     await _repository.saveSocietyWorldState(updated);
-                    if (mounted) setState(() {
-                      _society = updated;
-                      _societyMessage = '已保存 ${person.name} 的技能配置';
-                    });
+                    if (mounted) {
+                      setState(() {
+                        _society = updated;
+                        _societyMessage = '已保存 ${person.name} 的技能配置';
+                      });
+                    }
                     if (dialogContext.mounted) {
                       Navigator.pop(dialogContext);
                     }
