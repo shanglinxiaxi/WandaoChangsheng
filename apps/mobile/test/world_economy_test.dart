@@ -452,7 +452,7 @@ void main() {
           id: 'pay-contract-penalty',
           type: WorldIntentType.manageEconomy,
           regionId: 'river',
-          economyIntent: const WorldEconomyIntent(
+          economyIntent: WorldEconomyIntent(
             action: WorldEconomyAction.payContractPenalty,
             id: 'pay-penalty',
             accountId: 'guild-account',
