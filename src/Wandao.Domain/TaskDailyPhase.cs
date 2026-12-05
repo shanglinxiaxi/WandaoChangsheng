@@ -113,11 +113,14 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                     if (home is null) { reason = "收获任务缺少家庭"; permanent = true; return false; }
                     if (!actors.Any(actor => actor!.Role == SocietyRole.Farmer))
                     { reason = "收获任务没有农户"; permanent = true; return false; }
+                    var harvested = Math.Min(task.Amount, region.FieldGrain);
+                    if (harvested <= 0) { reason = "田间待收粮食不足"; return false; }
                     households[householdIndex] = home with
                     {
-                        Grain = checked(home.Grain + task.Amount),
+                        Grain = checked(home.Grain + harvested),
                         LastHarvestDay = context.Day.Value
                     };
+                    regions[regionIndex] = region with { FieldGrain = region.FieldGrain - harvested };
                     break;
 
                 case SocietyAction.Store:
