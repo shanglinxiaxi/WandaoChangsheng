@@ -23,7 +23,7 @@
 
 ## 技术方向
 
-当前 Android 优先，Flutter + Dart；纯 Dart 领域层负责游戏规则，Flutter 负责竖屏交互，SQLite 提供本地持久化。iOS 暂缓。
+最终游戏客户端调整为 Unity + C#，采用 2.5D 国风世界表现（等距/斜俯视地图、立体城池建筑、2D 分层人物与经营 UI）。当前仓库仍是 Flutter + Dart 原型，作为现有玩法规则、数据结构与交互参考；Unity 迁移在独立分支进行，不覆盖稳定分支。领域模拟层保持纯 C#、不依赖 Unity 场景对象；Unity 负责渲染、交互和场景表现。本地离线存档优先。迁移细则见 [Unity 2.5D 技术迁移方案](docs/UNITY_2_5D_MIGRATION.md)。
 
 ## 开发原则
 
