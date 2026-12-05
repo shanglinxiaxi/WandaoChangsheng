@@ -150,7 +150,6 @@ public sealed class EconomyDailyPhase : IWorldTickPhase<IntegratedWorldState>
         var day = context.Day.Value;
         var weatherRoll = (candidate.Society.WeatherSeed + day * 17) % 20;
         var rainy = weatherRoll >= 5 && weatherRoll < 10;
-        var droughtOrStorm = weatherRoll < 5;
         var summer = ((day - 1) / 90) % 4 == 1;
         var baseLossRate = summer || rainy ? 3 : 1;
         var households = candidate.Society.Households;
