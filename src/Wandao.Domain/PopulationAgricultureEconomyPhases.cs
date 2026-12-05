@@ -237,10 +237,26 @@ public sealed class EconomyDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldS
             };
         }).ToArray();
 
+        var market = EconomicLedgerEngine.ClearMarket(
+            candidate.EconomicAccountItems,
+            candidate.EconomicLedgerItems,
+            candidate.EconomicInventoryItems,
+            candidate.MarketOrderItems,
+            day);
+        var leases = EconomicLedgerEngine.SettleDueLeases(
+            market.Accounts,
+            market.Entries,
+            candidate.LandLeaseItems,
+            day);
         var proposedRegions = regions;
         return new WorldTickProposal<IntegratedWorldState>(current => current with
         {
-            Society = current.Society with { Regions = proposedRegions }
+            Society = current.Society with { Regions = proposedRegions },
+            EconomicAccounts = leases.Accounts,
+            EconomicLedger = leases.Entries,
+            EconomicInventories = market.Inventories,
+            MarketOrders = market.Orders,
+            LandLeases = leases.Leases
         });
     }
 
