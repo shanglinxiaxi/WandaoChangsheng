@@ -1032,10 +1032,21 @@ class WorldTransactionEngine {
               summaries.add('${task.id}:道路中断或目的地区不可达，任务延期');
               continue;
             }
+            final routeDefense = working.buildings.where((building) =>
+                (building.regionId == task.regionId ||
+                    building.regionId == task.targetRegionId) &&
+                (building.type == SocietyBuildingType.wall ||
+                    building.type == SocietyBuildingType.fortress ||
+                    building.type == SocietyBuildingType.castle))
+                .fold<int>(0, (sum, building) =>
+                    sum + building.level *
+                        (building.type == SocietyBuildingType.wall ? 3 :
+                            building.type == SocietyBuildingType.fortress ? 6 : 8) *
+                        building.condition ~/ 100);
             eligibleTasks.add(task.copyWith(
               routeDistance: route.travelCost,
               routeToll: route.toll,
-              routeDanger: route.danger.clamp(0, 100).toInt(),
+              routeDanger: (route.danger - routeDefense).clamp(0, 100).toInt(),
             ));
             continue;
           }
