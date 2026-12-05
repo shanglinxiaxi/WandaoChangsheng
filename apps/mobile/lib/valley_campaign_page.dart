@@ -39,7 +39,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       try {
         society = await _repository.loadSocietyWorldState();
         if (society.people.isEmpty) {
-          society = _initialSociety(state.day);
+          society = _initialSociety(state);
           await _repository.saveSocietyWorldState(society);
         }
       } catch (_) {
@@ -101,7 +101,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     }
   }
 
-  SocietyWorldState _initialSociety(int day) => SocietyWorldState(day: day,
+  SocietyWorldState _initialSociety(ValleyWorldState valley) => SocietyWorldState(day: valley.day,
     people: [
       SocietyPerson(id: 'farmer_1', name: '田户·周', role: SocietyRole.farmer, skill: 2),
       SocietyPerson(id: 'merchant_1', name: '行商·沈', role: SocietyRole.merchant, skill: 2),
@@ -111,11 +111,11 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       SocietyPerson(id: 'official_1', name: '书吏·顾', role: SocietyRole.official),
     ],
     households: [
-      SocietyHousehold(id: 'house_a', regionId: 'river', population: 8, grain: 40, farmland: 6, taxRate: 10, ownerId: 'house_a'),
-      SocietyHousehold(id: 'house_b', regionId: 'river', population: 5, grain: 24, farmland: 3, taxRate: 15, ownerId: 'house_b'),
+      SocietyHousehold(id: 'house_a', regionId: 'river', population: 60, grain: 240, farmland: 3, taxRate: 10, ownerId: 'house_a', childCount: 18, adultCount: 36, elderCount: 6),
+      SocietyHousehold(id: 'house_b', regionId: 'river', population: 40, grain: 160, farmland: 2, taxRate: 15, ownerId: 'house_b', childCount: 12, adultCount: 24, elderCount: 4),
     ],
     regions: [
-      SocietyRegion(id: 'river', name: '河谷州', warehouse: 40, capacity: 180, market: 12, basePrice: 10, price: 10, demandBonus: 8),
+      SocietyRegion(id: 'river', name: '河谷州', warehouse: valley.grain, capacity: valley.granaryCapacity, market: valley.marketGrain, basePrice: valley.grainPrice, price: valley.grainPrice, treasury: valley.treasury, demandBonus: 8),
       SocietyRegion(id: 'harbor', name: '东港', warehouse: 20, capacity: 160, market: 5, basePrice: 14, price: 14, transportCost: 3, demandBonus: 16),
     ],
   );
