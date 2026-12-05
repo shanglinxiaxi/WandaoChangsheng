@@ -377,7 +377,7 @@ class SocietyConstructionEngine {
       throw StateError('升级劳动力不足');
     }
     if (constructionSkill < skillRequired) {
-      throw StateError('升级需要营造技能至少${skillRequired}级');
+      throw StateError('升级需要营造技能至少$skillRequired级');
     }
     final treasuryCost = blueprint.treasuryCost * building.level;
     if (treasury < treasuryCost) throw StateError('升级财政不足');
