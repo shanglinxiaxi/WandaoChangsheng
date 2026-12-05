@@ -5,6 +5,7 @@ import 'package:wandao_changsheng/domain/character.dart';
 import 'package:wandao_changsheng/domain/core_game_repository.dart';
 import 'package:wandao_changsheng/domain/faction.dart';
 import 'package:wandao_changsheng/domain/dungeon.dart';
+import 'package:wandao_changsheng/domain/dungeon_forge.dart';
 import 'package:wandao_changsheng/domain/game_database.dart';
 
 void main() {
@@ -40,6 +41,55 @@ void main() {
     expect(restored!.level, 2);
     expect(restored.unspentAttributePoints, 8);
     expect(restored.baseAttributes.comprehension, 7);
+  });
+
+  test('only one protagonist can be created in the MVP', () async {
+    final first = PlayerCharacter(id: 'main-1', name: '初行者');
+    await repository.createCharacterIfEmpty(first);
+    await expectLater(
+      repository.createCharacterIfEmpty(
+        PlayerCharacter(id: 'main-2', name: '第二角色'),
+      ),
+      throwsStateError,
+    );
+    expect((await repository.loadCharacters()).map((item) => item.id), ['main-1']);
+  });
+
+  test('faction founding updates faction and protagonist atomically', () async {
+    final player = PlayerCharacter(id: 'main-1', name: '初行者');
+    await repository.createCharacterIfEmpty(player);
+    final faction = Faction(
+      id: 'sect-atomic',
+      name: '初始宗门',
+      type: FactionType.sect,
+      members: {
+        player.id: FactionMember(
+          characterId: player.id,
+          rank: FactionRank.leader,
+        ),
+      },
+    );
+    await repository.createFactionForCharacter(faction, player);
+    expect((await repository.loadCharacter(player.id))!.factionId, faction.id);
+    expect((await repository.loadFaction(faction.id))!.leaderId, player.id);
+    await expectLater(
+      repository.createFactionForCharacter(
+        Faction(
+          id: 'sect-second',
+          name: '重复宗门',
+          type: FactionType.sect,
+          members: {
+            player.id: FactionMember(
+              characterId: player.id,
+              rank: FactionRank.leader,
+            ),
+          },
+        ),
+        player,
+      ),
+      throwsStateError,
+    );
+    expect(await repository.loadFaction('sect-second'), isNull);
   });
 
   test('faction save persists membership, leadership and resources', () async {
@@ -84,6 +134,32 @@ void main() {
     expect(restored.single.id, 'world-1');
     expect(restored.single.disposition, DungeonDisposition.preserved);
     expect(restored.single.parentIds, ['parent-a']);
+  });
+
+  test('fusion consumes exactly two preserved parents atomically', () async {
+    const first = Dungeon(
+      id: 'world-a', name: '甲界', seed: 11, ecology: '甲',
+      resources: ['木灵'], danger: 2,
+      disposition: DungeonDisposition.preserved,
+    );
+    const second = Dungeon(
+      id: 'world-b', name: '乙界', seed: 22, ecology: '乙',
+      resources: ['火晶'], danger: 4,
+      disposition: DungeonDisposition.preserved,
+    );
+    await repository.saveDungeon(first);
+    await repository.saveDungeon(second);
+    final fused = const DungeonForge().fuse(first, second);
+    await repository.replaceDungeonsWithFusion([first.id, second.id], fused);
+    final saved = await repository.loadDungeons();
+    expect(saved, hasLength(1));
+    expect(saved.single.id, fused.id);
+    expect(saved.single.parentIds.toSet(), {'world-a', 'world-b'});
+    await expectLater(
+      repository.replaceDungeonsWithFusion([first.id, second.id], fused),
+      throwsStateError,
+    );
+    expect((await repository.loadDungeons()).single.id, fused.id);
   });
 
   test('database schema upgrade preserves existing inventory and sign-in data', () async {
