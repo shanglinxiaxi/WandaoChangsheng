@@ -87,6 +87,13 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                 return false;
             }
 
+            if (!RolesSatisfy(task.Action, actors.Cast<Person>().ToArray()))
+            {
+                reason = "任务人员不满足该动作的职业角色要求";
+                permanent = true;
+                return false;
+            }
+
             var householdIndex = task.HouseholdId is null ? -1 : HouseholdIndex(task.HouseholdId);
             var home = householdIndex < 0 ? null : households[householdIndex];
             var regionIndex = RegionIndex(task.RegionId);
