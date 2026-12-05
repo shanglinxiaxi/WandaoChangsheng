@@ -1,5 +1,5 @@
 enum WorldOrderSide { buy, sell }
-enum WorldEconomyAction { placeOrder, cancelOrder, issueCredit, repayDebt, createLease, endLease, registerEmployment, endEmployment }
+enum WorldEconomyAction { placeOrder, cancelOrder, issueCredit, repayDebt, createLease, endLease, registerEmployment, endEmployment, payContractPenalty }
 
 class WorldEconomicAccount {
   const WorldEconomicAccount({
@@ -293,6 +293,47 @@ class WorldLandCustody {
   );
 }
 
+class WorldContractPenalty {
+  const WorldContractPenalty({
+    required this.id,
+    required this.projectId,
+    required this.contractorId,
+    required this.regionId,
+    required this.amount,
+    required this.dueDay,
+    this.paidAmount = 0,
+  });
+
+  final String id;
+  final String projectId;
+  final String contractorId;
+  final String regionId;
+  final int amount;
+  final int dueDay;
+  final int paidAmount;
+
+  int get outstanding => amount - paidAmount;
+
+  WorldContractPenalty copyWith({int? paidAmount}) => WorldContractPenalty(
+    id: id, projectId: projectId, contractorId: contractorId,
+    regionId: regionId, amount: amount, dueDay: dueDay,
+    paidAmount: paidAmount ?? this.paidAmount,
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id, 'projectId': projectId, 'contractorId': contractorId,
+    'regionId': regionId, 'amount': amount, 'dueDay': dueDay,
+    'paidAmount': paidAmount,
+  };
+
+  factory WorldContractPenalty.fromJson(Map<String, dynamic> json) => WorldContractPenalty(
+    id: json['id'] as String, projectId: json['projectId'] as String,
+    contractorId: json['contractorId'] as String, regionId: json['regionId'] as String,
+    amount: json['amount'] as int, dueDay: json['dueDay'] as int,
+    paidAmount: json['paidAmount'] as int? ?? 0,
+  );
+}
+
 class WorldEmploymentContract {
   const WorldEmploymentContract({
     required this.id,
@@ -341,6 +382,7 @@ class WorldEconomyState {
     this.fiscalEntries = const [],
     this.landCustody = const [],
     this.employment = const [],
+    this.contractPenalties = const [],
   });
 
   final List<WorldEconomicAccount> accounts;
@@ -351,6 +393,7 @@ class WorldEconomyState {
   final List<WorldFiscalEntry> fiscalEntries;
   final List<WorldLandCustody> landCustody;
   final List<WorldEmploymentContract> employment;
+  final List<WorldContractPenalty> contractPenalties;
 
   WorldEconomyState copyWith({
     List<WorldEconomicAccount>? accounts,
@@ -361,6 +404,7 @@ class WorldEconomyState {
     List<WorldFiscalEntry>? fiscalEntries,
     List<WorldLandCustody>? landCustody,
     List<WorldEmploymentContract>? employment,
+    List<WorldContractPenalty>? contractPenalties,
   }) => WorldEconomyState(
     accounts: accounts ?? this.accounts, orders: orders ?? this.orders,
     debts: debts ?? this.debts, leases: leases ?? this.leases,
@@ -368,6 +412,7 @@ class WorldEconomyState {
     fiscalEntries: fiscalEntries ?? this.fiscalEntries,
     landCustody: landCustody ?? this.landCustody,
     employment: employment ?? this.employment,
+    contractPenalties: contractPenalties ?? this.contractPenalties,
   );
 
   Map<String, Object?> toJson() => {
@@ -379,6 +424,7 @@ class WorldEconomyState {
     'fiscalEntries': fiscalEntries.map((x) => x.toJson()).toList(),
     'landCustody': landCustody.map((x) => x.toJson()).toList(),
     'employment': employment.map((x) => x.toJson()).toList(),
+    'contractPenalties': contractPenalties.map((x) => x.toJson()).toList(),
   };
 
   factory WorldEconomyState.fromJson(Map<String, dynamic> json) => WorldEconomyState(
@@ -390,6 +436,7 @@ class WorldEconomyState {
     fiscalEntries: (json['fiscalEntries'] as List? ?? const []).map((x) => WorldFiscalEntry.fromJson(x as Map<String, dynamic>)).toList(),
     landCustody: (json['landCustody'] as List? ?? const []).map((x) => WorldLandCustody.fromJson(x as Map<String, dynamic>)).toList(),
     employment: (json['employment'] as List? ?? const []).map((x) => WorldEmploymentContract.fromJson(x as Map<String, dynamic>)).toList(),
+    contractPenalties: (json['contractPenalties'] as List? ?? const []).map((x) => WorldContractPenalty.fromJson(x as Map<String, dynamic>)).toList(),
   );
 }
 
@@ -414,6 +461,7 @@ class WorldEconomyIntent {
     this.personId,
     this.employerId,
     this.wagePerDay = 0,
+    this.penaltyId,
   });
 
   final WorldEconomyAction action;
@@ -435,6 +483,7 @@ class WorldEconomyIntent {
   final String? personId;
   final String? employerId;
   final int wagePerDay;
+  final String? penaltyId;
 }
 
 class WorldEconomyResult {
@@ -458,6 +507,7 @@ class WorldEconomyEngine {
     unique(state.debts.map((x) => x.id), '债务');
     unique(state.leases.map((x) => x.id), '土地租约');
     unique(state.employment.map((x) => x.id), '雇佣合同');
+    unique(state.contractPenalties.map((x) => x.id), '工程违约赔偿');
     final activeEmployees = <String>{};
     for (final contract in state.employment.where((item) => item.active)) {
       if (!activeEmployees.add(contract.personId)) {
@@ -483,6 +533,11 @@ class WorldEconomyEngine {
         throw StateError('债务参数越界：${debt.id}');
       }
     }
+    for (final penalty in state.contractPenalties) {
+      if (penalty.amount <= 0 || penalty.paidAmount < 0 || penalty.paidAmount > penalty.amount) {
+        throw StateError('工程违约赔偿金额越界：${penalty.id}');
+      }
+    }
     for (final lease in state.leases) {
       if (lease.rentPerPeriod < 0 || lease.periodDays <= 0 || lease.arrears < 0) {
         throw StateError('地租参数越界：${lease.id}');
@@ -502,6 +557,7 @@ class WorldEconomyEngine {
     final debts = initial.debts.toList();
     final leases = initial.leases.toList();
     final employment = initial.employment.toList();
+    final contractPenalties = initial.contractPenalties.toList();
     final entries = initial.accountEntries.toList();
     final summaries = <String>[];
 
@@ -677,11 +733,28 @@ class WorldEconomyEngine {
         employment[index] = employment[index].end(day);
         summaries.add('雇佣合同${intent.id}已终止');
         break;
+      case WorldEconomyAction.payContractPenalty:
+        final index = contractPenalties.indexWhere((item) => item.id == intent.penaltyId);
+        if (index < 0) throw StateError('工程违约赔偿记录不存在');
+        final penalty = contractPenalties[index];
+        final payer = account(intent.accountId);
+        if (payer.ownerId != penalty.contractorId) throw StateError('赔偿付款账户不属于违约承包方');
+        final payment = intent.principal <= 0 ? penalty.outstanding : intent.principal;
+        if (payment <= 0 || payment > penalty.outstanding || payer.cash < payment) {
+          throw StateError('赔偿金额超过未结赔偿或承包方现金不足');
+        }
+        final payerAfter = payer.copyWith(cash: payer.cash - payment);
+        updateAccount(payerAfter);
+        cashEntry(payerAfter, -payment, 'construction_penalty_paid', penalty.id);
+        contractPenalties[index] = penalty.copyWith(paidAmount: penalty.paidAmount + payment);
+        summaries.add('承包方已支付工程违约赔偿$payment');
+        break;
     }
 
     final next = initial.copyWith(
       accounts: accounts, orders: orders, debts: debts, leases: leases,
       accountEntries: entries, employment: employment,
+      contractPenalties: contractPenalties,
     );
     validate(next);
     return WorldEconomyResult(next, List.unmodifiable(summaries));
