@@ -677,6 +677,9 @@ class WorldTransactionEngine {
               !society.completedTaskIds.contains(dependency))) {
             throw StateError('任务存在未登记的前置依赖：${task.id}');
           }
+          if (task.action == SocietyAction.transferLand) {
+            throw StateError('土地权属必须通过地块事务转让，不能直接修改家庭耕地数字');
+          }
           var scheduledTask = task;
           if (task.action == SocietyAction.transport ||
               task.action == SocietyAction.migrate) {
@@ -954,8 +957,11 @@ class WorldTransactionEngine {
           }
           final parcel = parcelById(intent.parcelId);
           if (parcel.regionId != intent.regionId) throw StateError('地块不属于当前转让地区');
-          if (!society.households.any((home) => home.id == intent.targetOwnerId)) {
-            throw StateError('土地受让人必须是已登记家庭');
+          final recipient = society.households.where(
+            (home) => home.id == intent.targetOwnerId,
+          ).firstOrNull;
+          if (recipient == null || recipient.regionId != parcel.regionId) {
+            throw StateError('土地受让人必须是同一地区的已登记家庭');
           }
           if (parcel.ownerId != intent.requesterId || parcel.title != WorldLandTitle.private) {
             throw StateError('只有登记权利人可以转让私人土地');
@@ -1012,6 +1018,11 @@ class WorldTransactionEngine {
       final eligibleTasks = <SocietyTask>[];
       final blockedTasks = <SocietyTask>[];
       for (final task in working.society.tasks) {
+        if (task.action == SocietyAction.transferLand) {
+          blockedTasks.add(task);
+          summaries.add('${task.id}:旧式家庭面积转让已停用，请改用地块权属事务');
+          continue;
+        }
         if (task.action == SocietyAction.transport ||
             task.action == SocietyAction.migrate) {
           if (task.targetRegionId == null ||
