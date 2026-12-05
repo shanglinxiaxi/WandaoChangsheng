@@ -647,6 +647,11 @@ class SocietySimulationEngine {
           regions[region.id]=region.copyWith(warehouse:region.warehouse+moved);
           note='家庭入仓 '+moved.toString()+' 石';ok=true;break;
         case SocietyAction.transport:
+          if (task.travelDays > 1) {
+            deferred.add(task.copyWith(travelDays: task.travelDays - 1));
+            notes.add(task.id + ':运输途中，剩余' + (task.travelDays - 1).toString() + '日');
+            continue;
+          }
           if(!roles.contains(SocietyRole.carrier)||task.targetRegionId==null||task.routeCost<=0){note='运输需运输队、有效目的地与地图路线';break;}
           final target=regions[task.targetRegionId];
           if(target==null||target.id==region.id){note='目的地无效';break;}
