@@ -1044,7 +1044,7 @@ class WorldTransactionEngine {
                             building.type == SocietyBuildingType.fortress ? 6 : 8) *
                         building.condition ~/ 100);
             eligibleTasks.add(task.copyWith(
-              routeDistance: route.travelCost,
+              routeCost: route.travelCost,
               routeToll: route.toll,
               routeDanger: (route.danger - routeDefense).clamp(0, 100).toInt(),
             ));
