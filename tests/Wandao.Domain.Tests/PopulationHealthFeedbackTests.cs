@@ -73,6 +73,29 @@ public sealed class PopulationHealthFeedbackTests
     }
 
     [Fact]
+    public void Household_famine_and_disease_deaths_update_individual_profiles_and_person_status()
+    {
+        var initial = State(disease: 100, sanitation: 0, grain: 100, population: 10) with
+        {
+            Society = State(disease: 100, sanitation: 0, grain: 100, population: 10).Society with
+            {
+                People = [new Person("resident", "居民", SocietyRole.Farmer, "river", "home")]
+            }
+        };
+
+        var next = new PopulationDailyPhase().Execute(initial,
+            new WorldTickContext("individual-mortality", new WorldDay(11), 0));
+
+        Assert.False(next.Society.People.Single().Active);
+        var profile = Assert.Single(next.PersonProfileItems);
+        Assert.Equal(11, profile.DeathDay);
+        Assert.Equal("疾病", profile.DeathCause);
+        Assert.Contains(next.EventItems, item => item.Type == "person_died");
+        Assert.Empty(initial.PersonProfileItems);
+        Assert.True(initial.Society.People.Single().Active);
+    }
+
+    [Fact]
     public void Kernel_commits_health_feedback_with_population_and_calendar_in_one_revision()
     {
         var kernel = new IntegratedWorldKernel(State(disease: 70, sanitation: 30));
