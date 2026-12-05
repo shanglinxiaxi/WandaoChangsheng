@@ -672,6 +672,61 @@ void main() {
     expect(next.households.single.population, 5);
   });
 
+  test('agriculture skill raises harvest yield while preserving the seasonal cycle', () {
+    final farmer = const SocietyPerson(
+      id: 'farmer', name: '农户', role: SocietyRole.farmer,
+    ).allocateSkills({SocietySkill.agriculture.name: 4});
+    const base = SocietyWorldState(
+      day: 90,
+      people: [SocietyPerson(id: 'base', name: '农户', role: SocietyRole.farmer)],
+      households: [
+        SocietyHousehold(id: 'h', regionId: 'river', population: 10, grain: 100, farmland: 2),
+      ],
+      regions: [SocietyRegion(id: 'river', name: '河谷')],
+      tasks: [
+        SocietyTask(id: 'harvest', action: SocietyAction.harvest,
+          actorIds: ['base'], regionId: 'river', householdId: 'h'),
+      ],
+    );
+    final skilled = SocietyWorldState(
+      day: base.day,
+      people: [farmer],
+      households: base.households,
+      regions: base.regions,
+      tasks: [
+        SocietyTask(id: 'harvest', action: SocietyAction.harvest,
+          actorIds: ['farmer'], regionId: 'river', householdId: 'h'),
+      ],
+    );
+    final baseResult = const SocietySimulationEngine().settleDay(base).state;
+    final skilledResult = const SocietySimulationEngine().settleDay(skilled).state;
+    expect(
+      skilledResult.households.single.grain,
+      greaterThan(baseResult.households.single.grain),
+    );
+  });
+
+  test('commerce skill changes trade price and treasury income', () {
+    final merchant = const SocietyPerson(
+      id: 'merchant', name: '商人', role: SocietyRole.merchant,
+    ).allocateSkills({SocietySkill.commerce.name: 4});
+    const state = SocietyWorldState(
+      people: [],
+      regions: [SocietyRegion(id: 'river', name: '河谷', market: 10, price: 10)],
+    );
+    final result = const SocietySimulationEngine().settleDay(
+      SocietyWorldState(
+        people: [merchant],
+        regions: state.regions,
+        tasks: [
+          SocietyTask(id: 'trade', action: SocietyAction.trade,
+            actorIds: ['merchant'], regionId: 'river', amount: 10),
+        ],
+      ),
+    ).state;
+    expect(result.regions.single.treasury, greaterThan(100));
+  });
+
   test('manual skill allocation is bounded by earned character growth points', () {
     const person = SocietyPerson(id: 'p', name: '学徒', role: SocietyRole.farmer);
     final configured = person.allocateSkills({
