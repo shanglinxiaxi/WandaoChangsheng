@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/domain/game_database.dart';
 import '../lib/domain/game_inventory_repository.dart';
@@ -19,6 +20,7 @@ void main() {
   });
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     database = GameDatabase(testPath: inMemoryDatabasePath);
     final repository = SqliteSignInRepository(database: database);
     store = SignInLocalStore(
@@ -68,6 +70,16 @@ void main() {
     final restored = await store.load();
     expect(restored.state.claimedMilestoneIds, contains('day_7'));
     expect(restored.inventory['seed_bundle'], 1);
+  });
+
+  test('legacy preference save migrates into the shared game inventory', () async {
+    SharedPreferences.setMockInitialValues({
+      'wandao.sign_in.snapshot.v1': '{"schemaVersion":1,"state":{"schemaVersion":1,"totalDays":14,"lastSignInDate":"2026-12-05","claimedMilestoneIds":["day_1","day_3","day_7","day_14"]},"inventory":{"research_material":2}}',
+    });
+    final restored = await store.load();
+    expect(restored.state.totalDays, 14);
+    expect(restored.inventory['research_material'], 2);
+    expect(await SharedPreferencesAsync().getString('wandao.sign_in.snapshot.v1'), isNull);
   });
 
   test('inventory changes are idempotent and cannot create negative balance', () async {
