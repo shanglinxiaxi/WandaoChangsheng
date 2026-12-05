@@ -3,8 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wandao_changsheng/main.dart';
 
 void main() {
+  setUp(() {});
   testWidgets('player can open battle challenge and run it repeatedly', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const WandaoApp());
+    await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
       find.text('万界征战 · 演武挑战'), 400,
