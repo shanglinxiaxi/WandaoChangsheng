@@ -483,8 +483,8 @@ class SocietySimulationEngine {
         case SocietyAction.splitHousehold:
           if(home==null||task.amount<=0||task.amount>=home.population||homes.containsKey(task.id)){note='家庭分化人数或新家庭编号无效';break;}
           final childShare=home.childCount*task.amount~/home.population;
-          final adultShare=home.adultCount*task.amount~/home.population;
           final elderShare=home.elderCount*task.amount~/home.population;
+          final adultShare=task.amount-childShare-elderShare;
           homes[home.id]=home.copyWith(population:home.population-task.amount,grain:home.grain-(home.grain*task.amount~/home.population),childCount:home.childCount-childShare,adultCount:home.adultCount-adultShare,elderCount:home.elderCount-elderShare);
           homes[task.id]=SocietyHousehold(id:task.id,regionId:home.regionId,population:task.amount,grain:home.grain*task.amount~/home.population,farmland:0,taxRate:home.taxRate,ownerId:home.ownerId,ageYears:home.ageYears,childCount:childShare,adultCount:adultShare,elderCount:elderShare);
           note=home.id+'分化出新家庭 '+task.id;ok=true;break;
@@ -513,9 +513,9 @@ class SocietySimulationEngine {
       final eaten=h.grain<h.population?h.grain:h.population;
       final shortage=h.population-eaten;
       var pop=h.population;
-      var children=h.childCount;
-      var adults=h.adultCount;
-      var elders=h.elderCount;
+      var children=h.childCount.clamp(0,h.population).toInt();
+      var elders=h.elderCount.clamp(0,h.population-children).toInt();
+      var adults=h.population-children-elders;
       final yearEnd = state.day % 360 == 0;
       if (yearEnd) {
         final matured = children > 0 ? (children + 19) ~/ 20 : 0;
