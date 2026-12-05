@@ -192,6 +192,11 @@ class ValleyActionResult {
 class ValleyWorldEngine {
   const ValleyWorldEngine();
 
+  ValleyWorldState advanceDateForReconciliation(ValleyWorldState state) {
+    if (state.day < 1) throw StateError('河谷日期无效，无法执行日期修复');
+    return state.copyWith(day: state.day + 1);
+  }
+
   ValleyActionResult apply(
     ValleyWorldState state, {
     required String actionId,
