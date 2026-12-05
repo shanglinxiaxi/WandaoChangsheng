@@ -55,6 +55,96 @@ public sealed class ConstructionDailyPhaseTests
             new EconomicAccount("contractor-cash", "contractor", EconomicAccountKind.Business, "CNY", 0)
         ]);
 
+    private static IntegratedWorldState StartState(bool delegated = false) => new(
+        new SocietyState(10,
+            [
+                new Person("worker-1", "营造甲", SocietyRole.Official, "river",
+                    Skills: new Dictionary<SocietySkill, int> { [SocietySkill.Construction] = 1 }),
+                new Person("worker-2", "营造乙", SocietyRole.Official, "river",
+                    Skills: new Dictionary<SocietySkill, int> { [SocietySkill.Construction] = 1 }),
+                new Person("worker-3", "营造丙", SocietyRole.Official, "river",
+                    Skills: new Dictionary<SocietySkill, int> { [SocietySkill.Construction] = 1 })
+            ],
+            [new Household("home", "river", Population: 20)],
+            [new Region("river", "河谷", TreasuryAccountId: "treasury",
+                FiscalExpenseAccountId: "expense")], [], []),
+        Land: [new LandParcel("site", "river", 2, 80, "home")],
+        Stocks: [new ResourceStock("river", new Dictionary<string, int>
+        {
+            ["timber"] = 20, ["stone"] = 10
+        })],
+        Contractors: delegated
+            ? [new Contractor("contractor", "river", "承包队",
+                new Dictionary<string, int> { ["Construction"] = 3 }, 3,
+                AccountId: "contractor-cash")]
+            : [],
+        EconomicAccounts:
+        [
+            new EconomicAccount("treasury", "river", EconomicAccountKind.Government, "CNY", 100),
+            new EconomicAccount("expense", "public", EconomicAccountKind.Business, "CNY", 0),
+            new EconomicAccount("contractor-cash", "contractor", EconomicAccountKind.Business, "CNY", 0)
+        ]);
+
+    [Fact]
+    public void Starting_self_build_reserves_land_and_commits_materials_and_fiscal_cost()
+    {
+        var kernel = new IntegratedWorldKernel(StartState());
+
+        var result = kernel.StartConstruction("start-granary", 0, new WorldDay(10),
+            "granary-1", "home", "river", BuildingType.Granary, "site",
+            ["worker-1", "worker-2", "worker-3"]);
+
+        Assert.True(result.Committed, result.RejectionReason);
+        Assert.True(kernel.State.ProjectItems.Single().MaterialsCommitted);
+        Assert.Equal("granary-1", kernel.State.LandItems.Single().ReservedByProjectId);
+        Assert.Equal(LandUse.ConstructionSite, kernel.State.LandItems.Single().Use);
+        var stock = kernel.State.StockItems.Single().Items;
+        Assert.Equal(0, stock["timber"]);
+        Assert.Equal(0, stock["stone"]);
+        Assert.Equal(90, kernel.State.EconomicAccountItems.Single(x => x.Id == "treasury").Balance);
+        Assert.Equal(10, kernel.State.EconomicAccountItems.Single(x => x.Id == "expense").Balance);
+        Assert.Single(kernel.State.EconomicLedgerItems);
+        Assert.Single(kernel.EventLog);
+    }
+
+    [Fact]
+    public void Starting_delegated_build_pays_only_thirty_percent_deposit_and_keeps_materials_uncommitted()
+    {
+        var kernel = new IntegratedWorldKernel(StartState(delegated: true));
+
+        var result = kernel.StartConstruction("start-delegated", 0, new WorldDay(10),
+            "delegated-granary", "home", "river", BuildingType.Granary, "site",
+            [], delegated: true, contractorId: "contractor", authorized: true,
+            contractDueDay: 40);
+
+        Assert.True(result.Committed, result.RejectionReason);
+        var project = kernel.State.ProjectItems.Single();
+        Assert.True(project.Delegated);
+        Assert.False(project.MaterialsCommitted);
+        Assert.Equal(20, project.ContractTotal);
+        Assert.Equal(6, project.ContractPaid);
+        Assert.Equal(94, kernel.State.EconomicAccountItems.Single(x => x.Id == "treasury").Balance);
+        Assert.Equal(6, kernel.State.EconomicAccountItems.Single(x => x.Id == "contractor-cash").Balance);
+        Assert.Equal(20, kernel.State.StockItems.Single().Items["timber"]);
+    }
+
+    [Fact]
+    public void Starting_build_without_prerequisite_rejects_without_reserving_land_or_spending_resources()
+    {
+        var kernel = new IntegratedWorldKernel(StartState());
+
+        var result = kernel.StartConstruction("start-workshop", 0, new WorldDay(10),
+            "workshop-1", "home", "river", BuildingType.Workshop, "site",
+            ["worker-1", "worker-2", "worker-3"]);
+
+        Assert.False(result.Committed);
+        Assert.Empty(kernel.State.ProjectItems);
+        Assert.Null(kernel.State.LandItems.Single().ReservedByProjectId);
+        Assert.Equal(100, kernel.State.EconomicAccountItems.Single(x => x.Id == "treasury").Balance);
+        Assert.Empty(kernel.State.EconomicLedgerItems);
+        Assert.Equal(0, kernel.Revision);
+    }
+
     [Fact]
     public void Self_build_advances_only_with_required_labor_and_aggregate_skills()
     {
