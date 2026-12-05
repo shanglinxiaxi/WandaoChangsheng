@@ -221,7 +221,7 @@ class SocietyValleyCoupler {
     }
     final oldRegion = society.regions[regionIndex];
     var households = society.households.toList(growable: true);
-    var localIndices = <int>[];
+    final localIndices = <int>[];
     for (var i = 0; i < households.length; i++) {
       if (households[i].regionId == primaryRegionId) localIndices.add(i);
     }
