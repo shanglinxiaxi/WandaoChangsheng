@@ -175,6 +175,58 @@ void main() {
     );
   });
 
+  test('project must reach completion and pass engineering inspection before commissioning', () {
+    const project = SocietyConstructionProject(
+      id: 'wall-project',
+      regionId: 'river',
+      type: SocietyBuildingType.wall,
+      progress: 100,
+    );
+    final building = engine.commission(
+      project,
+      inspectorSkills: const {
+        SocietySkill.engineering: 3,
+        SocietySkill.governance: 2,
+      },
+    );
+    expect(building.type, SocietyBuildingType.wall);
+    expect(building.condition, 100);
+    expect(
+      () => engine.commission(
+        const SocietyConstructionProject(
+          id: 'unfinished',
+          regionId: 'river',
+          type: SocietyBuildingType.wall,
+          progress: 60,
+        ),
+        inspectorSkills: const {
+          SocietySkill.engineering: 3,
+          SocietySkill.governance: 2,
+        },
+      ),
+      throwsA(isA<StateError>()),
+    );
+  });
+
+  test('repair restores condition while consuming real materials and treasury', () {
+    const building = SocietyBuilding(
+      id: 'old-wall',
+      regionId: 'river',
+      type: SocietyBuildingType.wall,
+      condition: 40,
+    );
+    final result = engine.repair(
+      building,
+      repairSkill: 5,
+      materials: const {'timber': 10, 'stone': 10},
+      treasury: 20,
+    );
+    expect(result.building.condition, 70);
+    expect(result.materialsAfter['timber'], 5);
+    expect(result.materialsAfter['stone'], 5);
+    expect(result.treasuryAfter, 15);
+  });
+
   test('automatic recommendations respond to storage pressure and population security needs', () {
     final suggestions = engine.suggest(
       population: 55,
