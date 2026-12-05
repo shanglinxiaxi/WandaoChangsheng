@@ -776,7 +776,7 @@ class WorldTransactionEngine {
             officialAuthorization: intent.authorized,
           );
           final quote = _construction.quote(intent.buildingType!);
-          if (parcel.area < quote.minimumLabor ~/ 3) throw StateError('地块面积不足以容纳该建筑');
+          if (parcel.area < quote.minimumLandArea) throw StateError('地块面积不足以容纳该建筑');
           final result = _construction.start(
             projectId: intent.projectId!,
             type: intent.buildingType!,
@@ -1451,7 +1451,7 @@ class WorldAutoPlanner {
       }
       final quote = const SocietyConstructionEngine().quote(suggested);
       final stock = state.stocks.where((item) => item.regionId == region.id).firstOrNull;
-      if (stock == null || availablePlot.area < quote.minimumLabor ~/ 3) {
+      if (stock == null || availablePlot.area < quote.minimumLandArea) {
         continue;
       }
       final reservedWorkers = state.projects.where((project) =>
