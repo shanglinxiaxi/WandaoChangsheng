@@ -56,6 +56,10 @@ class SocietyConstructionProject {
     this.landParcelId,
     this.contractorId,
     this.workerIds = const [],
+    this.contractTotal = 0,
+    this.contractPaid = 0,
+    this.qualityScore = 100,
+    this.defaulted = false,
   });
 
   final String id;
@@ -68,6 +72,10 @@ class SocietyConstructionProject {
   final String? landParcelId;
   final String? contractorId;
   final List<String> workerIds;
+  final int contractTotal;
+  final int contractPaid;
+  final int qualityScore;
+  final bool defaulted;
 
   SocietyConstructionProject copyWith({
     int? progress,
@@ -75,6 +83,9 @@ class SocietyConstructionProject {
     String? landParcelId,
     String? contractorId,
     List<String>? workerIds,
+    int? contractPaid,
+    int? qualityScore,
+    bool? defaulted,
   }) =>
       SocietyConstructionProject(
         id: id,
@@ -87,6 +98,10 @@ class SocietyConstructionProject {
         landParcelId: landParcelId ?? this.landParcelId,
         contractorId: contractorId ?? this.contractorId,
         workerIds: workerIds ?? this.workerIds,
+        contractTotal: contractTotal,
+        contractPaid: contractPaid ?? this.contractPaid,
+        qualityScore: qualityScore ?? this.qualityScore,
+        defaulted: defaulted ?? this.defaulted,
       );
 
   Map<String, Object?> toJson() => {
@@ -100,6 +115,10 @@ class SocietyConstructionProject {
         'landParcelId': landParcelId,
         'contractorId': contractorId,
         'workerIds': workerIds,
+        'contractTotal': contractTotal,
+        'contractPaid': contractPaid,
+        'qualityScore': qualityScore,
+        'defaulted': defaulted,
       };
 
   factory SocietyConstructionProject.fromJson(Map<String, dynamic> json) =>
@@ -116,6 +135,10 @@ class SocietyConstructionProject {
         landParcelId: json['landParcelId'] as String?,
         contractorId: json['contractorId'] as String?,
         workerIds: (json['workerIds'] as List? ?? const []).cast<String>(),
+        contractTotal: json['contractTotal'] as int? ?? 0,
+        contractPaid: json['contractPaid'] as int? ?? 0,
+        qualityScore: json['qualityScore'] as int? ?? 100,
+        defaulted: json['defaulted'] as bool? ?? false,
       );
 }
 
