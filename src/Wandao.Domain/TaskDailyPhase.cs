@@ -22,6 +22,7 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
         var regions = candidate.Society.Regions.ToList();
         var tasks = candidate.Society.Tasks.ToDictionary(task => task.Id, StringComparer.Ordinal);
         var completed = candidate.Society.CompletedTaskIds.ToHashSet(StringComparer.Ordinal);
+        ValidateGraph(tasks, completed);
         var assignments = candidate.TaskAssignmentItems.ToList();
         var land = candidate.LandItems.ToList();
         var health = candidate.HealthItems.ToList();
@@ -431,6 +432,27 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
         new WorldEvent($"tick:{context.TickId}:tasks", context.Day,
             "task_execution_settled", "tasks", "已完成任务执行、迁徙、分户、资源结算与新任务分派")
     ];
+
+    private static void ValidateGraph(
+        IReadOnlyDictionary<string, SocietyTask> tasks,
+        IReadOnlySet<string> completed)
+    {
+        var visiting = new HashSet<string>(StringComparer.Ordinal);
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        void Visit(string id)
+        {
+            if (completed.Contains(id) || visited.Contains(id)) return;
+            if (!tasks.TryGetValue(id, out var task))
+                throw new InvalidOperationException("任务依赖不存在且未完成：" + id);
+            if (!visiting.Add(id))
+                throw new InvalidOperationException("任务依赖存在循环：" + id);
+            foreach (var dependency in task.DependsOn ?? []) Visit(dependency);
+            visiting.Remove(id);
+            visited.Add(id);
+        }
+        foreach (var id in tasks.Keys.OrderBy(value => value, StringComparer.Ordinal))
+            Visit(id);
+    }
 
     private static bool RolesSatisfy(SocietyAction action, IReadOnlyList<Person> actors)
     {
