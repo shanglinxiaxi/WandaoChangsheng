@@ -747,7 +747,7 @@ class SocietySimulationEngine {
           regions[destination.id]=destination.copyWith(
             order:(destination.order+1).clamp(0,100).toInt(),
           );
-          note='${home.id}携${members.length}名登记家庭成员迁往${task.targetRegionId}；消耗迁徙口粮${householdTravelCost}，原地土地权属保留';ok=true;break;
+          note='${home.id}携$members.length名登记家庭成员迁往${task.targetRegionId}；消耗迁徙口粮$householdTravelCost，原地土地权属保留';ok=true;break;
         case SocietyAction.splitHousehold:
           if(home==null||task.amount<=0||task.amount>=home.population||homes.containsKey(task.id)){note='家庭分化人数或新家庭编号无效';break;}
           final childShare=home.childCount*task.amount~/home.population;
