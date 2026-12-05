@@ -200,6 +200,7 @@ class PlayerCharacter {
   }
 
   PlayerCharacter copyWith({
+    String? name,
     int? level,
     int? experience,
     int? unspentAttributePoints,
@@ -214,7 +215,7 @@ class PlayerCharacter {
   }) =>
       PlayerCharacter(
         id: id,
-        name: name,
+        name: name ?? this.name,
         level: level ?? this.level,
         experience: experience ?? this.experience,
         unspentAttributePoints:
