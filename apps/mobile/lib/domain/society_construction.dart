@@ -52,6 +52,7 @@ class SocietyConstructionProject {
     this.delegated = false,
     this.contractorSkills = const <String, int>{},
     this.materialsCommitted = false,
+    this.landParcelId,
   });
 
   final String id;
@@ -61,10 +62,12 @@ class SocietyConstructionProject {
   final bool delegated;
   final Map<String, int> contractorSkills;
   final bool materialsCommitted;
+  final String? landParcelId;
 
   SocietyConstructionProject copyWith({
     int? progress,
     bool? materialsCommitted,
+    String? landParcelId,
   }) =>
       SocietyConstructionProject(
         id: id,
@@ -74,6 +77,7 @@ class SocietyConstructionProject {
         delegated: delegated,
         contractorSkills: contractorSkills,
         materialsCommitted: materialsCommitted ?? this.materialsCommitted,
+        landParcelId: landParcelId ?? this.landParcelId,
       );
 
   Map<String, Object?> toJson() => {
@@ -84,6 +88,7 @@ class SocietyConstructionProject {
         'delegated': delegated,
         'contractorSkills': contractorSkills,
         'materialsCommitted': materialsCommitted,
+        'landParcelId': landParcelId,
       };
 
   factory SocietyConstructionProject.fromJson(Map<String, dynamic> json) =>
@@ -97,6 +102,7 @@ class SocietyConstructionProject {
           json['contractorSkills'] as Map? ?? const <String, int>{},
         ),
         materialsCommitted: json['materialsCommitted'] as bool? ?? false,
+        landParcelId: json['landParcelId'] as String?,
       );
 }
 
