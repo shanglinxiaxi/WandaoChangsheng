@@ -150,7 +150,6 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<Integrat
             }
         }
 
-        var newPeople = new List<Person>();
         if (day % 360 == 0)
         {
             foreach (var union in unions.Where(item => item.Status == FamilyUnionStatus.Active &&
@@ -172,7 +171,6 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<Integrat
                 var father = first.Sex == PersonSex.Male ? first : second;
                 var child = new Person(childId, "新生儿", SocietyRole.Farmer,
                     people[union.FirstPersonId].RegionId, union.HouseholdId, Energy: 0);
-                newPeople.Add(child);
                 people[childId] = child;
                 profiles[childId] = new PersonLifeProfile(
                     childId, StableRoll(childId, snapshot.Society.WeatherSeed, day) % 2 == 0
@@ -230,7 +228,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<Integrat
         {
             var market = marketByRegion[region.Id];
             var wagePressure = market.LaborSupply == 0 ? 0 :
-                (int)Math.Clamp((long)(market.LaborDemand - market.LaborSupply) * 2 /
+                (int)Math.Clamp((long)(market.Vacancies - market.Unemployment) * 2 /
                     Math.Max(1, market.LaborSupply), -5, 5);
             var netMigration = market.MigrationPressure;
             var housingPrice = Math.Clamp(region.HousingPrice +
@@ -370,7 +368,18 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<Integrat
                 {
                     People = currentPeople.Values.OrderBy(person => person.Id, StringComparer.Ordinal).ToArray(),
                     Households = current.Society.Households.Select(home =>
-                        householdMap.TryGetValue(home.Id, out var changed) ? changed : home).ToArray(),
+                    {
+                        if (!householdMap.TryGetValue(home.Id, out var changed)) return home;
+                        var baseline = snapshot.Society.Households.Single(source => source.Id == home.Id);
+                        return home with
+                        {
+                            Population = checked(home.Population + changed.Population - baseline.Population),
+                            AgeYears = checked(home.AgeYears + changed.AgeYears - baseline.AgeYears),
+                            ChildCount = checked(home.ChildCount + changed.ChildCount - baseline.ChildCount),
+                            AdultCount = checked(home.AdultCount + changed.AdultCount - baseline.AdultCount),
+                            ElderCount = checked(home.ElderCount + changed.ElderCount - baseline.ElderCount)
+                        };
+                    }).ToArray(),
                     Regions = currentRegions
                 },
                 PersonProfiles = current.PersonProfileItems
@@ -401,8 +410,16 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<Integrat
                         }
                         : record).ToArray(),
                 Stocks = currentStocks.Select(pair => new ResourceStock(pair.Key, pair.Value)).ToArray(),
-                EconomicAccounts = accounts,
-                EconomicLedger = ledger,
+                EconomicAccounts = current.EconomicAccountItems.Select(account =>
+                {
+                    var before = snapshot.EconomicAccountItems.FirstOrDefault(item => item.Id == account.Id);
+                    var after = accounts.FirstOrDefault(item => item.Id == account.Id);
+                    return before is null || after is null ? account :
+                        account with { Balance = checked(account.Balance + after.Balance - before.Balance) };
+                }).Concat(accounts.Where(account => !snapshot.EconomicAccountItems.Any(old => old.Id == account.Id)))
+                    .ToArray(),
+                EconomicLedger = current.EconomicLedgerItems.Concat(
+                    ledger.Where(entry => !snapshot.EconomicLedgerItems.Any(old => old.Id == entry.Id))).ToArray(),
                 Events = current.EventItems.Concat(newEvents.Select(item => new WorldEventRecord(
                     item.EventId, item.Day.Value, item.EventType, item.Payload, item.AggregateId))).ToArray()
             };
