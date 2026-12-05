@@ -74,6 +74,9 @@ class TechniqueCreationEngine {
       bonusPercent: bonus,
       compatibility: compatibility,
       defects: defects,
+      source: '自创',
+      direction: input.direction.chineseName,
+      principle: input.principle.trim(),
     );
     final summary = defects.isEmpty
         ? '功法初稿形成，结构暂未发现明显缺陷，仍需长期验证。'
