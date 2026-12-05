@@ -16,12 +16,14 @@ class WorldTickResult {
     required this.society,
     required this.ledger,
     required this.events,
+    this.integrated,
   });
 
   final ValleyActionResult valley;
   final SocietySettlement society;
   final List<Map<String, Object?>> ledger;
   final List<Map<String, Object?>> events;
+  final IntegratedWorldState? integrated;
 }
 
 /// Local-first persistence for the two primary game entities.
@@ -316,6 +318,7 @@ class CoreGameRepository {
     required SocietyWorldState initialSocietyState,
     String? actorId,
     String worldId = 'hegu_zhou',
+    IntegratedWorldState? initialIntegratedState,
   }) async {
     if (tickId.trim().isEmpty) throw ArgumentError('世界事务编号不能为空');
     final db = await _database.database;
@@ -344,6 +347,10 @@ class CoreGameRepository {
         if (societyState is! Map<String, dynamic> || summaries is! List) {
           throw StateError('社会模拟事务回执格式无效');
         }
+        final integratedJson = decoded['integrated'];
+        final integrated = integratedJson is Map<String, dynamic>
+            ? IntegratedWorldState.fromJson(integratedJson)
+            : null;
         final ledger = await txn.query(
           'world_resource_ledger',
           where: 'world_id = ?',
@@ -364,6 +371,7 @@ class CoreGameRepository {
           ),
           ledger: ledger,
           events: events,
+          integrated: integrated,
         );
       }
 
@@ -377,11 +385,36 @@ class CoreGameRepository {
 
       final societyRows = await txn.query('society_world_state',
           where: 'world_id = ?', whereArgs: [worldId], limit: 1);
-      var society = societyRows.isEmpty
-          ? initialSocietyState
-          : SocietyWorldState.fromJson(
-              jsonDecode(societyRows.single['payload'] as String)
+      final integratedRows = await txn.query(
+        'integrated_world_state',
+        where: 'world_id = ?',
+        whereArgs: [worldId],
+        limit: 1,
+      );
+      var integrated = integratedRows.isEmpty
+          ? (initialIntegratedState ?? IntegratedWorldState(society: initialSocietyState))
+          : IntegratedWorldState.fromJson(
+              jsonDecode(integratedRows.single['payload'] as String)
                   as Map<String, dynamic>);
+      var society = integratedRows.isEmpty
+          ? (societyRows.isEmpty
+              ? initialSocietyState
+              : SocietyWorldState.fromJson(
+                  jsonDecode(societyRows.single['payload'] as String)
+                      as Map<String, dynamic>))
+          : integrated.society;
+      if (integratedRows.isEmpty && initialIntegratedState != null) {
+        integrated = IntegratedWorldState(
+          society: society,
+          land: initialIntegratedState.land,
+          buildings: initialIntegratedState.buildings,
+          projects: initialIntegratedState.projects,
+          stocks: initialIntegratedState.stocks,
+          health: initialIntegratedState.health,
+          contractors: initialIntegratedState.contractors,
+          events: initialIntegratedState.events,
+        );
+      }
 
       const coupler = SocietyValleyCoupler();
       String? migrationSummary;
@@ -401,10 +434,26 @@ class CoreGameRepository {
       // Repair date drift left by the old two-call UI flow inside this same
       // transaction. Missing social days are simulated; missing valley days
       // advance only the calendar marker, without inventing player actions.
-      final socialEngine = const SocietySimulationEngine();
       var reconciliationDay = 0;
       while (society.day < valley.day) {
-        society = socialEngine.settleDay(society).state;
+        integrated = IntegratedWorldState(
+          society: society,
+          land: integrated.land,
+          buildings: integrated.buildings,
+          projects: integrated.projects,
+          stocks: integrated.stocks,
+          health: integrated.health,
+          contractors: integrated.contractors,
+          events: integrated.events,
+        );
+        final reconciled = const WorldTransactionEngine().execute(
+          initial: integrated,
+          transactionId: '$tickId:reconcile:${society.day}',
+          intents: const [],
+          advanceDay: true,
+        );
+        integrated = reconciled.state;
+        society = integrated.society;
         reconciliationDay++;
         if (reconciliationDay > 10000) {
           throw StateError('社会日期差距过大，拒绝自动追赶');
@@ -432,7 +481,27 @@ class CoreGameRepository {
       );
       society = coupler.applyValleyToSociety(society, actionResult.state, action: action);
       final societyAfterAction = society;
-      final baseSocietyResult = socialEngine.settleDay(society);
+      integrated = IntegratedWorldState(
+        society: societyAfterAction,
+        land: integrated.land,
+        buildings: integrated.buildings,
+        projects: integrated.projects,
+        stocks: integrated.stocks,
+        health: integrated.health,
+        contractors: integrated.contractors,
+        events: integrated.events,
+      );
+      final integratedResult = const WorldTransactionEngine().execute(
+        initial: integrated,
+        transactionId: tickId,
+        intents: const [],
+        advanceDay: true,
+      );
+      integrated = integratedResult.state;
+      final baseSocietyResult = SocietySettlement(
+        integrated.society,
+        integratedResult.summaries,
+      );
       final societyResult = migrationSummary == null
           ? baseSocietyResult
           : SocietySettlement(
@@ -465,6 +534,11 @@ class CoreGameRepository {
       await txn.insert('society_world_state', {
         'world_id': worldId,
         'payload': jsonEncode(societyResult.state.toJson()),
+        'updated_at': now,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      await txn.insert('integrated_world_state', {
+        'world_id': worldId,
+        'payload': jsonEncode(integrated.toJson()),
         'updated_at': now,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
 
@@ -613,6 +687,7 @@ class CoreGameRepository {
             'state': societyResult.state.toJson(),
             'summaries': societyResult.summaries,
           },
+          'integrated': integrated.toJson(),
         }),
         'created_at': now,
       });
@@ -634,6 +709,7 @@ class CoreGameRepository {
         society: societyResult,
         ledger: ledger,
         events: events,
+        integrated: integrated,
       );
     });
   }
