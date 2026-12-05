@@ -248,15 +248,21 @@ public sealed class EconomyDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldS
             market.Entries,
             candidate.LandLeaseItems,
             day);
+        var debts = EconomicLedgerEngine.AccrueAndSettleDebts(
+            leases.Accounts,
+            leases.Entries,
+            candidate.EconomicDebtItems,
+            day);
         var proposedRegions = regions;
         return new WorldTickProposal<IntegratedWorldState>(current => current with
         {
             Society = current.Society with { Regions = proposedRegions },
-            EconomicAccounts = leases.Accounts,
-            EconomicLedger = leases.Entries,
+            EconomicAccounts = debts.Accounts,
+            EconomicLedger = debts.Entries,
             EconomicInventories = market.Inventories,
             MarketOrders = market.Orders,
-            LandLeases = leases.Leases
+            LandLeases = leases.Leases,
+            EconomicDebts = debts.Debts
         });
     }
 
