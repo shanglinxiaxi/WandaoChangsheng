@@ -1296,6 +1296,9 @@ class WorldTransactionEngine {
 class WorldAutoPlanner {
   const WorldAutoPlanner();
 
+  int quoteForProject(SocietyBuildingType type) =>
+      const SocietyConstructionEngine().quote(type).minimumLabor;
+
   List<WorldPlanProposal> propose(
     IntegratedWorldState state, {
     required String requesterId,
@@ -1366,64 +1369,102 @@ class WorldAutoPlanner {
         continue;
       }
       final quote = const SocietyConstructionEngine().quote(suggested);
-      final delegated = contractor != null &&
-          contractor.availableLabor >= quote.minimumLabor &&
-          quote.minimumSkills.entries.every((entry) =>
-              (contractor.skills[entry.key.name] ?? 0) >= entry.value);
-      final selectedCrew = <SocietyPerson>[];
       final stock = state.stocks.where((item) => item.regionId == region.id).firstOrNull;
-      final requiredTreasury = quote.treasuryCost * (delegated ? 2 : 1);
-      if (region.treasury < requiredTreasury || stock == null ||
-          (!delegated && quote.materialCost.entries.any(
-            (entry) => (stock.items[entry.key] ?? 0) < entry.value)) ||
-          availablePlot.area < quote.minimumLabor ~/ 3) {
+      if (stock == null || availablePlot.area < quote.minimumLabor ~/ 3) {
         continue;
       }
-      if (!delegated) {
-        final candidates = state.society.people.where((person) =>
-            person.regionId == region.id && person.active && person.energy >= 2).toList()
-          ..sort((a, b) {
-            final aScore = quote.minimumSkills.keys.fold<int>(
-              0, (sum, skill) => sum + a.skillRank(skill));
-            final bScore = quote.minimumSkills.keys.fold<int>(
-              0, (sum, skill) => sum + b.skillRank(skill));
-            return bScore.compareTo(aScore);
-          });
-        final remaining = <SocietySkill, int>{
-          for (final entry in quote.minimumSkills.entries) entry.key: entry.value,
-        };
-        for (final candidate in candidates) {
-          if (selectedCrew.length >= quote.minimumLabor && remaining.values.every((value) => value == 0)) break;
-          selectedCrew.add(candidate);
-          for (final skill in remaining.keys.toList()) {
-            remaining[skill] = ((remaining[skill] ?? 0) - candidate.skillRank(skill)).clamp(0, 100).toInt();
-          }
+      final reservedWorkers = state.projects.where((project) =>
+          !project.delegated && project.regionId == region.id)
+          .expand((project) => project.workerIds).toSet();
+      final candidates = state.society.people.where((person) =>
+          person.regionId == region.id &&
+          person.active &&
+          person.energy >= 2 &&
+          !reservedWorkers.contains(person.id)).toList()
+        ..sort((a, b) {
+          final aScore = quote.minimumSkills.keys.fold<int>(
+            0, (sum, skill) => sum + a.skillRank(skill));
+          final bScore = quote.minimumSkills.keys.fold<int>(
+            0, (sum, skill) => sum + b.skillRank(skill));
+          return bScore.compareTo(aScore);
+        });
+      final selectedCrew = <SocietyPerson>[];
+      final remaining = <SocietySkill, int>{
+        for (final entry in quote.minimumSkills.entries) entry.key: entry.value,
+      };
+      for (final candidate in candidates) {
+        if (selectedCrew.length >= quote.minimumLabor &&
+            remaining.values.every((value) => value == 0)) {
+          break;
         }
-        final skillsSatisfied = remaining.values.every((value) => value == 0);
-        if (!skillsSatisfied || selectedCrew.length < quote.minimumLabor ||
-            (workforce != null && workforce.availableLabor < quote.minimumLabor)) {
-          continue;
+        selectedCrew.add(candidate);
+        for (final skill in remaining.keys.toList()) {
+          remaining[skill] = ((remaining[skill] ?? 0) -
+              candidate.skillRank(skill)).clamp(0, 100).toInt();
         }
       }
-      final id = 'plan:${region.id}:${suggested.name}:${state.society.day}';
-      proposals.add(WorldPlanProposal(
-        id: id,
-        rationale: rationale,
-        requiresApproval: true,
-        intent: WorldIntent(
+      final selfQualified = remaining.values.every((value) => value == 0) &&
+          selectedCrew.length >= quote.minimumLabor &&
+          (workforce == null || workforce.availableLabor >= selectedCrew.length) &&
+          region.treasury >= quote.treasuryCost &&
+          quote.materialCost.entries.every((entry) =>
+              (stock.items[entry.key] ?? 0) >= entry.value);
+      final reservedContractorLabor = state.projects.where((project) =>
+          project.delegated && project.contractorId != null)
+          .fold<Map<String, int>>({}, (totals, project) {
+            final minimum = quoteForProject(project.type);
+            totals[project.contractorId!] =
+                (totals[project.contractorId!] ?? 0) + minimum;
+            return totals;
+          });
+      final qualifiedContractor = allowDelegation
+          ? state.contractors.where((item) =>
+              item.regionId == region.id &&
+              item.active &&
+              item.availableLabor -
+                  (reservedContractorLabor[item.id] ?? 0) >= quote.minimumLabor &&
+              quote.minimumSkills.entries.every((entry) =>
+                  (item.skills[entry.key.name] ?? 0) >= entry.value) &&
+              region.treasury >= quote.treasuryCost * 2).firstOrNull
+          : null;
+      if (selfQualified) {
+        final id = 'plan:${region.id}:${suggested.name}:${state.society.day}:self';
+        proposals.add(WorldPlanProposal(
           id: id,
-          type: WorldIntentType.startConstruction,
-          regionId: region.id,
-          requesterId: requesterId,
-          projectId: 'project:$id',
-          parcelId: availablePlot.id,
-          buildingType: suggested,
-          delegated: delegated,
-          contractorId: delegated ? contractor.id : null,
-          authorized: true,
-          actorIds: selectedCrew.map((person) => person.id).toList(),
-        ),
-      ));
+          rationale: '$rationale（自建）',
+          requiresApproval: true,
+          intent: WorldIntent(
+            id: id,
+            type: WorldIntentType.startConstruction,
+            regionId: region.id,
+            requesterId: requesterId,
+            projectId: 'project:$id',
+            parcelId: availablePlot.id,
+            buildingType: suggested,
+            actorIds: selectedCrew.map((person) => person.id).toList(),
+          ),
+        ));
+      }
+      if (qualifiedContractor != null) {
+        final id = 'plan:${region.id}:${suggested.name}:${state.society.day}:delegate';
+        proposals.add(WorldPlanProposal(
+          id: id,
+          rationale: '$rationale（委托：${qualifiedContractor.name}）',
+          requiresApproval: true,
+          intent: WorldIntent(
+            id: id,
+            type: WorldIntentType.startConstruction,
+            regionId: region.id,
+            requesterId: requesterId,
+            projectId: 'project:$id',
+            parcelId: availablePlot.id,
+            buildingType: suggested,
+            delegated: true,
+            contractorId: qualifiedContractor.id,
+            authorized: true,
+          ),
+        ));
+      }
     }
     return List.unmodifiable(proposals);
   }
