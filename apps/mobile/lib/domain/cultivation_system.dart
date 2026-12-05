@@ -51,6 +51,19 @@ class CultivationTechnique {
   int get effectiveBonusPercent =>
       (bonusPercent + tier * 3 + proficiency ~/ 250).clamp(0, 80);
 
+  Map<String, Object?> toJson() => {
+    'id': id, 'name': name, 'tier': tier, 'proficiency': proficiency,
+    'bonusPercent': bonusPercent, 'compatibility': compatibility, 'defects': defects,
+  };
+
+  factory CultivationTechnique.fromJson(Map<String, dynamic> json) => CultivationTechnique(
+    id: json['id'] as String, name: json['name'] as String,
+    tier: json['tier'] as int? ?? 1, proficiency: json['proficiency'] as int? ?? 0,
+    bonusPercent: json['bonusPercent'] as int? ?? 0,
+    compatibility: json['compatibility'] as int? ?? 100,
+    defects: (json['defects'] as List? ?? const []).cast<String>(),
+  );
+
   CultivationTechnique improve({int proficiencyGain = 0, int? tier}) =>
       CultivationTechnique(
         id: id,
@@ -73,6 +86,7 @@ class CultivationState {
     this.dailyExperience = 0,
     this.lastPracticeDay = -1,
     this.insightCount = 0,
+    this.technique,
   }) : assert(experience >= 0),
        assert(energy >= 0 && energy <= 100),
        assert(spiritStones >= 0),
@@ -88,6 +102,7 @@ class CultivationState {
   final int dailyExperience;
   final int lastPracticeDay;
   final int insightCount;
+  final CultivationTechnique? technique;
 
   CultivationState copyWith({
     int? experience,
@@ -98,6 +113,7 @@ class CultivationState {
     int? dailyExperience,
     int? lastPracticeDay,
     int? insightCount,
+    CultivationTechnique? technique,
   }) => CultivationState(
     experience: experience ?? this.experience,
     energy: energy ?? this.energy,
@@ -107,6 +123,28 @@ class CultivationState {
     dailyExperience: dailyExperience ?? this.dailyExperience,
     lastPracticeDay: lastPracticeDay ?? this.lastPracticeDay,
     insightCount: insightCount ?? this.insightCount,
+    technique: technique ?? this.technique,
+  );
+
+  Map<String, Object?> toJson() => {
+    'experience': experience, 'energy': energy, 'spiritStones': spiritStones,
+    'realm': realm.name, 'realmProgress': realmProgress,
+    'dailyExperience': dailyExperience, 'lastPracticeDay': lastPracticeDay,
+    'insightCount': insightCount, 'technique': technique?.toJson(),
+  };
+
+  factory CultivationState.fromJson(Map<String, dynamic> json) => CultivationState(
+    experience: json['experience'] as int? ?? 0,
+    energy: json['energy'] as int? ?? 100,
+    spiritStones: json['spiritStones'] as int? ?? 0,
+    realm: CultivationRealm.values.firstWhere(
+      (value) => value.name == json['realm'], orElse: () => CultivationRealm.mortal),
+    realmProgress: json['realmProgress'] as int? ?? 0,
+    dailyExperience: json['dailyExperience'] as int? ?? 0,
+    lastPracticeDay: json['lastPracticeDay'] as int? ?? -1,
+    insightCount: json['insightCount'] as int? ?? 0,
+    technique: json['technique'] is Map<String, dynamic>
+      ? CultivationTechnique.fromJson(json['technique'] as Map<String, dynamic>) : null,
   );
 }
 
@@ -182,7 +220,7 @@ class CultivationEngine {
 
     final base = 25 * input.hours ~/ 4;
     final rootBonus = (input.constitution * 2).clamp(0, 100);
-    final technique = input.technique;
+    final technique = input.technique ?? current.technique;
     final techniqueBonus = technique == null
         ? 0
         : technique.effectiveBonusPercent * technique.compatibility ~/ 100;
@@ -207,6 +245,7 @@ class CultivationEngine {
       dailyExperience: dailyUsed + gain,
       lastPracticeDay: input.day,
       insightCount: current.insightCount + (insight ? 1 : 0),
+      technique: updatedTechnique,
     );
     final message = gain == 0
         ? '今日修为已达当前境界的修炼上限。'
