@@ -43,7 +43,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
           await _repository.saveSocietyWorldState(society);
         }
       } catch (_) {
-        society = _initialSociety();
+        society = _initialSociety(state.day);
       }
       if (!mounted) return;
       setState(() {
@@ -90,7 +90,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     }
   }
 
-  SocietyWorldState _initialSociety() => const SocietyWorldState(
+  SocietyWorldState _initialSociety(int day) => SocietyWorldState(day: day,
     people: [
       SocietyPerson(id: 'farmer_1', name: '田户·周', role: SocietyRole.farmer, skill: 2),
       SocietyPerson(id: 'merchant_1', name: '行商·沈', role: SocietyRole.merchant, skill: 2),
