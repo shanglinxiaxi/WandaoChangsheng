@@ -1,5 +1,5 @@
 enum WorldOrderSide { buy, sell }
-enum WorldEconomyAction { placeOrder, cancelOrder, issueCredit, repayDebt, createLease, endLease }
+enum WorldEconomyAction { placeOrder, cancelOrder, issueCredit, repayDebt, createLease, endLease, registerEmployment, endEmployment }
 
 class WorldEconomicAccount {
   const WorldEconomicAccount({
@@ -406,6 +406,9 @@ class WorldEconomyIntent {
     this.leaseId,
     this.rentPerPeriod = 0,
     this.periodDays = 30,
+    this.personId,
+    this.employerId,
+    this.wagePerDay = 0,
   });
 
   final WorldEconomyAction action;
@@ -424,6 +427,9 @@ class WorldEconomyIntent {
   final String? leaseId;
   final int rentPerPeriod;
   final int periodDays;
+  final String? personId;
+  final String? employerId;
+  final int wagePerDay;
 }
 
 class WorldEconomyResult {
@@ -446,6 +452,13 @@ class WorldEconomyEngine {
     unique(state.orders.map((x) => x.id), '市场订单');
     unique(state.debts.map((x) => x.id), '债务');
     unique(state.leases.map((x) => x.id), '土地租约');
+    unique(state.employment.map((x) => x.id), '雇佣合同');
+    final activeEmployees = <String>{};
+    for (final contract in state.employment.where((item) => item.active)) {
+      if (!activeEmployees.add(contract.personId)) {
+        throw StateError('同一人物不能同时存在多份有效雇佣合同：${contract.personId}');
+      }
+    }
     unique(state.accountEntries.map((x) => x.id), '账户流水');
     unique(state.fiscalEntries.map((x) => x.id), '财政流水');
     for (final account in state.accounts) {
@@ -483,6 +496,7 @@ class WorldEconomyEngine {
     final orders = initial.orders.toList();
     final debts = initial.debts.toList();
     final leases = initial.leases.toList();
+    final employment = initial.employment.toList();
     final entries = initial.accountEntries.toList();
     final summaries = <String>[];
 
@@ -638,11 +652,31 @@ class WorldEconomyEngine {
         leases[index] = leases[index].copyWith(active: false);
         summaries.add('土地租约${intent.leaseId}已终止，历史欠租保留');
         break;
+      case WorldEconomyAction.registerEmployment:
+        if (intent.personId == null || intent.personId!.isEmpty ||
+            intent.employerId == null || intent.employerId!.isEmpty || intent.wagePerDay < 0) {
+          throw StateError('雇佣合同缺少人物、雇主或有效工资');
+        }
+        if (employment.any((item) => item.id == intent.id || (item.active && item.personId == intent.personId)) ) {
+          throw StateError('雇佣合同编号重复或该人物已有有效雇佣关系');
+        }
+        employment.add(WorldEmploymentContract(
+          id: intent.id, personId: intent.personId!, employerId: intent.employerId!,
+          regionId: account(intent.accountId).regionId, wagePerDay: intent.wagePerDay,
+        ));
+        summaries.add('人物${intent.personId}已登记在${intent.employerId}任职，日薪${intent.wagePerDay}');
+        break;
+      case WorldEconomyAction.endEmployment:
+        final index = employment.indexWhere((item) => item.id == intent.id && item.active);
+        if (index < 0) throw StateError('有效雇佣合同不存在');
+        employment[index] = employment[index].end(day);
+        summaries.add('雇佣合同${intent.id}已终止');
+        break;
     }
 
     final next = initial.copyWith(
       accounts: accounts, orders: orders, debts: debts, leases: leases,
-      accountEntries: entries,
+      accountEntries: entries, employment: employment,
     );
     validate(next);
     return WorldEconomyResult(next, List.unmodifiable(summaries));
@@ -763,7 +797,16 @@ class WorldEconomyEngine {
         outstanding: debt.outstanding + interest,
         lastAccruedDay: day,
       );
-      if (interest > 0) summaries.add('债务${debt.id}计提利息$interest');
+      if (interest > 0) {
+        final borrower = getAccount(debt.borrowerAccountId);
+        entries.add(WorldAccountEntry(
+          id: 'economy:$day:interest:${entries.length}', day: day,
+          accountId: borrower.id, category: 'interest_accrued',
+          cashDelta: 0, cashBalanceAfter: borrower.cash,
+          good: 'credit_interest', quantityDelta: interest, referenceId: debt.id,
+        ));
+        summaries.add('债务${debt.id}计提利息$interest');
+      }
     }
 
     for (var i = 0; i < leases.length; i++) {
@@ -787,6 +830,12 @@ class WorldEconomyEngine {
         leases[i] = lease.copyWith(
           arrears: due, nextDueDay: day + lease.periodDays,
         );
+        entries.add(WorldAccountEntry(
+          id: 'economy:$day:rent-arrears:${entries.length}', day: day,
+          accountId: tenant.id, category: 'land_rent_arrears',
+          cashDelta: 0, cashBalanceAfter: tenant.cash,
+          good: 'rent_debt', quantityDelta: due, referenceId: lease.id,
+        ));
         summaries.add('租约${lease.id}地租逾期，累计欠租$due');
       }
     }
