@@ -568,7 +568,7 @@ void main() {
       people:[SocietyPerson(id:'c',name:'运输队',role:SocietyRole.carrier)],
       regions:[SocietyRegion(id:'r',name:'河谷',warehouse:0)],
       tasks:[SocietyTask(id:'later',action:SocietyAction.transport,
-        actorIds:['c'],regionId:'r',targetRegionId:'b',amount:5,routeDistance:1)]);
+        actorIds:['c'],regionId:'r',targetRegionId:'b',amount:5,routeCost:1)]);
     final next=const SocietySimulationEngine().settleDay(state).state;
     expect(next.tasks,hasLength(1));
     expect(next.tasks.single.id,'later');
