@@ -174,7 +174,7 @@ public sealed class SocietyTaskExecutionTests
                 ],
                 [new Household("home", "river", Population: 5, Grain: 20)],
                 [
-                    new Region("river", "河谷", Warehouse: 10, Capacity: 100),
+                    new Region("river", "河谷", Warehouse: 10, Capacity: 100, FieldGrain: 3),
                     new Region("coast", "海滨", Warehouse: 0, Capacity: 100)
                 ],
                 [
@@ -198,6 +198,7 @@ public sealed class SocietyTaskExecutionTests
 
         Assert.Equal(18, next.Society.Households.Single().Grain);
         Assert.Equal(11, next.Society.Regions.Single(region => region.Id == "river").Warehouse);
+        Assert.Equal(0, next.Society.Regions.Single(region => region.Id == "river").FieldGrain);
         Assert.Equal(4, next.Society.Regions.Single(region => region.Id == "coast").Warehouse);
         Assert.Equal(3, next.Society.CompletedTaskIds.Count);
         Assert.Equal(3, result.Events.Count(item => item.EventType == "society_task_completed"));
