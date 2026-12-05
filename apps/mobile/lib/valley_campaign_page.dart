@@ -101,7 +101,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     }
   }
 
-  SocietyWorldState _initialSociety(ValleyWorldState valley) => SocietyWorldState(day: valley.day,
+  SocietyWorldState _initialSociety(ValleyWorldState valley) => SocietyWorldState(day: valley.day, couplingVersion: SocietyValleyCoupler.currentCouplingVersion,
     people: [
       SocietyPerson(id: 'farmer_1', name: '田户·周', role: SocietyRole.farmer, skill: 2),
       SocietyPerson(id: 'merchant_1', name: '行商·沈', role: SocietyRole.merchant, skill: 2),
@@ -111,8 +111,8 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       SocietyPerson(id: 'official_1', name: '书吏·顾', role: SocietyRole.official),
     ],
     households: [
-      SocietyHousehold(id: 'house_a', regionId: 'river', population: 60, grain: 240, farmland: 3, taxRate: 10, ownerId: 'house_a', childCount: 18, adultCount: 36, elderCount: 6),
-      SocietyHousehold(id: 'house_b', regionId: 'river', population: 40, grain: 160, farmland: 2, taxRate: 15, ownerId: 'house_b', childCount: 12, adultCount: 24, elderCount: 4),
+      SocietyHousehold(id: 'house_a', regionId: 'river', population: 60, grain: 240, farmland: 3, taxRate: 10, lastHarvestDay: valley.lastHarvestDay, lastTaxDay: valley.lastTaxDay, ownerId: 'house_a', childCount: 18, adultCount: 36, elderCount: 6),
+      SocietyHousehold(id: 'house_b', regionId: 'river', population: 40, grain: 160, farmland: 2, taxRate: 15, lastHarvestDay: valley.lastHarvestDay, lastTaxDay: valley.lastTaxDay, ownerId: 'house_b', childCount: 12, adultCount: 24, elderCount: 4),
     ],
     regions: [
       SocietyRegion(id: 'river', name: '河谷州', warehouse: valley.grain, capacity: valley.granaryCapacity, market: valley.marketGrain, fieldGrain: valley.fieldGrain, basePrice: valley.grainPrice, price: valley.grainPrice, treasury: valley.treasury, order: valley.order, demandBonus: 8),
@@ -169,6 +169,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         weatherSeed: state.weatherSeed,
         taxCost: state.taxCost,
         version: state.version,
+        couplingVersion: state.couplingVersion,
       );
       await _repository.saveSocietyWorldState(updated);
       if (mounted) {
