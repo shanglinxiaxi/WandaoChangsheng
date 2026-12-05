@@ -110,7 +110,8 @@ public sealed record IntegratedWorldState(
     IReadOnlyList<EmploymentContract>? EmploymentContracts = null,
     IReadOnlyList<RegionalLaborMarket>? LaborMarkets = null,
     IReadOnlyList<MedicalTreatment>? MedicalTreatments = null,
-    IReadOnlyList<MigrationRecord>? MigrationRecords = null) : IWorldState<IntegratedWorldState>
+    IReadOnlyList<MigrationRecord>? MigrationRecords = null,
+    IReadOnlyList<InheritedInventoryRecord>? InheritedInventories = null) : IWorldState<IntegratedWorldState>
 {
     public IntegratedWorldState DeepClone() => this with
     {
@@ -167,6 +168,7 @@ public sealed record IntegratedWorldState(
         LaborMarkets = LaborMarketItems.ToArray(),
         MedicalTreatments = MedicalTreatmentItems.ToArray(),
         MigrationRecords = MigrationRecordItems.ToArray(),
+        InheritedInventories = InheritedInventoryItems.ToArray(),
         CultivationProfiles = CultivationProfileItems.Select(profile => profile with
         {
             Technique = profile.Technique is null ? null : profile.Technique with
@@ -220,6 +222,7 @@ public sealed record IntegratedWorldState(
     public IReadOnlyList<RegionalLaborMarket> LaborMarketItems => LaborMarkets ?? [];
     public IReadOnlyList<MedicalTreatment> MedicalTreatmentItems => MedicalTreatments ?? [];
     public IReadOnlyList<MigrationRecord> MigrationRecordItems => MigrationRecords ?? [];
+    public IReadOnlyList<InheritedInventoryRecord> InheritedInventoryItems => InheritedInventories ?? [];
 }
 
 public enum PersonSex { Unknown, Male, Female }
@@ -253,6 +256,10 @@ public sealed record InheritanceRecord(
     string Id, string DeceasedPersonId, string HeirPersonId,
     string? SourceAccountId, string? HeirAccountId, long Amount, int Day,
     bool LiabilityTransferred = false);
+
+public sealed record InheritedInventoryRecord(
+    string Id, string InheritanceId, string CommodityId, int Quantity,
+    string SourceAccountId, string HeirAccountId, int Day);
 
 public sealed record EmploymentContract(
     string Id, string PersonId, string RegionId, string EmployerAccountId,
@@ -626,6 +633,17 @@ public sealed class WorldTransactionEngine
                     !state.EconomicAccountItems.Any(account => account.Id == inheritance.SourceAccountId) ||
                     !state.EconomicAccountItems.Any(account => account.Id == inheritance.HeirAccountId)))
                 throw new InvalidOperationException($"继承记录无效：{inheritance.Id}");
+        ids.Clear();
+        foreach (var inherited in state.InheritedInventoryItems)
+            if (string.IsNullOrWhiteSpace(inherited.Id) || !ids.Add(inherited.Id) ||
+                string.IsNullOrWhiteSpace(inherited.InheritanceId) ||
+                !state.InheritanceRecordItems.Any(record => record.Id == inherited.InheritanceId) ||
+                string.IsNullOrWhiteSpace(inherited.CommodityId) || inherited.Quantity <= 0 ||
+                !state.EconomicAccountItems.Any(account => account.Id == inherited.SourceAccountId) ||
+                !state.EconomicAccountItems.Any(account => account.Id == inherited.HeirAccountId) ||
+                inherited.SourceAccountId == inherited.HeirAccountId ||
+                inherited.Day < 1 || inherited.Day > state.Society.Day + 1)
+                throw new InvalidOperationException($"继承库存记录无效：{inherited.Id}");
         ids.Clear();
         foreach (var health in state.HealthItems)
             if (string.IsNullOrWhiteSpace(health.HouseholdId) || !ids.Add(health.HouseholdId) ||
