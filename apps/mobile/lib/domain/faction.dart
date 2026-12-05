@@ -52,7 +52,7 @@ class Faction {
     required this.type,
     required Map<String, FactionMember> members,
     this.level = 1,
-    this.resources = const {},
+    Map<String, int> resources = const {},
     this.reputation = 0,
     this.foundedAtDay = 0,
   })  : assert(id != ''),
