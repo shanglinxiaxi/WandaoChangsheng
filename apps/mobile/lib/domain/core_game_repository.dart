@@ -380,16 +380,32 @@ class CoreGameRepository {
         throw StateError('世界日期无法对齐，事务已取消');
       }
 
-      final valleyResult = const ValleyWorldEngine().apply(
+      const coupler = SocietyValleyCoupler();
+      valley = coupler.projectSocietyToValley(valley, society);
+      final actionResult = const ValleyWorldEngine().apply(
         valley,
         actionId: tickId,
         action: action,
         actorId: actorId,
       );
+      society = coupler.applyValleyToSociety(society, actionResult.state);
       final societyResult = socialEngine.settleDay(society);
-      if (valleyResult.state.day != societyResult.state.day) {
+      final coupledValleyState = coupler.projectSocietyToValley(
+        actionResult.state,
+        societyResult.state,
+      );
+      if (coupledValleyState.day != societyResult.state.day) {
         throw StateError('两个领域引擎推进后的日期不一致，事务已取消');
       }
+      final valleyResult = ValleyActionResult(
+        state: coupledValleyState,
+        actionId: actionResult.actionId,
+        action: actionResult.action,
+        actorId: actionResult.actorId,
+        summary: actionResult.summary,
+        deltas: actionResult.deltas,
+        eventId: actionResult.eventId,
+      );
 
       final now = DateTime.now().toUtc().toIso8601String();
       await txn.insert('valley_world_state', {
