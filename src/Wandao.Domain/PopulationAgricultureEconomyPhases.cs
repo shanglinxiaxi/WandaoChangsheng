@@ -16,6 +16,8 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
     public IWorldTickProposal<IntegratedWorldState> Propose(
         IntegratedWorldState candidate, WorldTickContext context)
     {
+        var migration = HouseholdPopulationIdentityMigration.Materialize(candidate, context.Day.Value, context.TickId);
+        candidate = migration.State;
         var households = new List<Household>(candidate.Society.Households.Count);
         var healthUpdates = new Dictionary<string, HealthRecord>(StringComparer.Ordinal);
         var personUpdates = new Dictionary<string, Person>(StringComparer.Ordinal);
@@ -196,7 +198,7 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
                         ElderCount = change.ElderCount
                     };
                 }).ToArray(),
-                People = current.Society.People.Select(person =>
+                People = candidate.Society.People.Select(person =>
                     personUpdates.TryGetValue(person.Id, out var updated) ? updated : person).ToArray()
             },
             Health = current.HealthItems.Select(record =>
@@ -204,12 +206,12 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
                 .Concat(healthUpdates.Values.Where(updated =>
                     !current.HealthItems.Any(record => record.HouseholdId == updated.HouseholdId)))
                 .ToArray(),
-            PersonProfiles = current.PersonProfileItems
+            PersonProfiles = candidate.PersonProfileItems
                 .Where(profile => !profileUpdates.ContainsKey(profile.PersonId))
                 .Concat(profileUpdates.Values).ToArray(),
-            Events = current.EventItems.Concat(healthEvents.Select(item => new WorldEventRecord(
-                item.EventId, item.Day.Value, item.EventType, item.Payload, item.AggregateId))).ToArray()
-        }, healthEvents.AsReadOnly());
+            Events = current.EventItems.Concat(migration.Events.Concat(healthEvents).Select(item =>
+                new WorldEventRecord(item.EventId, item.Day.Value, item.EventType, item.Payload, item.AggregateId))).ToArray()
+        }, migration.Events.Concat(healthEvents).ToArray());
     }
 
     public IReadOnlyList<WorldEvent> Events(WorldTickContext context) =>
