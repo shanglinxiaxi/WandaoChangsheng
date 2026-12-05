@@ -1,8 +1,8 @@
 namespace Wandao.Domain;
 
 /// <summary>
-/// Canonical production tick pipeline. All eight required stages use snapshot-only
-/// proposals and execute through one IntegratedWorldKernel commit.
+/// Canonical production tick pipeline. Seven domain stages propose snapshot deltas; society and tasks
+/// execute sequentially on the merged private candidate. All nine stages share one atomic commit.
 /// </summary>
 public static class IntegratedWorldTickPipeline
 {
