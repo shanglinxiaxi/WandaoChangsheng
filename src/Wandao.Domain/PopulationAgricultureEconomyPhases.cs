@@ -213,7 +213,7 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
     public IReadOnlyList<WorldEvent> Events(WorldTickContext context) =>
     [
         new WorldEvent($"tick:{context.TickId}:population", context.Day,
-            "population_settled", "population", "家庭口粮、年龄结构、出生与饥荒死亡结算完成")
+            "population_settled", "population", "家庭口粮、年龄结构及饥荒/疾病死亡与个体档案同步完成")
     ];
 
     private static (int Children, int Adults, int Elders) DistributeDeathsProportionally(
