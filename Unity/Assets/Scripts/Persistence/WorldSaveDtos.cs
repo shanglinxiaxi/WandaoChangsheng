@@ -80,38 +80,41 @@ namespace Wandao.UnityRuntime.Persistence
             };
         }
 
+        private static JToken CloneToken(JToken token) =>
+            token == null ? JValue.CreateNull() : token.DeepClone();
+
         public IntegratedWorldState ToDomain(JsonSerializer serializer)
         {
             if (serializer == null) throw new ArgumentNullException(nameof(serializer));
             var root = new JObject
             {
-                ["Society"] = society,
-                ["Land"] = land,
-                ["Buildings"] = buildings,
-                ["Projects"] = projects,
-                ["Stocks"] = stocks,
-                ["Health"] = health,
-                ["Contractors"] = contractors,
-                ["Events"] = events,
-                ["SchemaVersion"] = schemaVersion,
-                ["Map"] = map,
-                ["Environment"] = environment,
-                ["EconomicAccounts"] = economicAccounts,
-                ["EconomicLedger"] = economicLedger,
-                ["EconomicInventories"] = economicInventories,
-                ["MarketOrders"] = marketOrders,
-                ["LandLeases"] = landLeases,
-                ["EconomicDebts"] = economicDebts,
-                ["CultivationProfiles"] = cultivationProfiles,
-                ["TaskAssignments"] = taskAssignments,
-                ["PersonProfiles"] = personProfiles,
-                ["FamilyUnions"] = familyUnions,
-                ["InheritanceRecords"] = inheritanceRecords,
-                ["EmploymentContracts"] = employmentContracts,
-                ["LaborMarkets"] = laborMarkets,
-                ["MedicalTreatments"] = medicalTreatments,
-                ["MigrationRecords"] = migrationRecords,
-                ["InheritedInventories"] = inheritedInventories,
+                ["Society"] = CloneToken(society),
+                ["Land"] = CloneToken(land),
+                ["Buildings"] = CloneToken(buildings),
+                ["Projects"] = CloneToken(projects),
+                ["Stocks"] = CloneToken(stocks),
+                ["Health"] = CloneToken(health),
+                ["Contractors"] = CloneToken(contractors),
+                ["Events"] = CloneToken(events),
+                ["SchemaVersion"] = CloneToken(schemaVersion),
+                ["Map"] = CloneToken(map),
+                ["Environment"] = CloneToken(environment),
+                ["EconomicAccounts"] = CloneToken(economicAccounts),
+                ["EconomicLedger"] = CloneToken(economicLedger),
+                ["EconomicInventories"] = CloneToken(economicInventories),
+                ["MarketOrders"] = CloneToken(marketOrders),
+                ["LandLeases"] = CloneToken(landLeases),
+                ["EconomicDebts"] = CloneToken(economicDebts),
+                ["CultivationProfiles"] = CloneToken(cultivationProfiles),
+                ["TaskAssignments"] = CloneToken(taskAssignments),
+                ["PersonProfiles"] = CloneToken(personProfiles),
+                ["FamilyUnions"] = CloneToken(familyUnions),
+                ["InheritanceRecords"] = CloneToken(inheritanceRecords),
+                ["EmploymentContracts"] = CloneToken(employmentContracts),
+                ["LaborMarkets"] = CloneToken(laborMarkets),
+                ["MedicalTreatments"] = CloneToken(medicalTreatments),
+                ["MigrationRecords"] = CloneToken(migrationRecords),
+                ["InheritedInventories"] = CloneToken(inheritedInventories),
                 ["WorldTravels"] = worldTravels
             };
             return root.ToObject<IntegratedWorldState>(serializer);
