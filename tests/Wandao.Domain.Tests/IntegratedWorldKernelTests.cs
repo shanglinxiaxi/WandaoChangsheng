@@ -44,7 +44,7 @@ public sealed class IntegratedWorldKernelTests
 
     private sealed class SnapshotPatchPhase(
         string id, int order, IReadOnlyList<string> dependencies,
-        Func<IntegratedWorldState, IntegratedWorldState> proposal)
+        Func<IntegratedWorldState, IWorldTickProposal<IntegratedWorldState>> proposal)
         : IWorldSnapshotTickPhase<IntegratedWorldState>
     {
         public string PhaseId => id;
@@ -53,8 +53,7 @@ public sealed class IntegratedWorldKernelTests
         public IWorldTickProposal<IntegratedWorldState> Propose(
             IntegratedWorldState snapshot, WorldTickContext context)
         {
-            var proposed = proposal(snapshot);
-            return new WorldTickProposal<IntegratedWorldState>(_ => proposed);
+            return proposal(snapshot);
         }
         public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
             Propose(candidate, context).Apply(candidate);
@@ -67,17 +66,21 @@ public sealed class IntegratedWorldKernelTests
         var initial = MakeState();
         var phases = AllPhases().ToArray();
         phases[0] = new SnapshotPatchPhase("environment", 0, [],
-            snapshot => snapshot with { Society = snapshot.Society with { Version = 50 } });
-        phases[1] = new SnapshotPatchPhase("population", 1, ["environment"],
-            snapshot => snapshot with
+            snapshot => new WorldTickProposal<IntegratedWorldState>(current => current with
             {
-                Society = snapshot.Society with
+                Society = current.Society with { Version = 50 }
+            }));
+        phases[1] = new SnapshotPatchPhase("population", 1, ["environment"],
+            snapshot =>
+            {
+                var snapshotGrain = snapshot.Society.Households[0].Grain;
+                return new WorldTickProposal<IntegratedWorldState>(current => current with
                 {
-                    Regions = [snapshot.Society.Regions[0] with
+                    Society = current.Society with
                     {
-                        Order = snapshot.Society.Households[0].Grain
-                    }]
-                }
+                        Regions = [current.Society.Regions[0] with { Order = snapshotGrain }]
+                    }
+                });
             });
 
         var kernel = new IntegratedWorldKernel(initial, phases);
