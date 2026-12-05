@@ -1783,7 +1783,7 @@ class WorldAutoPlanner {
                   (reservedContractorLabor[item.id] ?? 0) >= quote.minimumLabor &&
               quote.minimumSkills.entries.every((entry) =>
                   (item.skills[entry.key.name] ?? 0) >= entry.value) &&
-              region.treasury >= quote.treasuryCost * 2).firstOrNull
+              region.treasury >= ((quote.treasuryCost * 2 * 30 + 99) ~/ 100)).firstOrNull
           : null;
       if (selfQualified) {
         final id = 'plan:${region.id}:${suggested.name}:${state.society.day}:self';
