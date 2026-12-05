@@ -23,6 +23,8 @@ enum WorldIntentType {
   upgradeBuilding,
   transferLand,
   changeLandUse,
+  scheduleSocietyTask,
+  allocatePersonSkills,
 }
 
 class WorldLandParcel {
@@ -297,6 +299,9 @@ class WorldIntent {
     this.contractorId,
     this.authorized = false,
     this.amount = 1,
+    this.personId,
+    this.skillAllocation,
+    this.societyTask,
   });
 
   final String id;
@@ -314,6 +319,9 @@ class WorldIntent {
   final String? contractorId;
   final bool authorized;
   final int amount;
+  final String? personId;
+  final Map<String, int>? skillAllocation;
+  final SocietyTask? societyTask;
 }
 
 class WorldPlanProposal {
@@ -540,6 +548,7 @@ class WorldTransactionEngine {
     var working = _syncLand(initial);
     final society = working.society;
     final people = society.people.toList();
+    final tasks = society.tasks.toList();
     final regions = society.regions.toList();
     final parcels = working.land.toList();
     final buildings = working.buildings.toList();
@@ -597,6 +606,43 @@ class WorldTransactionEngine {
       }
       final crewSkills = _skillTotals(people, intent.actorIds);
       switch (intent.type) {
+        case WorldIntentType.scheduleSocietyTask:
+          final task = intent.societyTask;
+          if (task == null || task.regionId != intent.regionId ||
+              task.actorIds.isEmpty || task.actorIds.toSet().length != task.actorIds.length) {
+            throw StateError('任务意图缺少有效任务、地区或人员');
+          }
+          if (tasks.any((item) => item.id == task.id) ||
+              society.completedTaskIds.contains(task.id)) {
+            throw StateError('任务编号已存在或已完成：${task.id}');
+          }
+          for (final actorId in task.actorIds) {
+            final person = people.firstWhere((item) => item.id == actorId,
+                orElse: () => throw StateError('任务人员不存在：$actorId'));
+            if (!person.active || person.regionId != task.regionId) {
+              throw StateError('任务人员不在岗或不属于任务地区：$actorId');
+            }
+          }
+          if (task.dependsOn.any((dependency) =>
+              !tasks.any((item) => item.id == dependency) &&
+              !society.completedTaskIds.contains(dependency))) {
+            throw StateError('任务存在未登记的前置依赖：${task.id}');
+          }
+          tasks.add(task);
+          addEvent(intent, 'task_scheduled', '任务 ${task.id} 已进入统一世界任务队列');
+          break;
+
+        case WorldIntentType.allocatePersonSkills:
+          if (intent.personId == null || intent.skillAllocation == null ||
+              intent.actorIds.length != 1 || intent.actorIds.single != intent.personId) {
+            throw StateError('技能配置意图缺少唯一人物或技能分配');
+          }
+          final personIndex = people.indexWhere((person) => person.id == intent.personId);
+          if (personIndex < 0) throw StateError('技能配置人物不存在：${intent.personId}');
+          people[personIndex] = people[personIndex].allocateSkills(intent.skillAllocation!);
+          addEvent(intent, 'person_skills_allocated', '${people[personIndex].name} 的专项技能配置已更新');
+          break;
+
         case WorldIntentType.startConstruction:
           if (intent.projectId == null || intent.buildingType == null || intent.parcelId == null) {
             throw StateError('建设申请缺少项目、建筑类型或地块编号');
@@ -859,7 +905,7 @@ class WorldTransactionEngine {
         people: people,
         households: society.households,
         regions: regions,
-        tasks: society.tasks,
+        tasks: tasks,
         completedTaskIds: society.completedTaskIds,
         weatherSeed: society.weatherSeed,
         taxCost: society.taxCost,
