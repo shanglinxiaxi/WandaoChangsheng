@@ -1567,10 +1567,72 @@ class WorldAutoPlanner {
           parcel.ownerId == requesterId &&
           parcel.reservedByProjectId == null &&
           parcel.use == WorldLandUse.wilderness).firstOrNull;
-      if (availablePlot == null) continue;
       final workforce = labor.where((item) => item.regionId == region.id).firstOrNull;
       final population = state.society.households.where((home) => home.regionId == region.id)
           .fold<int>(0, (sum, home) => sum + home.population);
+      final regionalStock = state.stocks.where((item) => item.regionId == region.id).firstOrNull;
+      final repairable = regionalBuildings.where((building) => building.condition < 60).firstOrNull;
+      final repairer = state.society.people.where((person) =>
+          person.regionId == region.id && person.active && person.energy >= 2 &&
+          person.skillRank(SocietySkill.construction) >= 3).firstOrNull;
+      if (repairable != null && repairer != null && regionalStock != null &&
+          region.treasury >= 5 &&
+          (regionalStock.items['timber'] ?? 0) >= 5 &&
+          (regionalStock.items['stone'] ?? 0) >= 5) {
+        final id = 'plan:${region.id}:repair:${repairable.id}:${state.society.day}';
+        proposals.add(WorldPlanProposal(
+          id: id,
+          rationale: '建筑完好度低于60%，建议修缮以恢复仓储、教育、医疗或城防效能',
+          requiresApproval: true,
+          intent: WorldIntent(
+            id: id,
+            type: WorldIntentType.repairBuilding,
+            regionId: region.id,
+            buildingId: repairable.id,
+            actorIds: [repairer.id],
+          ),
+        ));
+      }
+      final granary = regionalBuildings.where((building) =>
+          building.type == SocietyBuildingType.granary).firstOrNull;
+      if (granary != null && granary.level < 3 &&
+          region.capacity - region.warehouse < population * 2 &&
+          regionalStock != null) {
+        final quote = const SocietyConstructionEngine().quote(granary.type);
+        final requiredSkill = 3 + granary.level * 2;
+        final candidates = state.society.people.where((person) =>
+            person.regionId == region.id && person.active && person.energy >= 2).toList()
+          ..sort((a, b) => b.skillRank(SocietySkill.construction)
+              .compareTo(a.skillRank(SocietySkill.construction)));
+        final crew = <SocietyPerson>[];
+        var skill = 0;
+        for (final candidate in candidates) {
+          if (crew.length >= quote.minimumLabor && skill >= requiredSkill) break;
+          crew.add(candidate);
+          skill += candidate.skillRank(SocietySkill.construction);
+        }
+        final scale = granary.level;
+        final materialsAvailable = quote.materialCost.entries.every((entry) =>
+            (regionalStock.items[entry.key] ?? 0) >= entry.value * scale);
+        if (crew.length >= quote.minimumLabor && skill >= requiredSkill &&
+            (workforce == null || workforce.availableLabor >= crew.length) &&
+            region.treasury >= quote.treasuryCost * scale && materialsAvailable) {
+          final id = 'plan:${region.id}:upgrade:${granary.id}:${state.society.day}';
+          proposals.add(WorldPlanProposal(
+            id: id,
+            rationale: '仓储压力持续偏高，建议升级现有粮仓而不是重复占用新地块',
+            requiresApproval: true,
+            intent: WorldIntent(
+              id: id,
+              type: WorldIntentType.upgradeBuilding,
+              regionId: region.id,
+              buildingId: granary.id,
+              actorIds: crew.map((person) => person.id).toList(),
+            ),
+          ));
+        }
+      }
+      if (availablePlot == null) continue;
       final disease = state.health.where((record) =>
           state.society.households.any((home) => home.id == record.householdId && home.regionId == region.id))
           .fold<int>(0, (sum, record) => sum + record.diseaseBurden);
