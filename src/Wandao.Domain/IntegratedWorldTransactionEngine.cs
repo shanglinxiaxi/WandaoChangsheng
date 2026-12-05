@@ -13,18 +13,18 @@ public enum DomainWorldIntentType { StartConstruction, AdvanceConstruction, Comm
 public sealed record LandParcel(
     string Id, string RegionId, int Area, int Quality, string OwnerId,
     LandUse Use = LandUse.Farmland, LandTitle Title = LandTitle.Private,
-    int Irrigation = 0, string? ReservedByProjectId = null);
+    int Irrigation = 0, string? ReservedByProjectId = null, long MarketValue = 0);
 
 public sealed record ResourceStock(string RegionId, IReadOnlyDictionary<string, int> Items);
-public sealed record HealthRecord(string HouseholdId, int DiseaseBurden = 10, int Sanitation = 50, int Nutrition = 60, int LastOutbreakDay = 0);
-public sealed record Contractor(string Id, string RegionId, string Name, IReadOnlyDictionary<string, int> Skills, int AvailableLabor, int Reputation = 50, bool Active = true);
+public sealed record HealthRecord(string HouseholdId, int DiseaseBurden = 10, int Sanitation = 50, int Nutrition = 60, int LastOutbreakDay = 0, int LastUpdatedDay = 0);
+public sealed record Contractor(string Id, string RegionId, string Name, IReadOnlyDictionary<string, int> Skills, int AvailableLabor, int Reputation = 50, bool Active = true, string? AccountId = null);
 public sealed record WorldEventRecord(string Id, int Day, string Type, string Summary, string? SubjectId = null);
 
 public sealed record Person(
     string Id, string Name, SocietyRole Role, string RegionId = "river",
     string? HouseholdId = null, int Skill = 1, int Energy = 10, int Experience = 0,
     int Level = 1, bool Active = true, int Workload = 0,
-    IReadOnlyDictionary<SocietySkill, int>? Skills = null)
+    IReadOnlyDictionary<SocietySkill, int>? Skills = null, string? EconomicAccountId = null)
 {
     public int SkillRank(SocietySkill skill) => Skills?.GetValueOrDefault(skill) ?? 0;
     public Person AllocateSkills(IReadOnlyDictionary<SocietySkill, int> allocation)
@@ -41,21 +41,30 @@ public sealed record Household(
     int Farmland = 2, int TaxRate = 10, int LastHarvestDay = 0,
     int LastTaxDay = 0, string OwnerId = "household", int AgeYears = 30,
     int ChildCount = 0, int AdultCount = 0, int ElderCount = 0,
-    int LandQuality = 50, int CultivatedArea = 2, bool HasLandRight = true);
+    int LandQuality = 50, int CultivatedArea = 2, bool HasLandRight = true,
+    string? EconomicAccountId = null, string? ParentHouseholdId = null);
 
 public sealed record Region(
     string Id, string Name, int Warehouse = 100, int Capacity = 200,
     int Market = 0, int FieldGrain = 0, int BasePrice = 10, int Price = 10,
     int TransportCost = 2, int Treasury = 100, int Order = 60,
     int DemandBonus = 0, int Competition = 1, int StorageProtection = 0,
-    int ConstructionDemand = 0);
+    int ConstructionDemand = 0, string? TreasuryAccountId = null,
+    string? FiscalExpenseAccountId = null, int HousingDemand = 0,
+    int HousingPrice = 100, int WageIndex = 100,
+    int LaborSupply = 0, int LaborDemand = 0,
+    int MigrationInflow = 0, int MigrationOutflow = 0,
+    int LandDemand = 0, int LandPriceIndex = 100);
 
 public sealed record SocietyTask(
     string Id, SocietyAction Action, IReadOnlyList<string> ActorIds,
     string RegionId, string? HouseholdId = null, string? TargetRegionId = null,
     int Amount = 1, int Priority = 0, IReadOnlyList<string>? DependsOn = null,
     SocietySkill? TrainingSkill = null, int RouteCost = 0, int RouteToll = 0,
-    int RouteDanger = 0, int TravelDays = 0);
+    int RouteDanger = 0, int TravelDays = 0, string? ParcelId = null,
+    string? TargetOwnerId = null, string? NewHouseholdId = null,
+    string? CommodityId = null, string? BuyerAccountId = null,
+    string? SellerAccountId = null, int UnitPrice = 0);
 
 public sealed record Building(string Id, string RegionId, BuildingType Type, int Level = 1, int Condition = 100);
 public sealed record ConstructionProject(
@@ -85,8 +94,112 @@ public sealed record IntegratedWorldState(
     IReadOnlyList<Contractor>? Contractors = null,
     IReadOnlyList<WorldEventRecord>? Events = null,
     int SchemaVersion = 3,
-    WorldMapState? Map = null)
+    WorldMapState? Map = null,
+    WorldEnvironmentState? Environment = null,
+    IReadOnlyList<EconomicAccount>? EconomicAccounts = null,
+    IReadOnlyList<EconomicLedgerEntry>? EconomicLedger = null,
+    IReadOnlyList<EconomicInventory>? EconomicInventories = null,
+    IReadOnlyList<MarketOrder>? MarketOrders = null,
+    IReadOnlyList<LandLeaseContract>? LandLeases = null,
+    IReadOnlyList<EconomicDebtContract>? EconomicDebts = null,
+    IReadOnlyList<CultivationProfile>? CultivationProfiles = null,
+    IReadOnlyList<SocietyTaskAssignment>? TaskAssignments = null,
+    IReadOnlyList<PersonLifeProfile>? PersonProfiles = null,
+    IReadOnlyList<FamilyUnion>? FamilyUnions = null,
+    IReadOnlyList<InheritanceRecord>? InheritanceRecords = null,
+    IReadOnlyList<EmploymentContract>? EmploymentContracts = null,
+    IReadOnlyList<RegionalLaborMarket>? LaborMarkets = null,
+    IReadOnlyList<MedicalTreatment>? MedicalTreatments = null,
+    IReadOnlyList<MigrationRecord>? MigrationRecords = null,
+    IReadOnlyList<InheritedInventoryRecord>? InheritedInventories = null) : IWorldState<IntegratedWorldState>
 {
+    public IntegratedWorldState DeepClone() => this with
+    {
+        Society = Society with
+        {
+            People = Society.People.Select(person => person with
+            {
+                Skills = person.Skills is null
+                    ? null
+                    : new ReadOnlyDictionary<SocietySkill, int>(person.Skills.ToDictionary(pair => pair.Key, pair => pair.Value))
+            }).ToArray(),
+            Households = Society.Households.ToArray(),
+            Regions = Society.Regions.ToArray(),
+            Tasks = Society.Tasks.Select(task => task with
+            {
+                ActorIds = task.ActorIds.ToArray(),
+                DependsOn = task.DependsOn?.ToArray()
+            }).ToArray(),
+            CompletedTaskIds = Society.CompletedTaskIds.ToArray()
+        },
+        Land = LandItems.ToArray(),
+        Buildings = BuildingItems.ToArray(),
+        Projects = ProjectItems.Select(project => project with
+        {
+            ContractorSkills = project.ContractorSkills is null
+                ? null
+                : new ReadOnlyDictionary<SocietySkill, int>(project.ContractorSkills.ToDictionary(pair => pair.Key, pair => pair.Value)),
+            WorkerIds = project.WorkerIds?.ToArray()
+        }).ToArray(),
+        Stocks = StockItems.Select(stock => stock with
+        {
+            Items = new ReadOnlyDictionary<string, int>(stock.Items.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal))
+        }).ToArray(),
+        Health = HealthItems.ToArray(),
+        Contractors = ContractorItems.Select(contractor => contractor with
+        {
+            Skills = new ReadOnlyDictionary<string, int>(contractor.Skills.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal))
+        }).ToArray(),
+        Events = EventItems.ToArray(),
+        EconomicAccounts = EconomicAccountItems.ToArray(),
+        EconomicLedger = EconomicLedgerItems.ToArray(),
+        EconomicInventories = EconomicInventoryItems.ToArray(),
+        MarketOrders = MarketOrderItems.ToArray(),
+        LandLeases = LandLeaseItems.ToArray(),
+        EconomicDebts = EconomicDebtItems.ToArray(),
+        TaskAssignments = TaskAssignmentItems.Select(assignment => assignment with
+        {
+            ActorIds = assignment.ActorIds.ToArray()
+        }).ToArray(),
+        PersonProfiles = PersonProfileItems.ToArray(),
+        FamilyUnions = FamilyUnionItems.ToArray(),
+        InheritanceRecords = InheritanceRecordItems.ToArray(),
+        EmploymentContracts = EmploymentContractItems.ToArray(),
+        LaborMarkets = LaborMarketItems.ToArray(),
+        MedicalTreatments = MedicalTreatmentItems.ToArray(),
+        MigrationRecords = MigrationRecordItems.ToArray(),
+        InheritedInventories = InheritedInventoryItems.ToArray(),
+        CultivationProfiles = CultivationProfileItems.Select(profile => profile with
+        {
+            Technique = profile.Technique is null ? null : profile.Technique with
+            {
+                Defects = profile.Technique.Defects?.ToArray()
+            },
+            Techniques = (profile.Techniques ?? []).Select(technique => technique with
+            {
+                Defects = technique.Defects?.ToArray()
+            }).ToArray()
+        }).ToArray(),
+        Map = Map is null ? null : Map with
+        {
+            Nodes = Map.NodeItems.Select(node => node with { ResourceTags = node.ResourceTags?.ToArray() }).ToArray(),
+            Routes = Map.RouteItems.ToArray()
+        }
+    };
+
+    public IReadOnlyList<string> ValidateInvariants()
+    {
+        try
+        {
+            WorldTransactionEngine.Validate(this);
+            return [];
+        }
+        catch (Exception ex)
+        {
+            return [ex.Message];
+        }
+    }
+
     public IReadOnlyList<LandParcel> LandItems => Land ?? [];
     public IReadOnlyList<Building> BuildingItems => Buildings ?? [];
     public IReadOnlyList<ConstructionProject> ProjectItems => Projects ?? [];
@@ -94,7 +207,81 @@ public sealed record IntegratedWorldState(
     public IReadOnlyList<HealthRecord> HealthItems => Health ?? [];
     public IReadOnlyList<Contractor> ContractorItems => Contractors ?? [];
     public IReadOnlyList<WorldEventRecord> EventItems => Events ?? [];
+    public IReadOnlyList<EconomicAccount> EconomicAccountItems => EconomicAccounts ?? [];
+    public IReadOnlyList<EconomicLedgerEntry> EconomicLedgerItems => EconomicLedger ?? [];
+    public IReadOnlyList<EconomicInventory> EconomicInventoryItems => EconomicInventories ?? [];
+    public IReadOnlyList<MarketOrder> MarketOrderItems => MarketOrders ?? [];
+    public IReadOnlyList<LandLeaseContract> LandLeaseItems => LandLeases ?? [];
+    public IReadOnlyList<EconomicDebtContract> EconomicDebtItems => EconomicDebts ?? [];
+    public IReadOnlyList<CultivationProfile> CultivationProfileItems => CultivationProfiles ?? [];
+    public IReadOnlyList<SocietyTaskAssignment> TaskAssignmentItems => TaskAssignments ?? [];
+    public IReadOnlyList<PersonLifeProfile> PersonProfileItems => PersonProfiles ?? [];
+    public IReadOnlyList<FamilyUnion> FamilyUnionItems => FamilyUnions ?? [];
+    public IReadOnlyList<InheritanceRecord> InheritanceRecordItems => InheritanceRecords ?? [];
+    public IReadOnlyList<EmploymentContract> EmploymentContractItems => EmploymentContracts ?? [];
+    public IReadOnlyList<RegionalLaborMarket> LaborMarketItems => LaborMarkets ?? [];
+    public IReadOnlyList<MedicalTreatment> MedicalTreatmentItems => MedicalTreatments ?? [];
+    public IReadOnlyList<MigrationRecord> MigrationRecordItems => MigrationRecords ?? [];
+    public IReadOnlyList<InheritedInventoryRecord> InheritedInventoryItems => InheritedInventories ?? [];
 }
+
+public enum PersonSex { Unknown, Male, Female }
+public enum LifeStage { Child, Adult, Elder, Deceased }
+public enum EmploymentStatus { Unemployed, Employed, SelfEmployed, Retired }
+public enum FamilyUnionStatus { Active, Dissolved }
+public enum MedicalTreatmentStatus { Pending, Completed, Failed }
+
+/// <summary>Canonical individual life-history record. Age is derived from the world calendar.</summary>
+public sealed record PersonLifeProfile(
+    string PersonId,
+    PersonSex Sex = PersonSex.Unknown,
+    int BirthDay = 1,
+    string? FatherId = null,
+    string? MotherId = null,
+    string? SpouseId = null,
+    int? DeathDay = null,
+    string? DeathCause = null,
+    EmploymentStatus Employment = EmploymentStatus.Unemployed,
+    int EducationLevel = 0,
+    int Health = 100,
+    int Fertility = 50,
+    int LastAgedDay = 0, LifeStage Stage = LifeStage.Adult);
+
+public sealed record FamilyUnion(
+    string Id, string FirstPersonId, string SecondPersonId,
+    string HouseholdId, int StartDay, int? EndDay = null,
+    FamilyUnionStatus Status = FamilyUnionStatus.Active);
+
+public sealed record InheritanceRecord(
+    string Id, string DeceasedPersonId, string HeirPersonId,
+    string? SourceAccountId, string? HeirAccountId, long Amount, int Day,
+    bool LiabilityTransferred = false);
+
+public sealed record InheritedInventoryRecord(
+    string Id, string InheritanceId, string CommodityId, long Quantity,
+    string SourceAccountId, string HeirAccountId, int Day);
+
+public sealed record EmploymentContract(
+    string Id, string PersonId, string RegionId, string EmployerAccountId,
+    long DailyWage, SocietySkill PrimarySkill, int StartDay,
+    int? EndDay = null, bool Active = true);
+
+public sealed record RegionalLaborMarket(
+    string RegionId, int LaborSupply, int Employed, int Vacancies,
+    int Unemployment, long AverageDailyWage, int HousingDemand,
+    int MigrationPressure, int UpdatedDay,
+    int FarmerVacancies = 0, int MerchantVacancies = 0,
+    int CarrierVacancies = 0, int OfficialVacancies = 0,
+    int LaborDemand = 0);
+
+public sealed record MedicalTreatment(
+    string Id, string HouseholdId, string RegionId, string MedicineId,
+    int Quantity, int DiseaseRelief, int SanitationRelief, int ScheduledDay,
+    MedicalTreatmentStatus Status = MedicalTreatmentStatus.Pending);
+
+public sealed record MigrationRecord(
+    string Id, string HouseholdId, string OriginRegionId, string DestinationRegionId,
+    int Day, int Population, int RouteDanger, int HousingPressure);
 
 public sealed record DomainWorldIntent(
     string Id, DomainWorldIntentType Type, string RegionId,
@@ -280,13 +467,16 @@ public sealed class WorldTransactionEngine
         var state = new IntegratedWorldState(
             initial.Society with { People = people.AsReadOnly(), Regions = regions.AsReadOnly(), Tasks = tasks.AsReadOnly() },
             land.AsReadOnly(), buildings.AsReadOnly(), projects.AsReadOnly(), stocks.AsReadOnly(),
-            initial.HealthItems, contractors.AsReadOnly(), events.AsReadOnly(), initial.SchemaVersion, initial.Map);
+            initial.HealthItems, contractors.AsReadOnly(), events.AsReadOnly(), initial.SchemaVersion, initial.Map, initial.Environment,
+            initial.EconomicAccountItems, initial.EconomicLedgerItems, initial.EconomicInventoryItems,
+            initial.MarketOrderItems, initial.LandLeaseItems, initial.EconomicDebtItems,
+            initial.CultivationProfileItems, initial.TaskAssignmentItems);
         state = SyncLand(state);
         Validate(state);
         return new WorldTransactionResult(state, summaries.AsReadOnly());
     }
 
-    private static IntegratedWorldState SyncLand(IntegratedWorldState state)
+    internal static IntegratedWorldState SyncLand(IntegratedWorldState state)
     {
         if (state.LandItems.Count == 0) return state;
         var households = state.Society.Households.Select(home =>
@@ -302,11 +492,24 @@ public sealed class WorldTransactionEngine
         return state with { Society = state.Society with { Households = households.AsReadOnly() } };
     }
 
-    private static void Validate(IntegratedWorldState state)
+    internal static void Validate(IntegratedWorldState state)
     {
         var regions = state.Society.Regions.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
         if (state.Map is not null)
             state.Map.Validate(state.Society.Regions);
+        if (state.Society.Day < 1 || state.Society.Version < 1 || state.Society.TaxCost < 1)
+            throw new InvalidOperationException("社会日期、版本或税务执行成本无效");
+        foreach (var region in state.Society.Regions)
+            if (string.IsNullOrWhiteSpace(region.Id) || string.IsNullOrWhiteSpace(region.Name) ||
+                region.Warehouse < 0 || region.Capacity < 0 || region.Warehouse > region.Capacity ||
+                region.Market < 0 || region.FieldGrain < 0 || region.BasePrice < 1 || region.Price < 1 ||
+                region.TransportCost < 1 || region.Treasury < 0 || region.Order is < 0 or > 100 ||
+                region.StorageProtection is < 0 or > 100 ||
+                region.HousingDemand < 0 || region.HousingPrice < 0 || region.WageIndex < 0 ||
+                region.LaborSupply < 0 || region.LaborDemand < 0 ||
+                region.MigrationInflow < 0 || region.MigrationOutflow < 0 ||
+                region.LandDemand < 0 || region.LandPriceIndex < 0)
+                throw new InvalidOperationException($"地区库存、价格、财政或环境参数无效：{region.Id}");
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var person in state.Society.People)
             if (string.IsNullOrWhiteSpace(person.Id) || !ids.Add(person.Id))
@@ -314,15 +517,147 @@ public sealed class WorldTransactionEngine
         ids.Clear();
         foreach (var home in state.Society.Households)
             if (string.IsNullOrWhiteSpace(home.Id) || !ids.Add(home.Id) ||
-                !regions.Contains(home.RegionId) || home.Population < 0 ||
+                !regions.Contains(home.RegionId) || home.Population < 0 || home.Grain < 0 ||
+                home.Farmland < 0 || home.CultivatedArea < 0 || home.TaxRate is < 0 or > 100 ||
+                home.AgeYears < 0 || home.LastHarvestDay < 0 || home.LastTaxDay < 0 ||
+                home.ParentHouseholdId == home.Id ||
+                home.ParentHouseholdId is not null &&
+                    !state.Society.Households.Any(parent => parent.Id == home.ParentHouseholdId) ||
+                home.LandQuality is < 0 or > 100 ||
                 home.ChildCount < 0 || home.AdultCount < 0 || home.ElderCount < 0 ||
-                home.ChildCount + home.AdultCount + home.ElderCount > home.Population)
+                (long)home.ChildCount + home.AdultCount + home.ElderCount > home.Population)
                 throw new InvalidOperationException($"家庭编号、人口结构或地区无效：{home.Id}");
+        foreach (var person in state.Society.People)
+            if (person.Energy is < 0 or > 100 || person.Experience < 0 ||
+                person.Level < 1 || person.Workload < 0 || person.Skill is < 0 or > 100 ||
+                person.Skills?.Any(skill => !Enum.IsDefined(skill.Key) || skill.Value is < 0 or > 100) == true ||
+                person.HouseholdId is not null &&
+                    !state.Society.Households.Any(home => home.Id == person.HouseholdId) ||
+                person.EconomicAccountId is not null &&
+                    !state.EconomicAccountItems.Any(account => account.Id == person.EconomicAccountId))
+                throw new InvalidOperationException($"人物属性、家庭或经济账户引用无效：{person.Id}");
+        foreach (var home in state.Society.Households)
+            if (home.EconomicAccountId is not null &&
+                !state.EconomicAccountItems.Any(account => account.Id == home.EconomicAccountId))
+                throw new InvalidOperationException($"家庭经济账户引用无效：{home.Id}");
+        ids.Clear();
+        foreach (var profile in state.PersonProfileItems)
+            if (string.IsNullOrWhiteSpace(profile.PersonId) || !ids.Add(profile.PersonId) ||
+                !state.Society.People.Any(person => person.Id == profile.PersonId) ||
+                !Enum.IsDefined(profile.Sex) || profile.BirthDay > state.Society.Day + 1 ||
+                profile.DeathDay is not null && (profile.DeathDay < profile.BirthDay ||
+                    profile.DeathDay > state.Society.Day + 1) ||
+                profile.DeathDay is null && profile.DeathCause is not null ||
+                profile.DeathDay is not null &&
+                    state.Society.People.Any(person => person.Id == profile.PersonId && person.Active) ||
+                profile.EducationLevel is < 0 or > 10 || profile.Health is < 0 or > 100 ||
+                profile.Fertility is < 0 or > 100 || profile.LastAgedDay < 0 ||
+                profile.LastAgedDay > state.Society.Day + 1 ||
+                profile.FatherId == profile.PersonId || profile.MotherId == profile.PersonId ||
+                profile.FatherId is not null && !state.Society.People.Any(person => person.Id == profile.FatherId) ||
+                profile.MotherId is not null && !state.Society.People.Any(person => person.Id == profile.MotherId) ||
+                profile.SpouseId is not null && !state.Society.People.Any(person => person.Id == profile.SpouseId) ||
+                !Enum.IsDefined(profile.Employment) || !Enum.IsDefined(profile.Stage))
+                throw new InvalidOperationException($"人物生命档案无效：{profile.PersonId}");
+        ids.Clear();
+        foreach (var union in state.FamilyUnionItems)
+            if (string.IsNullOrWhiteSpace(union.Id) || !ids.Add(union.Id) ||
+                union.FirstPersonId == union.SecondPersonId ||
+                !state.PersonProfileItems.Any(profile => profile.PersonId == union.FirstPersonId) ||
+                !state.PersonProfileItems.Any(profile => profile.PersonId == union.SecondPersonId) ||
+                !state.Society.Households.Any(home => home.Id == union.HouseholdId) ||
+                union.StartDay < 1 || union.StartDay > state.Society.Day + 1 ||
+                union.EndDay is not null && (union.EndDay < union.StartDay || union.EndDay > state.Society.Day + 1) ||
+                !Enum.IsDefined(union.Status) ||
+                union.Status == FamilyUnionStatus.Active && union.EndDay is not null)
+                throw new InvalidOperationException($"家庭婚姻关系无效：{union.Id}");
+        ids.Clear();
+        foreach (var contract in state.EmploymentContractItems)
+            if (string.IsNullOrWhiteSpace(contract.Id) || !ids.Add(contract.Id) ||
+                !state.Society.People.Any(person => person.Id == contract.PersonId) ||
+                !regions.Contains(contract.RegionId) || contract.DailyWage < 0 ||
+                contract.StartDay < 1 || contract.StartDay > state.Society.Day + 1 ||
+                contract.EndDay is not null && contract.EndDay < contract.StartDay ||
+                !Enum.IsDefined(contract.PrimarySkill) ||
+                !state.EconomicAccountItems.Any(account => account.Id == contract.EmployerAccountId) ||
+                state.Society.People.FirstOrDefault(person => person.Id == contract.PersonId)?.EconomicAccountId is null ||
+                !state.EconomicAccountItems.Any(account =>
+                    account.Id == state.Society.People.First(person => person.Id == contract.PersonId).EconomicAccountId))
+                throw new InvalidOperationException($"劳动合同无效：{contract.Id}");
+        if (state.EmploymentContractItems.Where(contract => contract.Active)
+            .GroupBy(contract => contract.PersonId, StringComparer.Ordinal).Any(group => group.Count() > 1))
+            throw new InvalidOperationException("同一人物不能同时持有多份有效劳动合同");
+        ids.Clear();
+        foreach (var market in state.LaborMarketItems)
+            if (string.IsNullOrWhiteSpace(market.RegionId) || !ids.Add(market.RegionId) ||
+                !regions.Contains(market.RegionId) || market.LaborSupply < 0 ||
+                market.Employed < 0 || market.Employed > market.LaborSupply ||
+                market.Vacancies < 0 || market.Unemployment != market.LaborSupply - market.Employed ||
+                market.AverageDailyWage < 0 || market.HousingDemand < 0 ||
+                market.MigrationPressure is < -100 or > 100 ||
+                market.UpdatedDay < 1 || market.UpdatedDay > state.Society.Day + 1 ||
+                market.FarmerVacancies < 0 || market.MerchantVacancies < 0 ||
+                market.CarrierVacancies < 0 || market.OfficialVacancies < 0 ||
+                market.LaborDemand < 0 ||
+                market.Vacancies != market.FarmerVacancies + market.MerchantVacancies +
+                    market.CarrierVacancies + market.OfficialVacancies)
+                throw new InvalidOperationException($"地区劳动力市场数据无效：{market.RegionId}");
+        ids.Clear();
+        foreach (var treatment in state.MedicalTreatmentItems)
+            if (string.IsNullOrWhiteSpace(treatment.Id) || !ids.Add(treatment.Id) ||
+                !state.Society.Households.Any(home => home.Id == treatment.HouseholdId) ||
+                !regions.Contains(treatment.RegionId) || string.IsNullOrWhiteSpace(treatment.MedicineId) ||
+                treatment.Quantity <= 0 || treatment.DiseaseRelief < 0 ||
+                treatment.SanitationRelief < 0 || treatment.ScheduledDay < 1 ||
+                !Enum.IsDefined(treatment.Status))
+                throw new InvalidOperationException($"医疗治疗计划无效：{treatment.Id}");
+        ids.Clear();
+        foreach (var migration in state.MigrationRecordItems)
+            if (string.IsNullOrWhiteSpace(migration.Id) || !ids.Add(migration.Id) ||
+                !state.Society.Households.Any(home => home.Id == migration.HouseholdId) ||
+                !regions.Contains(migration.OriginRegionId) || !regions.Contains(migration.DestinationRegionId) ||
+                migration.OriginRegionId == migration.DestinationRegionId ||
+                migration.Day < 1 || migration.Day > state.Society.Day + 1 ||
+                migration.Population < 0 || migration.RouteDanger is < 0 or > 100 ||
+                migration.HousingPressure < 0)
+                throw new InvalidOperationException($"人口迁徙记录无效：{migration.Id}");
+        ids.Clear();
+        foreach (var inheritance in state.InheritanceRecordItems)
+            if (string.IsNullOrWhiteSpace(inheritance.Id) || !ids.Add(inheritance.Id) ||
+                !state.Society.People.Any(person => person.Id == inheritance.DeceasedPersonId) ||
+                !state.Society.People.Any(person => person.Id == inheritance.HeirPersonId) ||
+                inheritance.DeceasedPersonId == inheritance.HeirPersonId ||
+                inheritance.Amount < 0 || inheritance.Day < 1 || inheritance.Day > state.Society.Day + 1 ||
+                inheritance.Amount > 0 && (inheritance.SourceAccountId is null || inheritance.HeirAccountId is null ||
+                    !state.EconomicAccountItems.Any(account => account.Id == inheritance.SourceAccountId) ||
+                    !state.EconomicAccountItems.Any(account => account.Id == inheritance.HeirAccountId)))
+                throw new InvalidOperationException($"继承记录无效：{inheritance.Id}");
+        ids.Clear();
+        foreach (var inherited in state.InheritedInventoryItems)
+            if (string.IsNullOrWhiteSpace(inherited.Id) || !ids.Add(inherited.Id) ||
+                string.IsNullOrWhiteSpace(inherited.InheritanceId) ||
+                !state.InheritanceRecordItems.Any(record => record.Id == inherited.InheritanceId) ||
+                string.IsNullOrWhiteSpace(inherited.CommodityId) || inherited.Quantity <= 0 ||
+                !state.EconomicAccountItems.Any(account => account.Id == inherited.SourceAccountId) ||
+                !state.EconomicAccountItems.Any(account => account.Id == inherited.HeirAccountId) ||
+                inherited.SourceAccountId == inherited.HeirAccountId ||
+                inherited.Day < 1 || inherited.Day > state.Society.Day + 1)
+                throw new InvalidOperationException($"继承库存记录无效：{inherited.Id}");
+        ids.Clear();
+        foreach (var health in state.HealthItems)
+            if (string.IsNullOrWhiteSpace(health.HouseholdId) || !ids.Add(health.HouseholdId) ||
+                !state.Society.Households.Any(home => home.Id == health.HouseholdId) ||
+                health.DiseaseBurden is < 0 or > 100 || health.Sanitation is < 0 or > 100 ||
+                health.Nutrition is < 0 or > 100 || health.LastOutbreakDay < 0 ||
+                health.LastOutbreakDay > state.Society.Day + 1 ||
+                health.LastUpdatedDay < 0 || health.LastUpdatedDay > state.Society.Day + 1)
+                throw new InvalidOperationException($"家庭健康档案无效：{health.HouseholdId}");
         ids.Clear();
         foreach (var parcel in state.LandItems)
             if (string.IsNullOrWhiteSpace(parcel.Id) || !ids.Add(parcel.Id) ||
                 !regions.Contains(parcel.RegionId) || string.IsNullOrWhiteSpace(parcel.OwnerId) ||
-                parcel.Area <= 0 || parcel.Quality is < 0 or > 100 || parcel.Irrigation is < 0 or > 100)
+                parcel.Area <= 0 || parcel.Quality is < 0 or > 100 || parcel.Irrigation is < 0 or > 100 ||
+                parcel.MarketValue < 0)
                 throw new InvalidOperationException($"地块编号、权属、面积、地力或灌溉参数无效：{parcel.Id}");
         ids.Clear();
         foreach (var building in state.BuildingItems)
@@ -335,12 +670,226 @@ public sealed class WorldTransactionEngine
                 !regions.Contains(project.RegionId) || project.Progress is < 0 or > 100 ||
                 project.ContractPaid < 0 || project.ContractPaid > project.ContractTotal)
                 throw new InvalidOperationException($"建设项目数据无效：{project.Id}");
+        var activeWorkerAssignments = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var project in state.ProjectItems)
+        {
+            if (project.LandParcelId is not null &&
+                !state.LandItems.Any(parcel => parcel.Id == project.LandParcelId &&
+                    parcel.RegionId == project.RegionId))
+                throw new InvalidOperationException($"建设项目引用的地块不存在：{project.Id}");
+            if (project.Delegated &&
+                (string.IsNullOrWhiteSpace(project.ContractorId) ||
+                 !state.ContractorItems.Any(contractor => contractor.Id == project.ContractorId)))
+                throw new InvalidOperationException($"委托项目缺少有效承包方：{project.Id}");
+            foreach (var workerId in project.WorkerIds ?? [])
+                if (!state.Society.People.Any(person => person.Id == workerId && person.RegionId == project.RegionId))
+                    throw new InvalidOperationException($"建设项目施工人员引用无效：{project.Id}/{workerId}");
+            if (project.ContractTotal < 0 || project.ContractStartDay < 0 ||
+                project.ContractDueDay < 0 || project.PenaltyAmount < 0 ||
+                project.QualityScore is < 0 or > 100 || project.RectificationAttempts < 0)
+                throw new InvalidOperationException($"建设合同或质量参数无效：{project.Id}");
+            if (!project.Defaulted && project.Progress < 100)
+                foreach (var workerId in project.WorkerIds ?? [])
+                    if (!activeWorkerAssignments.Add(workerId))
+                        throw new InvalidOperationException($"施工人员同时被多个项目占用：{workerId}");
+        }
+        foreach (var parcel in state.LandItems.Where(parcel => parcel.ReservedByProjectId is not null))
+            if (!state.ProjectItems.Any(project => project.Id == parcel.ReservedByProjectId))
+                throw new InvalidOperationException($"地块占用引用无效：{parcel.Id}");
         foreach (var stock in state.StockItems)
             if (!regions.Contains(stock.RegionId) || stock.Items.Values.Any(x => x < 0))
                 throw new InvalidOperationException($"材料库存数据无效：{stock.RegionId}");
+        ids.Clear();
+        foreach (var contractor in state.ContractorItems)
+            if (string.IsNullOrWhiteSpace(contractor.Id) || !ids.Add(contractor.Id) ||
+                !regions.Contains(contractor.RegionId) || contractor.AvailableLabor < 0 ||
+                contractor.Reputation is < 0 or > 100 ||
+                contractor.Skills.Values.Any(skill => skill < 0 || skill > 100) ||
+                contractor.AccountId is not null &&
+                    !state.EconomicAccountItems.Any(account => account.Id == contractor.AccountId))
+                throw new InvalidOperationException($"承包方数据无效：{contractor.Id}");
+        ids.Clear();
         foreach (var task in state.Society.Tasks)
-            if (!regions.Contains(task.RegionId) || task.Amount < 0 ||
-                task.ActorIds.Distinct(StringComparer.Ordinal).Count() != task.ActorIds.Count)
+            if (string.IsNullOrWhiteSpace(task.Id) || !ids.Add(task.Id) ||
+                !Enum.IsDefined(task.Action) || !regions.Contains(task.RegionId) || task.Amount <= 0 ||
+                task.ActorIds.Count == 0 ||
+                task.ActorIds.Distinct(StringComparer.Ordinal).Count() != task.ActorIds.Count ||
+                task.ActorIds.Any(actorId => !state.Society.People.Any(person => person.Id == actorId)) ||
+                task.HouseholdId is not null &&
+                    !state.Society.Households.Any(home => home.Id == task.HouseholdId) ||
+                task.DependsOn?.Distinct(StringComparer.Ordinal).Count() != task.DependsOn?.Count ||
+                task.DependsOn?.Contains(task.Id, StringComparer.Ordinal) == true ||
+                task.RouteCost < 0 || task.RouteToll < 0 || task.RouteDanger is < 0 or > 100 ||
+                task.TravelDays < 0 || task.UnitPrice < 0 ||
+                task.TargetRegionId is not null && !regions.Contains(task.TargetRegionId) ||
+                task.ParcelId is not null && !state.LandItems.Any(parcel => parcel.Id == task.ParcelId) ||
+                task.TargetOwnerId is not null && !state.Society.Households.Any(home => home.Id == task.TargetOwnerId) ||
+                task.NewHouseholdId is not null &&
+                    (string.IsNullOrWhiteSpace(task.NewHouseholdId) ||
+                     !state.Society.CompletedTaskIds.Contains(task.Id, StringComparer.Ordinal) &&
+                     state.Society.Households.Any(home => home.Id == task.NewHouseholdId)) ||
+                task.Action is SocietyAction.Harvest or SocietyAction.Store or
+                    SocietyAction.AssessTax or SocietyAction.Relief or SocietyAction.SplitHousehold &&
+                    task.HouseholdId is null ||
+                task.Action is SocietyAction.Migrate or SocietyAction.Transport &&
+                    (task.TargetRegionId is null || task.TargetRegionId == task.RegionId) ||
+                task.Action == SocietyAction.TransferLand &&
+                    (task.HouseholdId is null || task.ParcelId is null || task.TargetOwnerId is null) ||
+                task.Action == SocietyAction.TrainSkill &&
+                    (task.TrainingSkill is null || task.ActorIds.Count < 2) ||
+                task.Action == SocietyAction.Trade &&
+                    (string.IsNullOrWhiteSpace(task.CommodityId) ||
+                     string.IsNullOrWhiteSpace(task.BuyerAccountId) ||
+                     string.IsNullOrWhiteSpace(task.SellerAccountId) || task.UnitPrice <= 0 ||
+                     !state.EconomicAccountItems.Any(account => account.Id == task.BuyerAccountId) ||
+                     !state.EconomicAccountItems.Any(account => account.Id == task.SellerAccountId) ||
+                     task.BuyerAccountId == task.SellerAccountId) ||
+                task.Action == SocietyAction.AssessTax &&
+                    (task.HouseholdId is null ||
+                     state.Society.Households.FirstOrDefault(home => home.Id == task.HouseholdId)?.EconomicAccountId is null ||
+                     !state.Society.Regions.Any(region => region.Id == task.RegionId && region.TreasuryAccountId is not null)) ||
+                task.Action == SocietyAction.Relief &&
+                    (task.HouseholdId is null ||
+                     state.Society.Households.FirstOrDefault(home => home.Id == task.HouseholdId)?.EconomicAccountId is null ||
+                     !state.Society.Regions.Any(region => region.Id == task.RegionId && region.TreasuryAccountId is not null)))
                 throw new InvalidOperationException($"社会任务数据无效：{task.Id}");
+        if (state.Society.CompletedTaskIds.Distinct(StringComparer.Ordinal).Count() !=
+            state.Society.CompletedTaskIds.Count)
+            throw new InvalidOperationException("已完成任务编号重复");
+        foreach (var task in state.Society.Tasks)
+            foreach (var dependency in task.DependsOn ?? [])
+                if (!state.Society.CompletedTaskIds.Contains(dependency, StringComparer.Ordinal) &&
+                    !state.Society.Tasks.Any(candidate => candidate.Id == dependency))
+                    throw new InvalidOperationException($"任务依赖不存在：{task.Id}/{dependency}");
+        ids.Clear();
+        foreach (var item in state.EventItems)
+            if (string.IsNullOrWhiteSpace(item.Id) || !ids.Add(item.Id) ||
+                string.IsNullOrWhiteSpace(item.Type) || item.Day < 1 || item.Day > state.Society.Day + 1)
+                throw new InvalidOperationException($"世界事件数据无效：{item.Id}");
+        if (state.Environment is not null &&
+            (!Enum.IsDefined(state.Environment.Season) || !Enum.IsDefined(state.Environment.Weather) ||
+             state.Environment.Day < 1 || state.Environment.Day < state.Society.Day ||
+             state.Environment.Day > state.Society.Day + 1))
+            throw new InvalidOperationException("世界环境日期或天气枚举无效");
+        foreach (var region in state.Society.Regions)
+        {
+            if ((region.TreasuryAccountId is null) != (region.FiscalExpenseAccountId is null))
+                throw new InvalidOperationException($"地区财政账户必须成对配置：{region.Id}");
+            if (region.TreasuryAccountId is not null)
+            {
+                var treasury = state.EconomicAccountItems.FirstOrDefault(x => x.Id == region.TreasuryAccountId);
+                var expense = state.EconomicAccountItems.FirstOrDefault(x => x.Id == region.FiscalExpenseAccountId);
+                if (treasury is null || expense is null || treasury.Id == expense.Id ||
+                    treasury.Kind != EconomicAccountKind.Government ||
+                    !StringComparer.Ordinal.Equals(treasury.CurrencyCode, expense.CurrencyCode))
+                    throw new InvalidOperationException($"地区财政账户无效：{region.Id}");
+            }
+        }
+        ids.Clear();
+        foreach (var account in state.EconomicAccountItems)
+            if (string.IsNullOrWhiteSpace(account.Id) || !ids.Add(account.Id) ||
+                string.IsNullOrWhiteSpace(account.OwnerId) || string.IsNullOrWhiteSpace(account.CurrencyCode) ||
+                account.CreditLimit < 0 || account.Balance < -account.CreditLimit ||
+                !Enum.IsDefined(account.Kind))
+                throw new InvalidOperationException($"经济账户数据无效：{account.Id}");
+        ids.Clear();
+        foreach (var entry in state.EconomicLedgerItems)
+            if (string.IsNullOrWhiteSpace(entry.Id) || !ids.Add(entry.Id) ||
+                entry.Day < 1 || entry.Day > state.Society.Day + 1 || entry.Amount <= 0 ||
+                !state.EconomicAccountItems.Any(x => x.Id == entry.DebitAccountId) ||
+                !state.EconomicAccountItems.Any(x => x.Id == entry.CreditAccountId) ||
+                entry.DebitAccountId == entry.CreditAccountId ||
+                !StringComparer.Ordinal.Equals(
+                    state.EconomicAccountItems.Single(x => x.Id == entry.DebitAccountId).CurrencyCode,
+                    state.EconomicAccountItems.Single(x => x.Id == entry.CreditAccountId).CurrencyCode) ||
+                string.IsNullOrWhiteSpace(entry.EntryType) || string.IsNullOrWhiteSpace(entry.ReferenceId))
+                throw new InvalidOperationException($"经济账目数据无效：{entry.Id}");
+        var inventoryKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var inventory in state.EconomicInventoryItems)
+            if (!state.EconomicAccountItems.Any(x => x.Id == inventory.AccountId) ||
+                string.IsNullOrWhiteSpace(inventory.CommodityId) || inventory.Quantity < 0 ||
+                !inventoryKeys.Add(inventory.AccountId + "|" + inventory.CommodityId))
+                throw new InvalidOperationException($"经济库存数据无效：{inventory.AccountId}/{inventory.CommodityId}");
+        ids.Clear();
+        foreach (var order in state.MarketOrderItems)
+            if (string.IsNullOrWhiteSpace(order.Id) || !ids.Add(order.Id) ||
+                !regions.Contains(order.RegionId) || !state.EconomicAccountItems.Any(x => x.Id == order.AccountId) ||
+                string.IsNullOrWhiteSpace(order.CommodityId) || !Enum.IsDefined(order.Side) ||
+                order.Quantity < 0 || order.RemainingQuantity < 0 || order.RemainingQuantity > order.Quantity ||
+                order.LimitPrice <= 0 || order.CreatedDay < 1 || order.CreatedDay > state.Society.Day + 1)
+                throw new InvalidOperationException($"市场订单数据无效：{order.Id}");
+        ids.Clear();
+        foreach (var lease in state.LandLeaseItems)
+            if (string.IsNullOrWhiteSpace(lease.Id) || !ids.Add(lease.Id) ||
+                !state.LandItems.Any(x => x.Id == lease.ParcelId) ||
+                !state.EconomicAccountItems.Any(x => x.Id == lease.LessorAccountId) ||
+                !state.EconomicAccountItems.Any(x => x.Id == lease.LesseeAccountId) ||
+                lease.LessorAccountId == lease.LesseeAccountId || lease.RentPerPeriod < 0 ||
+                lease.PeriodDays < 1 || lease.NextDueDay < 1 || lease.Arrears < 0)
+                throw new InvalidOperationException($"土地租赁合同数据无效：{lease.Id}");
+        ids.Clear();
+        foreach (var debt in state.EconomicDebtItems)
+            if (string.IsNullOrWhiteSpace(debt.Id) || !ids.Add(debt.Id) ||
+                !state.EconomicAccountItems.Any(x => x.Id == debt.BorrowerAccountId) ||
+                !state.EconomicAccountItems.Any(x => x.Id == debt.LenderAccountId) ||
+                debt.BorrowerAccountId == debt.LenderAccountId || debt.PrincipalOutstanding < 0 ||
+                debt.AnnualInterestBasisPoints < 0 || debt.LastAccruedDay < 1 ||
+                debt.DueDay < 1 || debt.AccruedInterest < 0 ||
+                debt.InterestRemainder < 0)
+                throw new InvalidOperationException($"经济债务数据无效：{debt.Id}");
+        ids.Clear();
+        foreach (var assignment in state.TaskAssignmentItems)
+            if (string.IsNullOrWhiteSpace(assignment.TaskId) || !ids.Add(assignment.TaskId) ||
+                (!state.Society.Tasks.Any(task => task.Id == assignment.TaskId) &&
+                 !state.Society.CompletedTaskIds.Contains(assignment.TaskId, StringComparer.Ordinal)) ||
+                state.Society.Tasks.FirstOrDefault(task => task.Id == assignment.TaskId) is { } assignedTask &&
+                    !assignment.ActorIds.SequenceEqual(assignedTask.ActorIds, StringComparer.Ordinal) ||
+                assignment.AssignedDay < 1 || assignment.AssignedDay > state.Society.Day + 1 ||
+                assignment.ActorIds.Count == 0 ||
+                assignment.ActorIds.Distinct(StringComparer.Ordinal).Count() != assignment.ActorIds.Count ||
+                assignment.ActorIds.Any(actorId => !state.Society.People.Any(person => person.Id == actorId)) ||
+                assignment.RemainingTravelDays < 0 || assignment.AttemptCount < 0 ||
+                assignment.Status == TaskAssignmentStatus.InProgress && assignment.RemainingTravelDays == 0 ||
+                assignment.Status == TaskAssignmentStatus.Completed &&
+                    !state.Society.CompletedTaskIds.Contains(assignment.TaskId, StringComparer.Ordinal) ||
+                assignment.Status is TaskAssignmentStatus.Assigned or TaskAssignmentStatus.InProgress or TaskAssignmentStatus.Deferred &&
+                    state.Society.CompletedTaskIds.Contains(assignment.TaskId, StringComparer.Ordinal) ||
+                !Enum.IsDefined(assignment.Status))
+                throw new InvalidOperationException($"任务分派记录无效：{assignment.TaskId}");
+        var taskReservedWorkers = state.TaskAssignmentItems
+            .Where(item => item.Status is TaskAssignmentStatus.Assigned or TaskAssignmentStatus.InProgress)
+            .SelectMany(item => item.ActorIds)
+            .ToHashSet(StringComparer.Ordinal);
+        if (taskReservedWorkers.Overlaps(activeWorkerAssignments))
+            throw new InvalidOperationException("同一人员不能同时执行社会任务和未完工建设项目");
+        var assignedActorDays = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var assignment in state.TaskAssignmentItems.Where(item =>
+            item.Status is TaskAssignmentStatus.Assigned or TaskAssignmentStatus.InProgress or TaskAssignmentStatus.Completed))
+            foreach (var actorId in assignment.ActorIds)
+                if (!assignedActorDays.Add(assignment.AssignedDay + "|" + actorId))
+                    throw new InvalidOperationException($"同一人员同一天不能重复承接任务：{actorId}/{assignment.AssignedDay}");
+        ids.Clear();
+        foreach (var profile in state.CultivationProfileItems)
+        {
+            if (string.IsNullOrWhiteSpace(profile.PersonId) || !ids.Add(profile.PersonId) ||
+                !state.Society.People.Any(person => person.Id == profile.PersonId) ||
+                profile.Constitution is < 0 or > 100 || profile.Comprehension is < 0 or > 100 || profile.Experience < 0 ||
+                profile.Energy is < 0 or > 100 || profile.SpiritStones < 0 ||
+                !Enum.IsDefined(profile.Realm) || profile.RealmProgress < 0 ||
+                profile.RealmStage is < 0 or > 3 || profile.DailyExperience < 0 ||
+                profile.LastPracticeDay < -1 || profile.InsightCount < 0)
+                throw new InvalidOperationException($"修行档案数据无效：{profile.PersonId}");
+            var techniques = (profile.Techniques ?? Array.Empty<CultivationTechnique>()).ToList();
+            if (profile.Technique is not null &&
+                !techniques.Any(technique => technique.Id == profile.Technique.Id))
+                techniques.Add(profile.Technique);
+            var techniqueIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var technique in techniques)
+                if (string.IsNullOrWhiteSpace(technique.Id) || string.IsNullOrWhiteSpace(technique.Name) ||
+                    !techniqueIds.Add(technique.Id) || technique.Tier is < 1 or > 9 ||
+                    technique.Proficiency is < 0 or > 10_000 ||
+                    technique.Compatibility is < 0 or > 100)
+                    throw new InvalidOperationException($"功法数据无效：{profile.PersonId}/{technique.Id}");
+        }
     }
 }
