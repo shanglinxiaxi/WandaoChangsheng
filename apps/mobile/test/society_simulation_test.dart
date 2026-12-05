@@ -46,7 +46,7 @@ void main() {
         SocietyTask(id:'02-store',action:SocietyAction.store,actorIds:['f'],
           regionId:'a',householdId:'h'),
         SocietyTask(id:'03-transport',action:SocietyAction.transport,actorIds:['c'],
-          regionId:'a',targetRegionId:'b',amount:20),
+          regionId:'a',targetRegionId:'b',amount:20,routeDistance:1),
         SocietyTask(id:'04-trade',action:SocietyAction.trade,actorIds:['m'],
           regionId:'b',amount:10),
       ]);
@@ -568,7 +568,7 @@ void main() {
       people:[SocietyPerson(id:'c',name:'运输队',role:SocietyRole.carrier)],
       regions:[SocietyRegion(id:'r',name:'河谷',warehouse:0)],
       tasks:[SocietyTask(id:'later',action:SocietyAction.transport,
-        actorIds:['c'],regionId:'r',targetRegionId:'b',amount:5)]);
+        actorIds:['c'],regionId:'r',targetRegionId:'b',amount:5,routeDistance:1)]);
     final next=const SocietySimulationEngine().settleDay(state).state;
     expect(next.tasks,hasLength(1));
     expect(next.tasks.single.id,'later');
@@ -644,7 +644,7 @@ void main() {
         SocietyRegion(id: 'harbor', name: '东港'),
       ],
       tasks: [
-        SocietyTask(id: 'move', action: SocietyAction.migrate, actorIds: ['o'], regionId: 'river', householdId: 'a', targetRegionId: 'harbor'),
+        SocietyTask(id: 'move', action: SocietyAction.migrate, actorIds: ['o'], regionId: 'river', householdId: 'a', targetRegionId: 'harbor', routeDistance: 1),
         SocietyTask(id: 'split', action: SocietyAction.splitHousehold, actorIds: ['o'], regionId: 'harbor', householdId: 'a', amount: 3, priority: 1),
         SocietyTask(id: 'land', action: SocietyAction.transferLand, actorIds: ['o'], regionId: 'harbor', householdId: 'a', targetRegionId: 'b', amount: 2, priority: 2),
       ]);
@@ -692,7 +692,7 @@ void main() {
       people: [SocietyPerson(id: 'o', name: '官吏', role: SocietyRole.official)],
       tasks: [
         SocietyTask(id: 'move', action: SocietyAction.migrate, actorIds: ['o'],
-          regionId: 'river', householdId: 'h', targetRegionId: 'harbor'),
+          regionId: 'river', householdId: 'h', targetRegionId: 'harbor', routeDistance: 1),
       ]);
     final next = const SocietySimulationEngine().settleDay(state).state;
     final home = next.households.single;
