@@ -89,9 +89,19 @@ void main() {
     ).state;
     expect(scheduled.society.tasks.single.routeCost, 4);
     expect(scheduled.society.tasks.single.routeDanger, 10);
-    final settled = const WorldTransactionEngine().execute(
+    expect(scheduled.society.tasks.single.travelDays, 2);
+    final inTransit = const WorldTransactionEngine().execute(
       initial: scheduled,
-      transactionId: 'settle-road-transport',
+      transactionId: 'settle-road-transport-day-1',
+      intents: const [],
+      advanceDay: true,
+    ).state;
+    expect(inTransit.society.tasks.single.travelDays, 1);
+    expect(inTransit.society.regions.firstWhere((item) => item.id == 'river').warehouse, 30);
+    expect(inTransit.society.regions.firstWhere((item) => item.id == 'harbor').market, 0);
+    final settled = const WorldTransactionEngine().execute(
+      initial: inTransit,
+      transactionId: 'settle-road-transport-day-2',
       intents: const [],
       advanceDay: true,
     ).state;
