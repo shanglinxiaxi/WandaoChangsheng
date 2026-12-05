@@ -19,6 +19,7 @@ import 'valley_campaign_page.dart';
 import 'cultivation_page.dart';
 import 'update_page.dart';
 import 'market_page.dart';
+import 'dungeon_adventure_page.dart';
 import 'relationship_page.dart';
 
 void main() => runApp(const WandaoApp());
@@ -93,6 +94,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
           ..addAll(saved.where(
             (item) => item.disposition == DungeonDisposition.preserved,
           ));
+        _current = saved.where((item) =>
+          item.disposition == DungeonDisposition.unexplored && item.entered && !item.rewardClaimed).lastOrNull;
         _player = characters.isEmpty ? null : characters.first;
         _integratedState = integrated;
         _worldDay = integrated.society.day;
@@ -149,38 +152,28 @@ class _ChroniclePageState extends State<ChroniclePage> {
     });
   }
 
-  Future<void> _preserve() async {
+  Future<void> _enterDungeon() async {
     final dungeon = _current;
-    if (dungeon == null || _loadingWorld || _savingWorldAction) return;
-    setState(() => _savingWorldAction = true);
-    try {
-      final preserved = _forge.preserve(dungeon);
-      final updatedCharacter =
-          await _repository.preserveDungeonAndReward(
-        preserved,
-        characterId: _player?.id,
-        experienceReward: 30,
-      );
-      var rewardMessage = '秘境已纳入本地世界档案。';
-      if (updatedCharacter != null) {
-        _player = updatedCharacter;
-        rewardMessage += ' 主角获得 30 修为。';
-      } else {
-        rewardMessage += ' 当前没有主角存档，因此未发放人物修为。';
-      }
-      if (!mounted) return;
-      setState(() {
-        _archives.add(preserved);
+    final player = _player;
+    if (dungeon == null || player == null || _loadingWorld || _savingWorldAction) return;
+    final updated = await Navigator.of(context).push<Dungeon>(
+      MaterialPageRoute<Dungeon>(
+        builder: (_) => DungeonAdventurePage(dungeon: dungeon, player: player),
+      ),
+    );
+    if (!mounted || updated == null) return;
+    setState(() {
+      if (updated.rewardClaimed) {
+        _archives.removeWhere((item) => item.id == updated.id);
+        _archives.add(updated);
         _current = null;
-        _message = rewardMessage;
-      });
-    } catch (error) {
-      if (mounted) {
-        setState(() => _message = '保留失败，当前秘境仍可继续处理：$error');
+      } else {
+        _current = updated;
       }
-    } finally {
-      if (mounted) setState(() => _savingWorldAction = false);
-    }
+      _message = updated.rewardClaimed
+          ? '秘境探索完成，档案已保存。'
+          : '已离开秘境，探索进度已保留。';
+    });
   }
 
   Future<void> _destroy() async {
@@ -378,13 +371,14 @@ class _ChroniclePageState extends State<ChroniclePage> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        FilledButton(
-                          onPressed: _loadingWorld || _savingWorldAction ? null : _preserve,
-                          child: const Text('保留秘境'),
+                        FilledButton.icon(
+                          onPressed: _loadingWorld || _savingWorldAction ? null : _enterDungeon,
+                          icon: const Icon(Icons.explore),
+                          label: Text(dungeon.entered ? '继续探索' : '进入秘境'),
                         ),
                         OutlinedButton(
                           onPressed: _loadingWorld || _savingWorldAction ? null : _destroy,
-                          child: const Text('摧毁核心'),
+                          child: const Text('放弃秘境'),
                         ),
                       ],
                     ),
@@ -406,7 +400,6 @@ class _ChroniclePageState extends State<ChroniclePage> {
             const SizedBox(height: 18),
             _battleEntry(),
             const SizedBox(height: 12),
-            _knowledgeSection(),
             const SizedBox(height: 18),
             Text(
               '世界档案（${_archives.length}）',
