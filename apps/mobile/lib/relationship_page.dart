@@ -4,6 +4,8 @@ import 'domain/character.dart';
 import 'domain/core_game_repository.dart';
 import 'domain/relationship_repository.dart';
 import 'domain/relationship_system.dart';
+import 'domain/game_inventory.dart';
+import 'domain/game_inventory_repository.dart';
 import 'domain/society_simulation.dart';
 import 'domain/world_calendar.dart';
 
@@ -17,6 +19,7 @@ class RelationshipPage extends StatefulWidget {
 class _RelationshipPageState extends State<RelationshipPage> {
   final _repository = CoreGameRepository();
   final _relationships = RelationshipRepository();
+  final _inventory = GameInventoryRepository();
   final _engine = const RelationshipEngine();
   PlayerCharacter? _player;
   List<SocietyPerson> _people = const [];
@@ -24,7 +27,7 @@ class _RelationshipPageState extends State<RelationshipPage> {
   int _day = 1;
   bool _loading = true;
   bool _busy = false;
-  String _message = '人物关系通过交谈、协助、切磋与冲突逐步发展。';
+  String _message = '人物关系通过交谈、协助、切磋、赠礼与冲突逐步发展；赠礼消耗行囊中的信物。';
 
   @override
   void initState() {
@@ -69,6 +72,15 @@ class _RelationshipPageState extends State<RelationshipPage> {
     setState(() => _busy = true);
     try {
       final current = _recordFor(target.id);
+      if (action == RelationshipAction.gift) {
+        await _inventory.apply(InventoryChange(
+          itemId: 'keepsake_token',
+          delta: -1,
+          sourceType: 'relationship_gift',
+          sourceId: '${player.id}:${target.id}:$_day:${current.interactionsToday}',
+          note: '赠礼给${target.name}',
+        ));
+      }
       final next = _engine.interact(
         current: current,
         action: action,
@@ -202,6 +214,7 @@ class _RelationshipPageState extends State<RelationshipPage> {
         _actionButton(person, '交谈', RelationshipAction.conversation),
         _actionButton(person, '切磋', RelationshipAction.sparring),
         _actionButton(person, '协助', RelationshipAction.assistance),
+        _actionButton(person, '赠礼', RelationshipAction.gift),
         _actionButton(person, '冲突', RelationshipAction.conflict),
       ]),
       if (relation.history.isNotEmpty) ...[
