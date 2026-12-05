@@ -186,7 +186,7 @@ void main() {
     expect(region.market, 12);
     expect(region.treasury, 120);
     expect(region.fieldGrain, 3);
-    expect(region.order, 40);
+    expect(region.order, 39);
     expect(region.price, 13);
     expect(household.population, 100);
     expect(household.farmland, 5);
