@@ -278,7 +278,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(book.title),
-                  subtitle: Text(book.category + '\n' + book.gameUse),
+                  subtitle: Text('${book.category}\n${book.gameUse}'),
                   isThreeLine: true,
                 );
               }).toList(),
