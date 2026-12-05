@@ -9,6 +9,13 @@ import 'game_database.dart';
 import 'valley_world_engine.dart';
 import 'society_simulation.dart';
 
+class WorldTickResult {
+  const WorldTickResult({required this.valley, required this.society});
+
+  final ValleyActionResult valley;
+  final SocietySettlement society;
+}
+
 /// Local-first persistence for the two primary game entities.
 class CoreGameRepository {
   CoreGameRepository({GameDatabase? database})
@@ -279,6 +286,184 @@ class CoreGameRepository {
         'created_at': now,
       });
       return result;
+    });
+  }
+
+  /// Commits one simulation day across the legacy valley state and the
+  /// society state. Both projections, their ledgers, and replay receipts share
+  /// one SQLite transaction boundary.
+  Future<WorldTickResult> settleWorldTick({
+    required String tickId,
+    required ValleyActionType action,
+    required SocietyWorldState initialSocietyState,
+    String? actorId,
+    String worldId = 'hegu_zhou',
+  }) async {
+    if (tickId.trim().isEmpty) throw ArgumentError('世界事务编号不能为空');
+    final db = await _database.database;
+    return db.transaction((txn) async {
+      final prior = await txn.query('world_tick_receipts',
+          where: 'tick_id = ?', whereArgs: [tickId], limit: 1);
+      if (prior.isNotEmpty) {
+        final decoded = jsonDecode(prior.single['result_payload'] as String);
+        if (decoded is! Map<String, dynamic>) {
+          throw StateError('世界事务回执损坏，拒绝重放');
+        }
+        final valleyJson = decoded['valley'];
+        final societyJson = decoded['society'];
+        if (valleyJson is! Map<String, dynamic> ||
+            societyJson is! Map<String, dynamic>) {
+          throw StateError('世界事务回执缺少完整领域状态');
+        }
+        final valley = _decodeValleyResult(valleyJson);
+        if (valley.action != action ||
+            valley.state.worldId != worldId ||
+            (actorId != null && valley.actorId != actorId)) {
+          throw StateError('世界事务编号已用于其他行动，拒绝错误重放');
+        }
+        final societyState = societyJson['state'];
+        final summaries = societyJson['summaries'];
+        if (societyState is! Map<String, dynamic> || summaries is! List) {
+          throw StateError('社会模拟事务回执格式无效');
+        }
+        return WorldTickResult(
+          valley: valley,
+          society: SocietySettlement(
+            SocietyWorldState.fromJson(societyState),
+            summaries.cast<String>(),
+          ),
+        );
+      }
+
+      final valleyRows = await txn.query('valley_world_state',
+          where: 'world_id = ?', whereArgs: [worldId], limit: 1);
+      var valley = valleyRows.isEmpty
+          ? ValleyWorldState(worldId: worldId)
+          : ValleyWorldState.fromJson(
+              jsonDecode(valleyRows.single['payload'] as String)
+                  as Map<String, dynamic>);
+
+      final societyRows = await txn.query('society_world_state',
+          where: 'world_id = ?', whereArgs: [worldId], limit: 1);
+      var society = societyRows.isEmpty
+          ? initialSocietyState
+          : SocietyWorldState.fromJson(
+              jsonDecode(societyRows.single['payload'] as String)
+                  as Map<String, dynamic>);
+
+      // Repair date drift left by the old two-call UI flow inside this same
+      // transaction. Missing social days are simulated; missing valley days
+      // are advanced through the engine's non-destructive rest action.
+      final socialEngine = const SocietySimulationEngine();
+      var reconciliationDay = 0;
+      while (society.day < valley.day) {
+        society = socialEngine.settleDay(society).state;
+        reconciliationDay++;
+        if (reconciliationDay > 10000) {
+          throw StateError('社会日期差距过大，拒绝自动追赶');
+        }
+      }
+      while (valley.day < society.day) {
+        valley = const ValleyWorldEngine().apply(
+          valley,
+          actionId: tickId + '-reconcile-' + valley.day.toString(),
+          action: ValleyActionType.rest,
+          actorId: actorId,
+        ).state;
+        reconciliationDay++;
+        if (reconciliationDay > 10000) {
+          throw StateError('河谷日期差距过大，拒绝自动追赶');
+        }
+      }
+
+      if (valley.day != society.day) {
+        throw StateError('世界日期无法对齐，事务已取消');
+      }
+
+      final valleyResult = const ValleyWorldEngine().apply(
+        valley,
+        actionId: tickId,
+        action: action,
+        actorId: actorId,
+      );
+      final societyResult = socialEngine.settleDay(society);
+      if (valleyResult.state.day != societyResult.state.day) {
+        throw StateError('两个领域引擎推进后的日期不一致，事务已取消');
+      }
+
+      final now = DateTime.now().toUtc().toIso8601String();
+      await txn.insert('valley_world_state', {
+        'world_id': worldId,
+        'payload': jsonEncode(valleyResult.state.toJson()),
+        'updated_at': now,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      await txn.insert('society_world_state', {
+        'world_id': worldId,
+        'payload': jsonEncode(societyResult.state.toJson()),
+        'updated_at': now,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+      for (final delta in valleyResult.deltas) {
+        await txn.insert('world_resource_ledger', {
+          'world_id': worldId,
+          'action_id': tickId,
+          'actor_id': valleyResult.actorId,
+          'resource': delta.resource,
+          'delta': delta.delta,
+          'day': valleyResult.state.day,
+          'created_at': now,
+        });
+      }
+      await txn.insert('world_events', {
+        'id': valleyResult.eventId,
+        'world_id': worldId,
+        'action_id': tickId,
+        'actor_id': valleyResult.actorId,
+        'day': valleyResult.state.day,
+        'event_type': action.name,
+        'payload': jsonEncode({
+          'summary': valleyResult.summary,
+          'actorId': valleyResult.actorId,
+          'actorName': valleyResult.state.actorName,
+          'deltas': valleyResult.deltas
+              .map((delta) => {
+                    'resource': delta.resource,
+                    'delta': delta.delta,
+                  })
+              .toList(),
+          'societySummaries': societyResult.summaries,
+        }),
+        'created_at': now,
+      });
+      await txn.insert('world_action_receipts', {
+        'action_id': tickId,
+        'world_id': worldId,
+        'result_payload': jsonEncode(_encodeValleyResult(valleyResult)),
+        'created_at': now,
+      });
+      await txn.insert('society_day_receipts', {
+        'settlement_id': tickId,
+        'world_id': worldId,
+        'result_payload': jsonEncode({
+          'state': societyResult.state.toJson(),
+          'summaries': societyResult.summaries,
+        }),
+        'created_at': now,
+      });
+      await txn.insert('world_tick_receipts', {
+        'tick_id': tickId,
+        'world_id': worldId,
+        'result_payload': jsonEncode({
+          'valley': _encodeValleyResult(valleyResult),
+          'society': {
+            'state': societyResult.state.toJson(),
+            'summaries': societyResult.summaries,
+          },
+        }),
+        'created_at': now,
+      });
+
+      return WorldTickResult(valley: valleyResult, society: societyResult);
     });
   }
 
