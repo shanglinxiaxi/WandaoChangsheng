@@ -79,8 +79,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 Stage = profile.DeathDay is not null ? LifeStage.Deceased :
                     ageYears < 16 ? LifeStage.Child : ageYears < 65 ? LifeStage.Adult : LifeStage.Elder,
                 Fertility = ageYears >= 50 ? 0 :
-                    ageYears >= 40 ? Math.Min(profile.Fertility, 20) :
-                    ageYears < 16 ? 0 : profile.Fertility
+                    ageYears >= 40 ? Math.Min(profile.Fertility, 20) : profile.Fertility
             };
             var shouldDie = profile.DeathDay is null &&
                 (ageYears >= 95 || profile.Health == 0 &&
