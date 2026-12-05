@@ -540,10 +540,14 @@ void main() {
   test('employment payroll settles wages and carries arrears without creating cash', () {
     var state = const WorldEconomyState(accounts: [
       WorldEconomicAccount(
-        id: 'company-account', ownerId: 'company', regionId: 'river', cash: 15,
+        id: 'company-account', ownerId: 'company', regionId: 'river',
+        cash: 15, creditLimit: 20,
       ),
       WorldEconomicAccount(
         id: 'worker-account', ownerId: 'worker', regionId: 'river', cash: 0,
+      ),
+      WorldEconomicAccount(
+        id: 'bank-account', ownerId: 'bank', regionId: 'river', cash: 15,
       ),
       WorldEconomicAccount(
         id: 'bank-account', ownerId: 'bank', regionId: 'river', cash: 100,
