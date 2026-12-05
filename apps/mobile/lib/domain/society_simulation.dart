@@ -98,7 +98,8 @@ class SocietyWorldState {
   final List<SocietyPerson> people;
   final List<SocietyHousehold> households;
   final List<SocietyRegion> regions;
-  final List<SocietyTask> tasks;\n  final List<String> completedTaskIds;
+  final List<SocietyTask> tasks;
+  final List<String> completedTaskIds;
   ValleySeason get season=>ValleySeason.values[((day-1)~/90)%4];
   ValleyWeather get weather {
     final n=(weatherSeed+day*17)%20;
@@ -117,7 +118,8 @@ class SocietyWorldState {
     people:(j['people'] as List? ?? const []).map((x)=>SocietyPerson.fromJson(x as Map<String,dynamic>)).toList(),
     households:(j['households'] as List? ?? const []).map((x)=>SocietyHousehold.fromJson(x as Map<String,dynamic>)).toList(),
     regions:(j['regions'] as List? ?? const []).map((x)=>SocietyRegion.fromJson(x as Map<String,dynamic>)).toList(),
-    tasks:(j['tasks'] as List? ?? const []).map((x)=>SocietyTask.fromJson(x as Map<String,dynamic>)).toList(),\n    completedTaskIds:(j['completedTaskIds'] as List? ?? const []).cast<String>(),
+    tasks:(j['tasks'] as List? ?? const []).map((x)=>SocietyTask.fromJson(x as Map<String,dynamic>)).toList(),
+    completedTaskIds:(j['completedTaskIds'] as List? ?? const []).cast<String>(),
     weatherSeed:j['weatherSeed'] as int? ?? 17,taxCost:j['taxCost'] as int? ?? 2,
     version:j['version'] as int? ?? 1);
 }
