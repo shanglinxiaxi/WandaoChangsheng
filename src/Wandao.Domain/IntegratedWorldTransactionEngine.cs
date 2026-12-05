@@ -438,6 +438,9 @@ public sealed class WorldTransactionEngine
                 (string.IsNullOrWhiteSpace(project.ContractorId) ||
                  !state.ContractorItems.Any(contractor => contractor.Id == project.ContractorId)))
                 throw new InvalidOperationException($"委托项目缺少有效承包方：{project.Id}");
+            foreach (var workerId in project.WorkerIds ?? [])
+                if (!state.Society.People.Any(person => person.Id == workerId && person.RegionId == project.RegionId))
+                    throw new InvalidOperationException($"建设项目施工人员引用无效：{project.Id}/{workerId}");
             if (project.ContractTotal < 0 || project.ContractStartDay < 0 ||
                 project.ContractDueDay < 0 || project.PenaltyAmount < 0 ||
                 project.QualityScore is < 0 or > 100 || project.RectificationAttempts < 0)
