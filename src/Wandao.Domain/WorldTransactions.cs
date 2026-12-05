@@ -18,7 +18,7 @@ public sealed record WorldEvent(
     string AggregateId,
     string Payload);
 
-public sealed record WorldIntent(
+public sealed record CoreTransactionIntent(
     string IntentId,
     string AggregateId,
     string IntentType,
@@ -36,11 +36,11 @@ public interface IWorldState<TState>
     IReadOnlyList<string> ValidateInvariants();
 }
 
-public interface IWorldIntentHandler<TState>
+public interface ICoreTransactionIntentHandler<TState>
 {
     string IntentType { get; }
-    void Validate(TState candidate, WorldIntent intent);
-    IReadOnlyList<WorldEvent> Apply(TState candidate, WorldIntent intent, WorldDay day);
+    void Validate(TState candidate, CoreTransactionIntent intent);
+    IReadOnlyList<WorldEvent> Apply(TState candidate, CoreTransactionIntent intent, WorldDay day);
 }
 
 /// <summary>
@@ -50,13 +50,13 @@ public interface IWorldIntentHandler<TState>
 public sealed class WorldTransactionCoordinator<TState>
     where TState : class, IWorldState<TState>
 {
-    private readonly IReadOnlyDictionary<string, IWorldIntentHandler<TState>> _handlers;
+    private readonly IReadOnlyDictionary<string, ICoreTransactionIntentHandler<TState>> _handlers;
     private readonly HashSet<string> _receipts = new(StringComparer.Ordinal);
     private readonly List<WorldEvent> _eventLog = [];
 
     public WorldTransactionCoordinator(
         TState initialState,
-        IEnumerable<IWorldIntentHandler<TState>> handlers)
+        IEnumerable<ICoreTransactionIntentHandler<TState>> handlers)
     {
         State = initialState ?? throw new ArgumentNullException(nameof(initialState));
         _handlers = handlers.ToDictionary(x => x.IntentType, StringComparer.Ordinal);
@@ -66,7 +66,7 @@ public sealed class WorldTransactionCoordinator<TState>
     public IReadOnlyList<WorldEvent> EventLog => _eventLog.AsReadOnly();
 
     public TransactionResult Commit(
-        IReadOnlyList<WorldIntent> intents,
+        IReadOnlyList<CoreTransactionIntent> intents,
         WorldDay day)
     {
         if (intents.Count == 0)
