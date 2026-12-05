@@ -1,0 +1,93 @@
+using Wandao.Domain;
+using Xunit;
+
+namespace Wandao.Domain.Tests;
+
+public sealed class TaskDailyPhaseTests
+{
+    private static IntegratedWorldState State(IReadOnlyList<SocietyTask> tasks,
+        IReadOnlyList<string>? completed = null) => new(
+        new SocietyState(10,
+            [
+                new Person("farmer", "农户", SocietyRole.Farmer, "river"),
+                new Person("merchant", "商人", SocietyRole.Merchant, "river"),
+                new Person("official", "官吏", SocietyRole.Official, "river"),
+                new Person("carrier", "脚夫", SocietyRole.Carrier, "river", Energy: 0)
+            ],
+            [new Household("home", "river", Population: 10)],
+            [new Region("river", "河谷")],
+            tasks,
+            completed ?? []));
+
+    [Fact]
+    public void Task_dispatch_obeys_dependencies_roles_priority_and_actor_exclusivity()
+    {
+        var initial = State([
+            new SocietyTask("rest-farmer", SocietyAction.Rest, ["farmer"], "river", Priority: 10),
+            new SocietyTask("harvest-farmer", SocietyAction.Harvest, ["farmer"], "river",
+                HouseholdId: "home", Priority: 5),
+            new SocietyTask("trade-merchant", SocietyAction.Trade, ["merchant"], "river",
+                DependsOn: ["rest-farmer"], Priority: 20),
+            new SocietyTask("trade-wrong-role", SocietyAction.Trade, ["farmer"], "river",
+                Priority: 1),
+            new SocietyTask("transport-exhausted", SocietyAction.Transport, ["carrier"], "river",
+                TargetRegionId: "river", RouteCost: 1, Priority: 1)
+        ]);
+
+        var next = new TaskDailyPhase().Execute(initial,
+            new WorldTickContext("task-day-11", new WorldDay(11), 0));
+
+        Assert.Equal(["rest-farmer"], next.TaskAssignmentItems.Select(x => x.TaskId));
+        Assert.Empty(initial.TaskAssignmentItems);
+        Assert.Equal(initial.Society.Tasks, next.Society.Tasks);
+        Assert.Equal(initial.Society.People, next.Society.People);
+    }
+
+    [Fact]
+    public void Completed_dependency_unlocks_child_task_on_following_dispatch()
+    {
+        var initial = State([
+            new SocietyTask("rest-farmer", SocietyAction.Rest, ["farmer"], "river"),
+            new SocietyTask("trade-merchant", SocietyAction.Trade, ["merchant"], "river",
+                DependsOn: ["rest-farmer"])
+        ], ["rest-farmer"]);
+
+        var next = new TaskDailyPhase().Execute(initial,
+            new WorldTickContext("task-unlocked", new WorldDay(11), 0));
+
+        Assert.Equal(["trade-merchant"], next.TaskAssignmentItems.Select(x => x.TaskId));
+    }
+
+    [Fact]
+    public void Task_dependency_cycle_is_rejected_before_any_assignment_is_proposed()
+    {
+        var initial = State([
+            new SocietyTask("task-a", SocietyAction.Rest, ["farmer"], "river",
+                DependsOn: ["task-b"]),
+            new SocietyTask("task-b", SocietyAction.Rest, ["merchant"], "river",
+                DependsOn: ["task-a"])
+        ]);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            new TaskDailyPhase().Propose(initial,
+                new WorldTickContext("cyclic-tasks", new WorldDay(11), 0)));
+        Assert.Empty(initial.TaskAssignmentItems);
+    }
+
+    [Fact]
+    public void Task_assignments_are_local_proposals_and_do_not_complete_or_execute_tasks()
+    {
+        var initial = State([
+            new SocietyTask("rest-farmer", SocietyAction.Rest, ["farmer"], "river")
+        ]);
+
+        var proposal = new TaskDailyPhase().Propose(initial,
+            new WorldTickContext("local-task-proposal", new WorldDay(11), 0));
+        var next = proposal.Apply(initial);
+
+        Assert.Single(next.TaskAssignmentItems);
+        Assert.Empty(next.Society.CompletedTaskIds);
+        Assert.Single(next.Society.Tasks);
+        Assert.Equal(10, next.Society.People.Single(x => x.Id == "farmer").Energy);
+    }
+}
