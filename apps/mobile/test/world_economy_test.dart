@@ -526,4 +526,50 @@ void main() {
     expect(state.accounts.firstWhere((item) => item.id == 'worker-account').cash, 30);
   });
 
+
+  test('employment intent and payroll settle inside the atomic world tick', () {
+    const initial = IntegratedWorldState(
+      society: SocietyWorldState(
+        people: [
+          SocietyPerson(
+            id: 'worker', name: '工匠', role: SocietyRole.worker,
+            regionId: 'river',
+          ),
+        ],
+        regions: [SocietyRegion(id: 'river', name: '河谷')],
+      ),
+      economy: WorldEconomyState(accounts: [
+        WorldEconomicAccount(
+          id: 'company-account', ownerId: 'company', regionId: 'river', cash: 100,
+        ),
+        WorldEconomicAccount(
+          id: 'worker-account', ownerId: 'worker', regionId: 'river', cash: 0,
+        ),
+      ]),
+    );
+    final result = const WorldTransactionEngine().execute(
+      initial: initial,
+      transactionId: 'hire-and-pay',
+      intents: [
+        WorldIntent(
+          id: 'hire-worker',
+          type: WorldIntentType.manageEconomy,
+          regionId: 'river',
+          economyIntent: const WorldEconomyIntent(
+            action: WorldEconomyAction.registerEmployment,
+            id: 'employment-1',
+            accountId: 'company-account',
+            counterpartyAccountId: 'worker-account',
+            personId: 'worker',
+            employerId: 'company',
+            wagePerDay: 10,
+          ),
+        ),
+      ],
+    ).state;
+    expect(result.economy.employment.single.active, isTrue);
+    expect(result.economy.accounts.firstWhere((item) => item.id == 'company-account').cash, 90);
+    expect(result.economy.accounts.firstWhere((item) => item.id == 'worker-account').cash, 10);
+  });
+
 }
