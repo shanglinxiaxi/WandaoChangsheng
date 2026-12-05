@@ -244,9 +244,9 @@ class CultivationEngine {
     final remainingDaily = (input.realmDailyCap - dailyUsed).clamp(0, input.realmDailyCap);
     final gain = rawGain.clamp(0, remainingDaily);
 
-    final insightChance = (input.comprehension * 8 +
-        (technique?.proficiency ?? 0) ~/ 20 +
-        input.environmentQuality * 2 + input.experienceCount * 15).clamp(0, 2500);
+    final insightChance = (input.comprehension * 50 +
+        (technique?.proficiency ?? 0) ~/ 10 +
+        input.environmentQuality * 15 + input.experienceCount * 25).clamp(0, 3500);
     final insight = input.insightRoll < insightChance;
     final updatedTechnique = technique == null
         ? null
@@ -289,6 +289,6 @@ class CultivationEngine {
     required int techniqueProficiency,
     required int experienceCount,
     required int environmentQuality,
-  }) => (comprehension * 8 + techniqueProficiency ~/ 20 +
-      experienceCount * 15 + environmentQuality * 2).clamp(0, 2500);
+  }) => (comprehension * 50 + techniqueProficiency ~/ 10 +
+      experienceCount * 25 + environmentQuality * 15).clamp(0, 3500);
 }
