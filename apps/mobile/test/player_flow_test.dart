@@ -1,0 +1,31 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wandao_changsheng/main.dart';
+
+void main() {
+  testWidgets('player can explore and preserve a generated world', (tester) async {
+    await tester.pumpWidget(const WandaoApp());
+
+    expect(find.text('万道长生'), findsOneWidget);
+    expect(find.text('探索随机秘境'), findsOneWidget);
+
+    await tester.tap(find.text('探索随机秘境'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('危险度：'), findsOneWidget);
+    expect(find.text('保留秘境'), findsOneWidget);
+
+    await tester.tap(find.text('保留秘境'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('世界档案（1）'), findsOneWidget);
+    expect(find.textContaining('秘境已纳入世界档案'), findsOneWidget);
+  });
+
+  testWidgets('fusion requires two archived worlds', (tester) async {
+    await tester.pumpWidget(const WandaoApp());
+    await tester.tap(find.text('融合最近两处已保存秘境'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('融合需要至少两处已保存的秘境。'), findsOneWidget);
+  });
+}
