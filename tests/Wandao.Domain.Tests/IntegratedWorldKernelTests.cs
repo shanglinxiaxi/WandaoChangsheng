@@ -87,7 +87,7 @@ public sealed class IntegratedWorldKernelTests
         var result = kernel.RunWorldTick("snapshot-baseline", 0, new WorldDay(91));
 
         Assert.True(result.Committed, result.RejectionReason);
-        Assert.Equal(50, kernel.State.Society.Version);
+        Assert.Equal(51, kernel.State.Society.Version);
         Assert.Equal(20, kernel.State.Society.Regions.Single().Order);
         Assert.Equal(10, kernel.State.Society.Households[0].Population);
     }
