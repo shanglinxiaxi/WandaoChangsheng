@@ -675,7 +675,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
             Text('世界版本：${world.schemaVersion} · 交叉结算版本：${world.society.couplingVersion}'),
             Text('地区：${world.society.regions.length} · 道路：${world.map.routes.length} · 地块：${world.land.length} · 建筑：${world.buildings.length} · 在建工程：${world.projects.length}'),
             const SizedBox(height: 10),
-            const Text('世界地图 · 八地区交通网络', style: TextStyle(fontWeight: FontWeight.bold)),
+            const Text('世界地图 · 多地区交通网络', style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
             Container(
               height: 280,
