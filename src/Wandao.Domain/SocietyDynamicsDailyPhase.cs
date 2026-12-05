@@ -1,0 +1,446 @@
+namespace Wandao.Domain;
+
+/// <summary>
+/// Cross-cutting society settlement. Each concern owns its own records; this phase only
+/// produces local deltas for life history, family unions, employment, healthcare and regional feedback.
+/// </summary>
+public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldState>
+{
+    public string PhaseId => "society";
+    public int Order => 8;
+    public IReadOnlyList<string> DependsOn => ["cultivation"];
+
+    public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
+        Propose(candidate, context).Apply(candidate);
+
+    public IWorldTickProposal<IntegratedWorldState> Propose(
+        IntegratedWorldState snapshot, WorldTickContext context)
+    {
+        var day = context.Day.Value;
+        var profiles = snapshot.PersonProfileItems.ToDictionary(item => item.PersonId, StringComparer.Ordinal);
+        var people = snapshot.Society.People.ToDictionary(item => item.Id, StringComparer.Ordinal);
+        var households = snapshot.Society.Households.ToDictionary(item => item.Id, StringComparer.Ordinal);
+        var healthByHome = snapshot.HealthItems.ToDictionary(item => item.HouseholdId, StringComparer.Ordinal);
+        var newEvents = new List<WorldEvent>();
+        var unions = snapshot.FamilyUnionItems.ToList();
+        var inheritances = snapshot.InheritanceRecordItems.ToList();
+        var contracts = snapshot.EmploymentContractItems.ToList();
+        var markets = new List<RegionalLaborMarket>();
+        var migration = snapshot.MigrationRecordItems.ToList();
+        var accounts = snapshot.EconomicAccountItems.ToArray();
+        var ledger = snapshot.EconomicLedgerItems.ToArray();
+        var stockMap = snapshot.StockItems.ToDictionary(
+            stock => stock.RegionId,
+            stock => stock.Items.ToDictionary(item => item.Key, item => item.Value, StringComparer.Ordinal),
+            StringComparer.Ordinal);
+        var treatments = snapshot.MedicalTreatmentItems.ToArray();
+
+        foreach (var person in snapshot.Society.People.OrderBy(item => item.Id, StringComparer.Ordinal))
+        {
+            var home = person.HouseholdId is not null && households.TryGetValue(person.HouseholdId, out var found)
+                ? found : null;
+            var health = home is not null && healthByHome.TryGetValue(home.Id, out var record)
+                ? record : null;
+            if (!profiles.TryGetValue(person.Id, out var profile))
+            {
+                var age = home?.AgeYears ?? 25;
+                profile = new PersonLifeProfile(
+                    person.Id, BirthDay: Math.Max(1, day - age * 360),
+                    Employment: EmploymentStatus.Unemployed,
+                    Health: health is null ? 100 : Math.Clamp(100 - health.DiseaseBurden / 2, 1, 100),
+                    LastAgedDay: day);
+            }
+            else
+            {
+                var healthDelta = health is null ? 0 :
+                    health.DiseaseBurden >= 85 ? -2 :
+                    health.DiseaseBurden >= 60 ? -1 :
+                    health.Nutrition >= 60 ? 1 : 0;
+                profile = profile with
+                {
+                    Health = Math.Clamp(profile.Health + healthDelta, 0, 100),
+                    LastAgedDay = day
+                };
+            }
+
+            var ageYears = Math.Max(0, (day - profile.BirthDay) / 360);
+            var shouldDie = profile.DeathDay is null &&
+                (profile.Health == 0 || ageYears >= 95);
+            if (shouldDie)
+            {
+                profile = profile with
+                {
+                    DeathDay = day,
+                    DeathCause = profile.Health == 0 ? "疾病或健康衰竭" : "高龄",
+                    Employment = EmploymentStatus.Retired
+                };
+                people[person.Id] = person with { Active = false, Energy = 0 };
+                if (home is not null && home.Population > 0)
+                {
+                    var child = ageYears < 16 ? 1 : 0;
+                    var elder = ageYears >= 65 ? 1 : 0;
+                    var adult = child == 0 && elder == 0 ? 1 : 0;
+                    households[home.Id] = home with
+                    {
+                        Population = Math.Max(0, home.Population - 1),
+                        ChildCount = Math.Max(0, home.ChildCount - child),
+                        AdultCount = Math.Max(0, home.AdultCount - adult),
+                        ElderCount = Math.Max(0, home.ElderCount - elder)
+                    };
+                }
+                var heir = FindHeir(profile, profiles, day);
+                if (heir is not null && person.EconomicAccountId is not null &&
+                    people.TryGetValue(heir.PersonId, out var heirPerson) &&
+                    heirPerson.EconomicAccountId is not null)
+                {
+                    var source = accounts.FirstOrDefault(account => account.Id == person.EconomicAccountId);
+                    if (source is not null && source.Balance > 0)
+                    {
+                        var transfer = EconomicLedgerEngine.Transfer(
+                            accounts, ledger, $"inheritance:{person.Id}:{heir.PersonId}:{day}",
+                            day, source.Id, heirPerson.EconomicAccountId, source.Balance,
+                            "inheritance", person.Id);
+                        if (transfer.Success)
+                        {
+                            accounts = transfer.Accounts.ToArray();
+                            ledger = transfer.Entries.ToArray();
+                            inheritances.Add(new InheritanceRecord(
+                                $"inheritance:{person.Id}:{heir.PersonId}:{day}", person.Id,
+                                heir.PersonId, source.Id, heirPerson.EconomicAccountId,
+                                source.Balance, day));
+                        }
+                    }
+                }
+                newEvents.Add(Event(context, $"death:{person.Id}", "person_died",
+                    person.Id, $"{person.Name} 于第 {day} 日去世"));
+            }
+            profiles[person.Id] = profile;
+        }
+
+        if (day % 360 == 0)
+        {
+            var paired = unions.Where(union => union.Status == FamilyUnionStatus.Active)
+                .SelectMany(union => new[] { union.FirstPersonId, union.SecondPersonId })
+                .ToHashSet(StringComparer.Ordinal);
+            var eligible = profiles.Values
+                .Where(profile => profile.DeathDay is null && profile.SpouseId is null &&
+                    !paired.Contains(profile.PersonId) && (day - profile.BirthDay) / 360 >= 18 &&
+                    profile.Sex != PersonSex.Unknown &&
+                    people.TryGetValue(profile.PersonId, out var person) && person.Active &&
+                    person.HouseholdId is not null)
+                .OrderBy(profile => profile.PersonId, StringComparer.Ordinal).ToArray();
+            var used = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var first in eligible)
+            {
+                if (!used.Add(first.PersonId)) continue;
+                var firstPerson = people[first.PersonId];
+                var second = eligible.FirstOrDefault(candidate =>
+                    !used.Contains(candidate.PersonId) && candidate.Sex != first.Sex &&
+                    people[candidate.PersonId].RegionId == firstPerson.RegionId);
+                if (second is null) { used.Remove(first.PersonId); continue; }
+                used.Add(second.PersonId);
+                var householdId = firstPerson.HouseholdId!;
+                var unionId = $"union:{first.PersonId}:{second.PersonId}:{day}";
+                profiles[first.PersonId] = first with { SpouseId = second.PersonId };
+                profiles[second.PersonId] = second with { SpouseId = first.PersonId };
+                unions.Add(new FamilyUnion(unionId, first.PersonId, second.PersonId,
+                    householdId, day));
+                newEvents.Add(Event(context, $"marriage:{unionId}", "family_union_formed",
+                    unionId, $"人物 {first.PersonId} 与 {second.PersonId} 建立家庭关系"));
+            }
+        }
+
+        var newPeople = new List<Person>();
+        if (day % 360 == 0)
+        {
+            foreach (var union in unions.Where(item => item.Status == FamilyUnionStatus.Active &&
+                item.StartDay < day).OrderBy(item => item.Id, StringComparer.Ordinal))
+            {
+                if (!profiles.TryGetValue(union.FirstPersonId, out var first) ||
+                    !profiles.TryGetValue(union.SecondPersonId, out var second) ||
+                    first.DeathDay is not null || second.DeathDay is not null ||
+                    first.Fertility + second.Fertility < 80 ||
+                    !households.TryGetValue(union.HouseholdId, out var home) ||
+                    home.Grain < home.Population * 2)
+                    continue;
+                var roll = StableRoll(union.Id, snapshot.Society.WeatherSeed, day);
+                if (roll >= Math.Min(90, (first.Fertility + second.Fertility) / 2))
+                    continue;
+                var childId = $"person:birth:{union.Id}:{day}";
+                if (people.ContainsKey(childId) || profiles.ContainsKey(childId)) continue;
+                var mother = first.Sex == PersonSex.Female ? first : second;
+                var father = first.Sex == PersonSex.Male ? first : second;
+                var child = new Person(childId, "新生儿", SocietyRole.Farmer,
+                    people[union.FirstPersonId].RegionId, union.HouseholdId, Energy: 0);
+                newPeople.Add(child);
+                people[childId] = child;
+                profiles[childId] = new PersonLifeProfile(
+                    childId, StableRoll(childId, snapshot.Society.WeatherSeed, day) % 2 == 0
+                        ? PersonSex.Female : PersonSex.Male,
+                    day, father.PersonId, mother.PersonId, Health: 100,
+                    Fertility: 50, LastAgedDay: day);
+                households[home.Id] = home with
+                {
+                    Population = checked(home.Population + 1),
+                    ChildCount = checked(home.ChildCount + 1)
+                };
+                newEvents.Add(Event(context, $"birth:{childId}", "person_born",
+                    childId, $"家庭 {home.Id} 迎来新生儿"));
+            }
+        }
+
+        foreach (var region in snapshot.Society.Regions.OrderBy(item => item.Id, StringComparer.Ordinal))
+        {
+            var regionalPeople = people.Values.Where(person => person.Active &&
+                person.RegionId == region.Id).ToArray();
+            var activeContracts = contracts.Where(contract => contract.Active &&
+                contract.RegionId == region.Id &&
+                regionalPeople.Any(person => person.Id == contract.PersonId)).ToArray();
+            var demand = snapshot.LandItems.Where(parcel => parcel.RegionId == region.Id &&
+                    parcel.Use == LandUse.Farmland && parcel.ReservedByProjectId is null)
+                .Sum(parcel => (long)parcel.Area) * 2L +
+                snapshot.BuildingItems.Where(building => building.RegionId == region.Id &&
+                    building.Type is BuildingType.Workshop or BuildingType.Academy)
+                    .Sum(building => (long)building.Level * 2) +
+                snapshot.ProjectItems.Count(project => project.RegionId == region.Id &&
+                    !project.Defaulted && project.Progress < 100);
+            var supply = profiles.Values.Count(profile =>
+                profile.DeathDay is null && (day - profile.BirthDay) / 360 is >= 16 and < 65 &&
+                people.TryGetValue(profile.PersonId, out var person) && person.Active &&
+                person.RegionId == region.Id && profile.Health >= 20);
+            var employed = activeContracts.Select(contract => contract.PersonId)
+                .Distinct(StringComparer.Ordinal).Count();
+            var vacancies = (int)Math.Clamp(demand - employed, 0, 100000);
+            var recentIn = migration.Where(item => item.DestinationRegionId == region.Id &&
+                item.Day > day - 30).Sum(item => item.Population);
+            var recentOut = migration.Where(item => item.OriginRegionId == region.Id &&
+                item.Day > day - 30).Sum(item => item.Population);
+            var housingDemand = Math.Max(0, recentIn + vacancies);
+            var pressure = (int)Math.Clamp(recentIn - recentOut, -100L, 100L);
+            var averageWage = activeContracts.Length == 0 ? Math.Max(1, region.WageIndex / 10) :
+                (long)activeContracts.Average(contract => contract.DailyWage);
+            markets.Add(new RegionalLaborMarket(
+                region.Id, supply, Math.Min(supply, employed), vacancies,
+                Math.Max(0, supply - Math.Min(supply, employed)), averageWage,
+                housingDemand, pressure, day));
+        }
+
+        var marketByRegion = markets.ToDictionary(item => item.RegionId, StringComparer.Ordinal);
+        var regionChanges = snapshot.Society.Regions.ToDictionary(region => region.Id, region =>
+        {
+            var market = marketByRegion[region.Id];
+            var wagePressure = market.LaborSupply == 0 ? 0 :
+                (int)Math.Clamp((long)(market.LaborDemand - market.LaborSupply) * 2 /
+                    Math.Max(1, market.LaborSupply), -5, 5);
+            var netMigration = market.MigrationPressure;
+            var housingPrice = Math.Clamp(region.HousingPrice +
+                Math.Clamp(netMigration / 5 + market.HousingDemand / 10, -5, 5), 10, 10000);
+            return region with
+            {
+                HousingDemand = market.HousingDemand,
+                HousingPrice = housingPrice,
+                WageIndex = Math.Clamp(region.WageIndex + wagePressure, 25, 500),
+                LaborSupply = market.LaborSupply,
+                LaborDemand = (int)Math.Clamp(
+                    snapshot.LandItems.Where(parcel => parcel.RegionId == region.Id &&
+                        parcel.Use == LandUse.Farmland && parcel.ReservedByProjectId is null)
+                        .Sum(parcel => (long)parcel.Area) * 2L +
+                    snapshot.BuildingItems.Where(building => building.RegionId == region.Id &&
+                        building.Type is BuildingType.Workshop or BuildingType.Academy)
+                        .Sum(building => (long)building.Level * 2) +
+                    snapshot.ProjectItems.Count(project => project.RegionId == region.Id &&
+                        !project.Defaulted && project.Progress < 100), 0L, 100000L),
+                MigrationInflow = recentPopulation(migration, region.Id, day, true),
+                MigrationOutflow = recentPopulation(migration, region.Id, day, false),
+                DemandBonus = Math.Clamp(region.DemandBonus + netMigration / 10, 0, 100000)
+            };
+        }, StringComparer.Ordinal);
+
+        var treatmentUpdates = new Dictionary<string, HealthRecord>(StringComparer.Ordinal);
+        var completedTreatments = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var treatment in treatments.Where(item =>
+            item.Status == MedicalTreatmentStatus.Pending && item.ScheduledDay <= day)
+            .OrderBy(item => item.ScheduledDay).ThenBy(item => item.Id, StringComparer.Ordinal))
+        {
+            if (!stockMap.TryGetValue(treatment.RegionId, out var stock) ||
+                !stock.TryGetValue(treatment.MedicineId, out var quantity) ||
+                quantity < treatment.Quantity ||
+                !healthByHome.TryGetValue(treatment.HouseholdId, out var prior))
+                continue;
+            stock[treatment.MedicineId] = quantity - treatment.Quantity;
+            var current = treatmentUpdates.GetValueOrDefault(treatment.HouseholdId, prior);
+            treatmentUpdates[treatment.HouseholdId] = current with
+            {
+                DiseaseBurden = Math.Max(0, current.DiseaseBurden -
+                    checked(treatment.DiseaseRelief * treatment.Quantity)),
+                Sanitation = Math.Min(100, current.Sanitation +
+                    checked(treatment.SanitationRelief * treatment.Quantity)),
+                LastUpdatedDay = day
+            };
+            completedTreatments.Add(treatment.Id);
+            newEvents.Add(Event(context, $"treatment:{treatment.Id}", "medical_treatment_completed",
+                treatment.HouseholdId, $"家庭 {treatment.HouseholdId} 完成药品治疗"));
+        }
+
+        var producedMedicine = new List<WorldEvent>();
+        foreach (var region in snapshot.Society.Regions)
+        {
+            if (!stockMap.TryGetValue(region.Id, out var stock) ||
+                !stock.TryGetValue("药草", out var herbs) || herbs <= 0) continue;
+            var herbalSkill = snapshot.Society.People.Where(person => person.Active &&
+                    person.RegionId == region.Id)
+                .Sum(person => person.SkillRank(SocietySkill.Herbalism));
+            var workshops = snapshot.BuildingItems.Count(building =>
+                building.RegionId == region.Id && building.Type == BuildingType.Workshop &&
+                building.Condition >= 30);
+            var production = (int)Math.Min(herbs,
+                Math.Min(1000L, (long)herbalSkill / 2 + workshops));
+            if (production <= 0) continue;
+            stock["药草"] = herbs - production;
+            stock["药品"] = checked(stock.GetValueOrDefault("药品") + production);
+            producedMedicine.Add(Event(context, $"medicine-production:{region.Id}", "medicine_produced",
+                region.Id, $"地区 {region.Name} 消耗 {production} 份药草，生产药品"));
+        }
+        newEvents.AddRange(producedMedicine);
+
+        var changedProfiles = profiles.Values.ToArray();
+        var changedUnions = unions.ToArray();
+        var changedContracts = contracts.ToArray();
+        var changedInheritance = inheritances.ToArray();
+        var changedPeople = people.Values.ToArray();
+        var changedHouseholds = households.Values.ToArray();
+        var changedMarkets = markets.ToArray();
+        var changedTreatments = treatments.Select(item => completedTreatments.Contains(item.Id)
+            ? item with { Status = MedicalTreatmentStatus.Completed }
+            : item).ToArray();
+        var changedStocks = stockMap.Select(pair => new ResourceStock(pair.Key, pair.Value)).ToArray();
+        var changedRegions = regionChanges.Values.ToArray();
+
+        return new WorldTickProposal<IntegratedWorldState>(current =>
+        {
+            var profileMap = changedProfiles.ToDictionary(item => item.PersonId, StringComparer.Ordinal);
+            var unionMap = changedUnions.ToDictionary(item => item.Id, StringComparer.Ordinal);
+            var treatmentMap = treatmentUpdates;
+            var regionMap = changedRegions.ToDictionary(item => item.Id, StringComparer.Ordinal);
+            var householdMap = changedHouseholds.ToDictionary(item => item.Id, StringComparer.Ordinal);
+            var currentPeople = current.Society.People.ToDictionary(item => item.Id, StringComparer.Ordinal);
+            foreach (var changed in changedPeople)
+                if (currentPeople.TryGetValue(changed.Id, out var existing))
+                    currentPeople[changed.Id] = existing with
+                    {
+                        Active = changed.Active,
+                        Energy = changed.Energy,
+                        Role = changed.Role
+                    };
+                else currentPeople[changed.Id] = changed;
+            var currentStocks = current.StockItems.ToDictionary(
+                stock => stock.RegionId,
+                stock => stock.Items.ToDictionary(item => item.Key, item => item.Value, StringComparer.Ordinal),
+                StringComparer.Ordinal);
+            foreach (var stock in changedStocks)
+                if (currentStocks.TryGetValue(stock.RegionId, out var existing))
+                    foreach (var item in stock.Items)
+                    {
+                        var before = snapshot.StockItems.FirstOrDefault(source =>
+                            source.RegionId == stock.RegionId)?.Items.GetValueOrDefault(item.Key) ?? 0;
+                        var delta = item.Value - before;
+                        existing[item.Key] = Math.Max(0, checked(existing.GetValueOrDefault(item.Key) + delta));
+                    }
+                else currentStocks[stock.RegionId] = stock.Items.ToDictionary(
+                    item => item.Key, item => item.Value, StringComparer.Ordinal);
+            var currentRegions = current.Society.Regions.Select(region =>
+            {
+                if (!regionMap.TryGetValue(region.Id, out var change)) return region;
+                return region with
+                {
+                    HousingDemand = change.HousingDemand,
+                    HousingPrice = change.HousingPrice,
+                    WageIndex = change.WageIndex,
+                    LaborSupply = change.LaborSupply,
+                    LaborDemand = change.LaborDemand,
+                    MigrationInflow = change.MigrationInflow,
+                    MigrationOutflow = change.MigrationOutflow,
+                    DemandBonus = Math.Max(0, checked(region.DemandBonus +
+                        change.DemandBonus - snapshot.Society.Regions.Single(source => source.Id == region.Id).DemandBonus))
+                };
+            }).ToArray();
+            return current with
+            {
+                Society = current.Society with
+                {
+                    People = currentPeople.Values.OrderBy(person => person.Id, StringComparer.Ordinal).ToArray(),
+                    Households = current.Society.Households.Select(home =>
+                        householdMap.TryGetValue(home.Id, out var changed) ? changed : home).ToArray(),
+                    Regions = currentRegions
+                },
+                PersonProfiles = current.PersonProfileItems
+                    .Where(profile => !profileMap.ContainsKey(profile.PersonId))
+                    .Concat(changedProfiles).ToArray(),
+                FamilyUnions = current.FamilyUnionItems
+                    .Where(union => !unionMap.ContainsKey(union.Id))
+                    .Concat(changedUnions).ToArray(),
+                InheritanceRecords = current.InheritanceRecordItems
+                    .Concat(changedInheritance.Where(item => !current.InheritanceRecordItems.Any(old => old.Id == item.Id)))
+                    .ToArray(),
+                EmploymentContracts = current.EmploymentContractItems
+                    .Where(contract => !changedContracts.Any(changed => changed.Id == contract.Id))
+                    .Concat(changedContracts).ToArray(),
+                LaborMarkets = changedMarkets,
+                MedicalTreatments = changedTreatments,
+                Health = current.HealthItems.Select(record =>
+                    treatmentMap.TryGetValue(record.HouseholdId, out var updated)
+                        ? record with
+                        {
+                            DiseaseBurden = Math.Max(0, record.DiseaseBurden -
+                                (snapshot.HealthItems.FirstOrDefault(old => old.HouseholdId == record.HouseholdId)?.DiseaseBurden ?? record.DiseaseBurden) +
+                                updated.DiseaseBurden),
+                            Sanitation = Math.Min(100, record.Sanitation +
+                                updated.Sanitation -
+                                (snapshot.HealthItems.FirstOrDefault(old => old.HouseholdId == record.HouseholdId)?.Sanitation ?? updated.Sanitation)),
+                            LastUpdatedDay = Math.Max(record.LastUpdatedDay, updated.LastUpdatedDay)
+                        }
+                        : record).ToArray(),
+                Stocks = currentStocks.Select(pair => new ResourceStock(pair.Key, pair.Value)).ToArray(),
+                EconomicAccounts = accounts,
+                EconomicLedger = ledger,
+                Events = current.EventItems.Concat(newEvents.Select(item => new WorldEventRecord(
+                    item.EventId, item.Day.Value, item.EventType, item.Payload, item.AggregateId))).ToArray()
+            };
+        }, newEvents.AsReadOnly());
+    }
+
+    public IReadOnlyList<WorldEvent> Events(WorldTickContext context) =>
+    [
+        Event(context, "settled", "society_dynamics_settled", "society",
+            "人口档案、家庭关系、就业市场、医疗资源与迁徙反馈结算完成")
+    ];
+
+    private static PersonLifeProfile? FindHeir(
+        PersonLifeProfile deceased,
+        IReadOnlyDictionary<string, PersonLifeProfile> profiles,
+        int day)
+    {
+        var children = profiles.Values.Where(profile =>
+                profile.FatherId == deceased.PersonId || profile.MotherId == deceased.PersonId)
+            .Where(profile => profile.DeathDay is null && (day - profile.BirthDay) / 360 >= 18)
+            .OrderBy(profile => profile.BirthDay).ThenBy(profile => profile.PersonId, StringComparer.Ordinal);
+        return children.FirstOrDefault();
+    }
+
+    private static int StableRoll(string value, int seed, int day)
+    {
+        long hash = seed * 17L + day * 13L;
+        foreach (var character in value) hash = (hash * 31 + character) % 1000003;
+        return (int)(Math.Abs(hash) % 100);
+    }
+
+    private static int recentPopulation(
+        IReadOnlyList<MigrationRecord> records, string regionId, int day, bool inflow) =>
+        (int)Math.Clamp(records.Where(item => item.Day > day - 30 &&
+            (inflow ? item.DestinationRegionId == regionId : item.OriginRegionId == regionId))
+            .Sum(item => (long)item.Population), 0L, int.MaxValue);
+
+    private static WorldEvent Event(
+        WorldTickContext context, string suffix, string type, string aggregate, string summary) =>
+        new($"tick:{context.TickId}:society:{suffix}", context.Day, type, aggregate, summary);
+}
