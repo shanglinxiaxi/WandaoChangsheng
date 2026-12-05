@@ -353,7 +353,7 @@ void main() {
       society: SocietyWorldState(
         people: [inspector],
         households: const [
-          SocietyHousehold(id: 'family', regionId: 'river', population: 30, grain: 100),
+          SocietyHousehold(id: 'family', regionId: 'river', population: 40, grain: 100),
         ],
         regions: const [
           SocietyRegion(id: 'river', name: '河谷', treasury: 100),
