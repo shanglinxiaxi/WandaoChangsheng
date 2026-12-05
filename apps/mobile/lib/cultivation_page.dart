@@ -99,6 +99,20 @@ class _CultivationPageState extends State<CultivationPage> {
     }
   }
 
+  Future<void> _toggleAutoCultivation(bool value) async {
+    final player = _player;
+    final state = _state;
+    if (player == null || state == null || _busy) return;
+    final updated = state.copyWith(autoCultivation: value);
+    await _cultivation.save(player.id, updated);
+    if (mounted) setState(() {
+      _state = updated;
+      _message = value
+          ? '已开启闭关放置：每推进一个世界日，自动进行一次四时辰修炼。'
+          : '已关闭自动修炼。';
+    });
+  }
+
   Future<void> _breakthrough() async {
     final player = _player;
     final state = _state;
@@ -290,6 +304,13 @@ class _CultivationPageState extends State<CultivationPage> {
                           onSelectionChanged: _busy ? null : (value) => setState(() => _hours = value.first),
                         ),
                         const SizedBox(height: 14),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: state.autoCultivation,
+                          onChanged: _busy ? null : _toggleAutoCultivation,
+                          title: const Text('闭关放置 · 自动修炼'),
+                          subtitle: const Text('每推进一个世界日自动修炼四时辰，受精力与境界上限约束'),
+                        ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           value: _formation,
