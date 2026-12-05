@@ -100,6 +100,7 @@ class WorldDebtRecord {
     required this.interestRateBps,
     required this.dueDay,
     required this.lastAccruedDay,
+    this.interestRemainder = 0,
   });
 
   final String id;
@@ -110,18 +111,21 @@ class WorldDebtRecord {
   final int interestRateBps;
   final int dueDay;
   final int lastAccruedDay;
+  final int interestRemainder;
 
-  WorldDebtRecord copyWith({int? outstanding, int? lastAccruedDay}) => WorldDebtRecord(
+  WorldDebtRecord copyWith({int? outstanding, int? lastAccruedDay, int? interestRemainder}) => WorldDebtRecord(
     id: id, borrowerAccountId: borrowerAccountId, lenderAccountId: lenderAccountId,
     principal: principal, outstanding: outstanding ?? this.outstanding,
     interestRateBps: interestRateBps, dueDay: dueDay,
     lastAccruedDay: lastAccruedDay ?? this.lastAccruedDay,
+    interestRemainder: interestRemainder ?? this.interestRemainder,
   );
 
   Map<String, Object?> toJson() => {
     'id': id, 'borrowerAccountId': borrowerAccountId, 'lenderAccountId': lenderAccountId,
     'principal': principal, 'outstanding': outstanding, 'interestRateBps': interestRateBps,
     'dueDay': dueDay, 'lastAccruedDay': lastAccruedDay,
+    'interestRemainder': interestRemainder,
   };
 
   factory WorldDebtRecord.fromJson(Map<String, dynamic> json) => WorldDebtRecord(
@@ -130,6 +134,7 @@ class WorldDebtRecord {
     principal: json['principal'] as int, outstanding: json['outstanding'] as int,
     interestRateBps: json['interestRateBps'] as int, dueDay: json['dueDay'] as int,
     lastAccruedDay: json['lastAccruedDay'] as int,
+    interestRemainder: json['interestRemainder'] as int? ?? 0,
   );
 }
 
@@ -792,10 +797,12 @@ class WorldEconomyEngine {
     for (var i = 0; i < debts.length; i++) {
       final debt = debts[i];
       if (debt.outstanding <= 0 || day <= debt.lastAccruedDay) continue;
-      final interest = (debt.outstanding * debt.interestRateBps + 36499) ~/ 36500;
+      final interestNumerator = debt.outstanding * debt.interestRateBps + debt.interestRemainder;
+      final interest = interestNumerator ~/ 3650000;
       debts[i] = debt.copyWith(
         outstanding: debt.outstanding + interest,
         lastAccruedDay: day,
+        interestRemainder: interestNumerator % 3650000,
       );
       if (interest > 0) {
         final borrower = getAccount(debt.borrowerAccountId);
