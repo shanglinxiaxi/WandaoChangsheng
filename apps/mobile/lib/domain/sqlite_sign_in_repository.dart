@@ -8,6 +8,7 @@ import 'game_item.dart';
 import 'sign_in_milestone.dart';
 import 'sign_in_repository.dart';
 import 'sign_in_state.dart';
+import 'sign_in_service.dart';
 
 class SqliteSignInRepository implements SignInRepository {
   SqliteSignInRepository({GameDatabase? database})
@@ -42,6 +43,33 @@ class SqliteSignInRepository implements SignInRepository {
       lastSignInDate: row['last_sign_in_date'] as String?,
       claimedMilestoneIds: claims.cast<String>(),
     );
+  }
+
+  Future<SignInOutcome> signInAtomically(DateTime now) async {
+    await initialize();
+    final db = await _database.database;
+    return db.transaction((txn) async {
+      final rows = await txn.query('sign_in_state', where: 'id = 1');
+      if (rows.isEmpty) throw StateError('Sign-in save missing');
+      final row = rows.single;
+      final claims = (jsonDecode(row['claimed_milestones'] as String) as List)
+          .cast<String>();
+      final current = SignInState(
+        schemaVersion: row['schema_version'] as int,
+        totalDays: row['total_days'] as int,
+        lastSignInDate: row['last_sign_in_date'] as String?,
+        claimedMilestoneIds: claims,
+      );
+      final outcome = const SignInService().signIn(current, now);
+      if (outcome.result == SignInResult.success) {
+        await txn.update('sign_in_state', {
+          'schema_version': 1, 'total_days': outcome.state.totalDays,
+          'last_sign_in_date': outcome.state.lastSignInDate,
+          'claimed_milestones': jsonEncode(outcome.state.claimedMilestoneIds),
+        }, where: 'id = 1');
+      }
+      return outcome;
+    });
   }
 
   @override
