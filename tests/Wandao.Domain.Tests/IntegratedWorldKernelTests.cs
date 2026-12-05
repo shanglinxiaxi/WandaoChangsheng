@@ -19,16 +19,20 @@ public sealed class IntegratedWorldKernelTests
         Land: [new LandParcel("field", "river", 2, 80, "family-a")]);
 
     private sealed class TickPhase(string id, int order, bool fail = false)
-        : IWorldTickPhase<IntegratedWorldState>
+        : IWorldSnapshotTickPhase<IntegratedWorldState>
     {
         public string PhaseId => id;
         public int Order => order;
         public IReadOnlyList<string> DependsOn => order == 0 ? [] : [IntegratedWorldKernel.RequiredTickPhaseIds[order - 1]];
 
-        public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context)
+        public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
+            Propose(candidate, context).Apply(candidate);
+
+        public IWorldTickProposal<IntegratedWorldState> Propose(
+            IntegratedWorldState snapshot, WorldTickContext context)
         {
             if (fail) throw new InvalidOperationException("阶段模拟失败");
-            return candidate;
+            return new WorldTickProposal<IntegratedWorldState>(current => current);
         }
 
         public IReadOnlyList<WorldEvent> Events(WorldTickContext context) =>
