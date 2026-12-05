@@ -742,7 +742,7 @@ class WorldTransactionEngine {
     }
     void addEvent(WorldIntent intent, String type, String summary) {
       events.add(WorldEventRecord(
-        id: '$transactionId:${intent.id}',
+        id: '$transactionId:${intent.id}:$type:${events.length}',
         day: society.day,
         type: type,
         summary: summary,
