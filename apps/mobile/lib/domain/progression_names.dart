@@ -53,8 +53,8 @@ class ProgressionNames {
     );
   }
 
-  ProgressionNames copyWith({List<String>? realmNames, List<String>? realmStageNames, List<String>? factionGradeNames, List<String>? factionRankNames}) =>
-      ProgressionNames(realmNames: realmNames ?? this.realmNames, realmStageNames: realmStageNames ?? this.realmStageNames,
+  ProgressionNames copyWith({String? eraName, List<String>? realmNames, List<String>? realmStageNames, List<String>? factionGradeNames, List<String>? factionRankNames}) =>
+      ProgressionNames(eraName: eraName ?? this.eraName, realmNames: realmNames ?? this.realmNames, realmStageNames: realmStageNames ?? this.realmStageNames,
         factionGradeNames: factionGradeNames ?? this.factionGradeNames, factionRankNames: factionRankNames ?? this.factionRankNames);
   static String _at(List<String> names, int index, String fallback) =>
       index >= 0 && index < names.length && names[index].trim().isNotEmpty ? names[index] : fallback;
