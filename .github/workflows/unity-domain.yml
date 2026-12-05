@@ -1,0 +1,22 @@
+name: Unity Domain CI
+
+on:
+  push:
+    branches:
+      - feature/unity-2-5d-foundation
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  dotnet-domain-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore and test domain
+        run: dotnet test tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj --configuration Release
