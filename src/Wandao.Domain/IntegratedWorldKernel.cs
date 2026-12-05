@@ -39,6 +39,51 @@ public sealed class IntegratedWorldKernel
     public IReadOnlyList<IWorldTickPhase<IntegratedWorldState>> TickPhases { get; }
 
     /// <summary>
+    /// Applies a double-entry cash transfer through the same atomic world commit boundary.
+    /// The ledger entry and its world event are published together with account balances.
+    /// </summary>
+    public WorldKernelResult<IntegratedWorldState> TransferFunds(
+        string transactionId,
+        long expectedRevision,
+        WorldDay day,
+        string debitAccountId,
+        string creditAccountId,
+        long amount,
+        string entryType,
+        string referenceId)
+    {
+        return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
+        {
+            var entryId = "ledger:" + transactionId;
+            var transfer = EconomicLedgerEngine.Transfer(
+                candidate.EconomicAccountItems,
+                candidate.EconomicLedgerItems,
+                entryId,
+                day.Value,
+                debitAccountId,
+                creditAccountId,
+                amount,
+                entryType,
+                referenceId);
+            if (!transfer.Success)
+                throw new InvalidOperationException(transfer.RejectionReason);
+
+            var worldEvent = new WorldEvent(
+                entryId, day, "economic_transfer_posted", debitAccountId,
+                $"账户 {debitAccountId} 向 {creditAccountId} 转账 {amount}");
+            var eventRecord = new WorldEventRecord(
+                entryId, day.Value, worldEvent.EventType, worldEvent.Payload, debitAccountId);
+            var next = candidate with
+            {
+                EconomicAccounts = transfer.Accounts,
+                EconomicLedger = transfer.Entries,
+                Events = candidate.EventItems.Append(eventRecord).ToArray()
+            };
+            return (next, (IReadOnlyList<WorldEvent>)[worldEvent]);
+        });
+    }
+
+    /// <summary>
     /// Calculates a domain command batch on a private candidate and commits it through the kernel.
     /// This is the only supported way for application code to commit IntegratedWorldState changes.
     /// </summary>
