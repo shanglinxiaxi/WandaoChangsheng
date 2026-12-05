@@ -131,7 +131,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       SocietyPerson(id: 'engineer_1', name: '工程吏·韩', role: SocietyRole.official)
           .allocateSkills({SocietySkill.engineering.name: 3, SocietySkill.governance.name: 2}),
       SocietyPerson(id: 'doctor_1', name: '医者·白', role: SocietyRole.official)
-          .allocateSkills({SocietySkill.medicine.name: 3, SocietySkill.governance.name: 2}),
+          .allocateSkills({SocietySkill.medicine.name: 3, SocietySkill.publicHealth.name: 2}),
       SocietyPerson(id: 'artisan_1', name: '匠人·梁', role: SocietyRole.official)
           .allocateSkills({SocietySkill.craftsmanship.name: 3, SocietySkill.construction.name: 2}),
       SocietyPerson(id: 'guard_1', name: '守备·陆', role: SocietyRole.official)
@@ -281,7 +281,12 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
           'engineering': 12,
           'governance': 10,
           'craftsmanship': 10,
-          'medicine': 5,
+          'medicine': 10,
+          'publicHealth': 8,
+          'anatomy': 8,
+          'physiology': 8,
+          'herbalism': 8,
+          'acupuncture': 8,
           'agriculture': 5,
           'commerce': 5,
           'logistics': 5,
@@ -952,6 +957,24 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
             trainingSkill: SocietySkill.medicine,
           ),
           child: const Text('导师训练医理'),
+        ),
+        OutlinedButton(
+          onPressed: _busy ? null : () => _scheduleSocietyTask(
+            SocietyAction.trainSkill,
+            SocietyRole.official,
+            priority: 6,
+            trainingSkill: SocietySkill.anatomy,
+          ),
+          child: const Text('导师训练解剖'),
+        ),
+        OutlinedButton(
+          onPressed: _busy ? null : () => _scheduleSocietyTask(
+            SocietyAction.trainSkill,
+            SocietyRole.official,
+            priority: 6,
+            trainingSkill: SocietySkill.herbalism,
+          ),
+          child: const Text('导师训练本草'),
         ),
       ]),
       const SizedBox(height: 8),
