@@ -44,12 +44,14 @@ class _CharacterPageState extends State<CharacterPage> {
     final next = p.gainExperience(25);
     try {
       await repo.saveCharacter(next);
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         player = next;
         message = next.level > p.level
             ? '突破成功，获得 5 点属性点。'
             : '修行完成，获得 25 点修为。';
-      });
+        });
+      }
     } catch (error) {
       if (mounted) setState(() => message = '修行结果未能保存，角色数据未更新：$error');
     }
@@ -125,11 +127,13 @@ class _FactionPageState extends State<FactionPage> {
     final updated = p.copyWith(factionId: id);
     try {
       await repo.createFactionForCharacter(f, p);
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         faction = f;
         player = updated;
         message = '势力建立成功，你已成为首任领袖。';
-      });
+        });
+      }
     } catch (error) {
       if (mounted) setState(() => message = '势力未建立，人物归属未改变：$error');
     }
