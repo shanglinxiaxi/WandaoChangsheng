@@ -12,6 +12,7 @@ class NamingSettingsPage extends StatefulWidget {
 class _NamingSettingsPageState extends State<NamingSettingsPage> {
   final _repository = ProgressionNamesRepository();
   final _era = TextEditingController(text: '万道纪元');
+  List<TextEditingController> _regions = [];
   List<TextEditingController> _realms = [];
   List<TextEditingController> _stages = [];
   List<TextEditingController> _grades = [];
@@ -29,7 +30,7 @@ class _NamingSettingsPageState extends State<NamingSettingsPage> {
   @override
   void dispose() {
     _era.dispose();
-    for (final list in [_realms, _stages, _grades, _ranks]) {
+    for (final list in [_regions, _realms, _stages, _grades, _ranks]) {
       for (final controller in list) {
         controller.dispose();
       }
@@ -46,6 +47,7 @@ class _NamingSettingsPageState extends State<NamingSettingsPage> {
       if (!mounted) return;
       setState(() {
         _era.text = names.eraName;
+        _regions = _controllers(names.regionNames);
         _realms = _controllers(names.realmNames);
         _stages = _controllers(names.realmStageNames);
         _grades = _controllers(names.factionGradeNames);
@@ -62,7 +64,7 @@ class _NamingSettingsPageState extends State<NamingSettingsPage> {
 
   Future<void> _save() async {
     if (_saving) return;
-    final groups = [_realms, _stages, _grades, _ranks];
+    final groups = [_regions, _realms, _stages, _grades, _ranks];
     if (groups.any((group) => group.any((controller) => controller.text.trim().isEmpty))) {
       setState(() => _message = '名称不能为空，请补全所有等级名称。');
       return;
@@ -71,6 +73,7 @@ class _NamingSettingsPageState extends State<NamingSettingsPage> {
     try {
       final names = ProgressionNames(
         eraName: _era.text.trim(),
+        regionNames: _regions.map((item) => item.text.trim()).toList(),
         realmNames: _realms.map((item) => item.text.trim()).toList(),
         realmStageNames: _stages.map((item) => item.text.trim()).toList(),
         factionGradeNames: _grades.map((item) => item.text.trim()).toList(),
@@ -100,6 +103,7 @@ class _NamingSettingsPageState extends State<NamingSettingsPage> {
               maxLength: 16,
               decoration: const InputDecoration(labelText: '世界纪年名称'),
             )),
+            _group('世界地名', '十二个主要地区的显示名称，NPC与市场会引用这些名称。', _regions),
             _group('人物境界', '从凡俗到仙位，独立于人物等级数值。', _realms),
             _group('境界阶段', '每个大境界内部的阶段名称。', _stages),
             _group('势力等级', '势力发展使用自己的等级序列，不与人物境界共用。', _grades),
