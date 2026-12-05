@@ -87,7 +87,7 @@ void main() {
         ),
       ],
     ).state;
-    expect(scheduled.society.tasks.single.routeDistance, 4);
+    expect(scheduled.society.tasks.single.routeCost, 4);
     expect(scheduled.society.tasks.single.routeDanger, 10);
     final settled = const WorldTransactionEngine().execute(
       initial: scheduled,
