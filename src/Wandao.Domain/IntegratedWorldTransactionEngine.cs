@@ -530,6 +530,9 @@ public sealed class WorldTransactionEngine
                 task.TargetRegionId is not null && !regions.Contains(task.TargetRegionId) ||
                 task.ParcelId is not null && !state.LandItems.Any(parcel => parcel.Id == task.ParcelId) ||
                 task.TargetOwnerId is not null && !state.Society.Households.Any(home => home.Id == task.TargetOwnerId) ||
+                task.NewHouseholdId is not null &&
+                    (string.IsNullOrWhiteSpace(task.NewHouseholdId) ||
+                     state.Society.Households.Any(home => home.Id == task.NewHouseholdId)) ||
                 task.Action is SocietyAction.Harvest or SocietyAction.Store or
                     SocietyAction.AssessTax or SocietyAction.Relief or SocietyAction.SplitHousehold &&
                     task.HouseholdId is null ||
@@ -544,7 +547,8 @@ public sealed class WorldTransactionEngine
                      string.IsNullOrWhiteSpace(task.BuyerAccountId) ||
                      string.IsNullOrWhiteSpace(task.SellerAccountId) || task.UnitPrice <= 0 ||
                      !state.EconomicAccountItems.Any(account => account.Id == task.BuyerAccountId) ||
-                     !state.EconomicAccountItems.Any(account => account.Id == task.SellerAccountId)) ||
+                     !state.EconomicAccountItems.Any(account => account.Id == task.SellerAccountId) ||
+                     task.BuyerAccountId == task.SellerAccountId) ||
                 task.Action == SocietyAction.AssessTax &&
                     (task.HouseholdId is null ||
                      state.Society.Households.FirstOrDefault(home => home.Id == task.HouseholdId)?.EconomicAccountId is null ||
