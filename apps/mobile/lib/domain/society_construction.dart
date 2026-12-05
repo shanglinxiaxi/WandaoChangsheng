@@ -150,6 +150,7 @@ class SocietyConstructionQuote {
     required this.materialCost,
     required this.treasuryCost,
     required this.minimumLabor,
+    required this.minimumLandArea,
     required this.minimumSkills,
     required this.prerequisites,
   });
@@ -158,6 +159,7 @@ class SocietyConstructionQuote {
   final Map<String, int> materialCost;
   final int treasuryCost;
   final int minimumLabor;
+  final int minimumLandArea;
   final Map<SocietySkill, int> minimumSkills;
   final Set<SocietyBuildingType> prerequisites;
 }
@@ -211,6 +213,7 @@ class SocietyConstructionEngine {
           materialCost: {'timber': 20, 'stone': 10},
           treasuryCost: 10,
           minimumLabor: 3,
+          minimumLandArea: 2,
           minimumSkills: {SocietySkill.construction: 3},
           prerequisites: {},
         );
@@ -220,6 +223,7 @@ class SocietyConstructionEngine {
           materialCost: {'timber': 30, 'stone': 15, 'iron': 5},
           treasuryCost: 20,
           minimumLabor: 4,
+          minimumLandArea: 3,
           minimumSkills: {SocietySkill.construction: 4, SocietySkill.craftsmanship: 2},
           prerequisites: {SocietyBuildingType.granary},
         );
@@ -229,6 +233,7 @@ class SocietyConstructionEngine {
           materialCost: {'timber': 40, 'stone': 30},
           treasuryCost: 40,
           minimumLabor: 5,
+          minimumLandArea: 4,
           minimumSkills: {SocietySkill.construction: 5, SocietySkill.governance: 2},
           prerequisites: {SocietyBuildingType.workshop},
         );
@@ -238,6 +243,7 @@ class SocietyConstructionEngine {
           materialCost: {'timber': 25, 'stone': 25, 'herbs': 10},
           treasuryCost: 35,
           minimumLabor: 4,
+          minimumLandArea: 3,
           minimumSkills: {SocietySkill.construction: 3, SocietySkill.medicine: 5},
           prerequisites: {SocietyBuildingType.academy},
         );
@@ -247,6 +253,7 @@ class SocietyConstructionEngine {
           materialCost: {'stone': 60, 'timber': 15, 'iron': 5},
           treasuryCost: 45,
           minimumLabor: 8,
+          minimumLandArea: 5,
           minimumSkills: {SocietySkill.construction: 8, SocietySkill.engineering: 3},
           prerequisites: {SocietyBuildingType.workshop},
         );
@@ -256,6 +263,7 @@ class SocietyConstructionEngine {
           materialCost: {'stone': 100, 'timber': 40, 'iron': 20},
           treasuryCost: 100,
           minimumLabor: 15,
+          minimumLandArea: 12,
           minimumSkills: {
             SocietySkill.construction: 10,
             SocietySkill.fortification: 8,
@@ -269,6 +277,7 @@ class SocietyConstructionEngine {
           materialCost: {'stone': 180, 'timber': 100, 'iron': 50},
           treasuryCost: 250,
           minimumLabor: 30,
+          minimumLandArea: 20,
           minimumSkills: {
             SocietySkill.construction: 15,
             SocietySkill.fortification: 12,
