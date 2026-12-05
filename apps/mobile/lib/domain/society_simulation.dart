@@ -676,12 +676,6 @@ class SocietySimulationEngine {
             ..[skill.name] = currentRank + 1;
           people[learner.id] = learner.copyWith(
             skills: Map.unmodifiable(learnerSkills),
-            energy: learner.energy - 2,
-            experience: learner.experience + 1,
-          );
-          people[mentor.id] = mentor.copyWith(
-            energy: mentor.energy - 2,
-            experience: mentor.experience + 1,
           );
           regions[region.id] = region.copyWith(treasury: region.treasury - 5);
           note = '${learner.name}在${mentor.name}指导下提升${skill.name}技能';
@@ -711,11 +705,15 @@ class SocietySimulationEngine {
       }
       if(ok) { completed.add(task.id); }
       if(ok) for(final actor in crew) {
-        final exp=actor.experience+1;
+        final current = people[actor.id] ?? actor;
+        final exp=current.experience+1;
         final level=1+exp~/10;
-        people[actor.id]=actor.copyWith(energy:task.action==SocietyAction.rest?
-          (actor.energy+5).clamp(0,10).toInt():actor.energy-1,
-          experience:exp,level:level,workload:actor.workload+1,skill:level>actor.level&&actor.skill<10?actor.skill+1:actor.skill);
+        final energyCost = task.action == SocietyAction.rest ? 0 :
+            (task.action == SocietyAction.trainSkill ? 2 : 1);
+        people[actor.id]=current.copyWith(energy:task.action==SocietyAction.rest?
+          (current.energy+5).clamp(0,10).toInt():current.energy-energyCost,
+          experience:exp,level:level,workload:current.workload+1,
+          skill:level>current.level&&current.skill<10?current.skill+1:current.skill);
       }
       if(!ok) deferred.add(task);
       notes.add(task.id+':'+note);
