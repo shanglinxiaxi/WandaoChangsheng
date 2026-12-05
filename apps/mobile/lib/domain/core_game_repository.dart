@@ -8,6 +8,7 @@ import 'dungeon.dart';
 import 'game_database.dart';
 import 'valley_world_engine.dart';
 import 'society_simulation.dart';
+import 'world_transaction_engine.dart';
 
 class WorldTickResult {
   const WorldTickResult({
@@ -866,6 +867,209 @@ class CoreGameRepository {
       'payload': jsonEncode(state.toJson()),
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<IntegratedWorldState> loadIntegratedWorldState({
+    String worldId = 'hegu_zhou',
+  }) async {
+    final db = await _database.database;
+    final rows = await db.query(
+      'integrated_world_state',
+      where: 'world_id = ?',
+      whereArgs: [worldId],
+      limit: 1,
+    );
+    if (rows.isNotEmpty) {
+      final decoded = jsonDecode(rows.single['payload'] as String);
+      if (decoded is! Map<String, dynamic>) {
+        throw StateError('综合世界存档损坏');
+      }
+      return IntegratedWorldState.fromJson(decoded);
+    }
+    final legacyRows = await db.query(
+      'society_world_state',
+      where: 'world_id = ?',
+      whereArgs: [worldId],
+      limit: 1,
+    );
+    if (legacyRows.isEmpty) {
+      return const IntegratedWorldState(society: SocietyWorldState());
+    }
+    final legacy = jsonDecode(legacyRows.single['payload'] as String);
+    if (legacy is! Map<String, dynamic>) {
+      throw StateError('旧版社会模拟存档损坏');
+    }
+    return IntegratedWorldState(
+      society: SocietyWorldState.fromJson(legacy),
+    );
+  }
+
+  Future<WorldTransactionResult> executeIntegratedWorldTick({
+    required String tickId,
+    required IntegratedWorldState initialState,
+    required List<WorldIntent> intents,
+    String worldId = 'hegu_zhou',
+    bool advanceDay = true,
+  }) async {
+    if (tickId.trim().isEmpty) throw ArgumentError('世界时间片编号不能为空');
+    final db = await _database.database;
+    return db.transaction((txn) async {
+      final receipts = await txn.query(
+        'integrated_world_tick_receipts',
+        where: 'tick_id = ? AND world_id = ?',
+        whereArgs: [tickId, worldId],
+        limit: 1,
+      );
+      if (receipts.isNotEmpty) {
+        final decoded = jsonDecode(receipts.single['result_payload'] as String);
+        if (decoded is! Map<String, dynamic>) {
+          throw StateError('综合世界事务回执损坏');
+        }
+        final stateJson = decoded['state'];
+        if (stateJson is! Map<String, dynamic>) {
+          throw StateError('综合世界事务状态损坏');
+        }
+        return WorldTransactionResult(
+          state: IntegratedWorldState.fromJson(stateJson),
+          summaries: (decoded['summaries'] as List).cast<String>(),
+        );
+      }
+
+      final rows = await txn.query(
+        'integrated_world_state',
+        where: 'world_id = ?',
+        whereArgs: [worldId],
+        limit: 1,
+      );
+      IntegratedWorldState current;
+      if (rows.isNotEmpty) {
+        final decoded = jsonDecode(rows.single['payload'] as String);
+        if (decoded is! Map<String, dynamic>) {
+          throw StateError('综合世界存档损坏');
+        }
+        current = IntegratedWorldState.fromJson(decoded);
+      } else {
+        final legacyRows = await txn.query(
+          'society_world_state',
+          where: 'world_id = ?',
+          whereArgs: [worldId],
+          limit: 1,
+        );
+        if (legacyRows.isEmpty) {
+          current = initialState;
+        } else {
+          final decoded = jsonDecode(legacyRows.single['payload'] as String);
+          if (decoded is! Map<String, dynamic>) {
+            throw StateError('旧版社会模拟存档损坏');
+          }
+          current = IntegratedWorldState(
+            society: SocietyWorldState.fromJson(decoded),
+            land: initialState.land,
+            buildings: initialState.buildings,
+            projects: initialState.projects,
+            stocks: initialState.stocks,
+            health: initialState.health,
+            contractors: initialState.contractors,
+            events: initialState.events,
+          );
+        }
+      }
+
+      final result = const WorldTransactionEngine().execute(
+        initial: current,
+        transactionId: tickId,
+        intents: intents,
+        advanceDay: advanceDay,
+      );
+      const taskGraph = SocietyTaskGraph();
+      taskGraph.validate(result.state.society);
+      final now = DateTime.now().toUtc().toIso8601String();
+      await txn.insert(
+        'integrated_world_state',
+        {
+          'world_id': worldId,
+          'payload': jsonEncode(result.state.toJson()),
+          'updated_at': now,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+
+      final previousTreasury = {
+        for (final region in current.society.regions) region.id: region.treasury,
+      };
+      final nextTreasury = {
+        for (final region in result.state.society.regions) region.id: region.treasury,
+      };
+      final previousStocks = {
+        for (final stock in current.stocks) stock.regionId: stock.items,
+      };
+      final nextStocks = {
+        for (final stock in result.state.stocks) stock.regionId: stock.items,
+      };
+      final ledgerActionId = '$worldId:$tickId';
+      final regionIds = {...previousTreasury.keys, ...nextTreasury.keys};
+      for (final regionId in regionIds) {
+        final delta = (nextTreasury[regionId] ?? 0) - (previousTreasury[regionId] ?? 0);
+        if (delta != 0) {
+          await txn.insert('world_resource_ledger', {
+            'world_id': worldId,
+            'action_id': ledgerActionId,
+            'actor_id': 'world_transaction',
+            'resource': '$regionId:treasury',
+            'delta': delta,
+            'day': current.society.day,
+            'created_at': now,
+          });
+        }
+      }
+      final stockRegions = {...previousStocks.keys, ...nextStocks.keys};
+      for (final regionId in stockRegions) {
+        final before = previousStocks[regionId] ?? const <String, int>{};
+        final after = nextStocks[regionId] ?? const <String, int>{};
+        final resourceNames = {...before.keys, ...after.keys};
+        for (final resource in resourceNames) {
+          final delta = (after[resource] ?? 0) - (before[resource] ?? 0);
+          if (delta != 0) {
+            await txn.insert('world_resource_ledger', {
+              'world_id': worldId,
+              'action_id': ledgerActionId,
+              'actor_id': 'world_transaction',
+              'resource': '$regionId:$resource',
+              'delta': delta,
+              'day': current.society.day,
+              'created_at': now,
+            });
+          }
+        }
+      }
+
+      final previousEventIds = current.events.map((event) => event.id).toSet();
+      for (final event in result.state.events.where(
+        (event) => !previousEventIds.contains(event.id),
+      )) {
+        await txn.insert('world_events', {
+          'id': event.id,
+          'world_id': worldId,
+          'action_id': '$ledgerActionId:${event.id}',
+          'actor_id': 'world_transaction',
+          'day': event.day,
+          'event_type': event.type,
+          'payload': jsonEncode(event.toJson()),
+          'created_at': now,
+        });
+      }
+
+      await txn.insert('integrated_world_tick_receipts', {
+        'tick_id': tickId,
+        'world_id': worldId,
+        'result_payload': jsonEncode({
+          'state': result.state.toJson(),
+          'summaries': result.summaries,
+        }),
+        'created_at': now,
+      });
+      return result;
+    });
   }
 
   Future<SocietySettlement> settleSocietyDay({
