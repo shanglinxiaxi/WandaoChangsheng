@@ -7,7 +7,7 @@ public sealed record ConstructionBlueprint(
     int MinimumLandArea,
     IReadOnlyDictionary<string, int> MaterialCost,
     IReadOnlyDictionary<SocietySkill, int> MinimumSkills,
-    IReadOnlySet<BuildingType> Prerequisites,
+    IReadOnlyCollection<BuildingType> Prerequisites,
     int MinimumPopulation = 0,
     int MinimumOrder = 0);
 
@@ -19,7 +19,7 @@ public static class ConstructionBlueprints
     private static IReadOnlyDictionary<SocietySkill, int> Skills(params (SocietySkill Skill, int Rank)[] items) =>
         items.ToDictionary(item => item.Skill, item => item.Rank);
 
-    private static IReadOnlySet<BuildingType> Requires(params BuildingType[] items) =>
+    private static IReadOnlyCollection<BuildingType> Requires(params BuildingType[] items) =>
         new HashSet<BuildingType>(items);
 
     public static ConstructionBlueprint Get(BuildingType type) => type switch
