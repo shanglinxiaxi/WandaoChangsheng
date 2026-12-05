@@ -55,7 +55,10 @@ public sealed class IntegratedWorldKernelTests
             if (fail) throw new InvalidOperationException("阶段模拟失败");
             return (candidate, []);
         }
-        public IReadOnlyList<WorldEvent> Events(WorldTickContext context) => [];
+        public IReadOnlyList<WorldEvent> Events(WorldTickContext context) =>
+        [
+            new WorldEvent($"tick:{context.TickId}:tasks", context.Day, "phase_completed", "tasks", "tasks")
+        ];
     }
 
     private static IReadOnlyList<IWorldTickPhase<IntegratedWorldState>> AllPhases(string? failing = null) =>
