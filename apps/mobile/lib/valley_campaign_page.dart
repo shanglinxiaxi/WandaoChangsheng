@@ -311,7 +311,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       ...state.households.map((h) => ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('${h.id} · ${h.regionId} · 人口 ${h.population}'), subtitle: Text('口粮 ${h.grain} 石 · 耕地 ${h.farmland} 亩 · 税率 ${h.taxRate}% · 土地权属 ${h.ownerId} · 年龄结构 ${h.childCount}/${h.adultCount}/${h.elderCount}'))),
       const Divider(),
       const Text('地区市场与财政'),
-      ...state.regions.map((r) => ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('${r.name} · 粮价 ${r.price} 两/石'), subtitle: Text('仓廪 ${r.warehouse}/${r.capacity} · 市场 ${r.market} · 财政 ${r.treasury} · 需求系数 ${r.demandBonus}'))),
+      ...state.regions.map((r) => ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('${r.name} · 粮价 ${r.price} 两/石'), subtitle: Text('田间 ${r.fieldGrain} · 仓廪 ${r.warehouse}/${r.capacity} · 市场 ${r.market} · 财政 ${r.treasury} · 秩序 ${r.order} · 需求系数 ${r.demandBonus}'))),
       const Divider(),
       const Text('任务队列'),
       if (state.tasks.isEmpty) const Text('暂无待执行任务') else ...state.tasks.map((t) => Text('${t.id} · ${t.action.name} · 人员 ${t.actorIds.join(',')} · 优先级 ${t.priority} · 前置 ${t.dependsOn.join(',')}')) ,
