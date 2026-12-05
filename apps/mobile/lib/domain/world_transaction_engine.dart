@@ -21,6 +21,7 @@ enum WorldIntentType {
   startConstruction,
   advanceConstruction,
   commissionConstruction,
+  rectifyConstruction,
   repairBuilding,
   upgradeBuilding,
   transferLand,
@@ -173,6 +174,13 @@ class WorldContractor {
   final int availableLabor;
   final int reputation;
   final bool active;
+
+  WorldContractor copyWith({int? reputation, bool? active}) => WorldContractor(
+    id: id, regionId: regionId, name: name, skills: skills,
+    availableLabor: availableLabor,
+    reputation: (reputation ?? this.reputation).clamp(0, 100).toInt(),
+    active: active ?? this.active,
+  );
 
   Map<String, Object?> toJson() => {
     'id': id, 'regionId': regionId, 'name': name, 'skills': skills,
@@ -942,10 +950,16 @@ class WorldTransactionEngine {
           );
           replaceRegion(region.copyWith(treasury: result.treasuryAfter));
           replaceStock(stock.copyWith(items: result.materialsAfter));
+          final constructionQuote = _construction.quote(intent.buildingType!);
+          final contractDurationDays = constructionQuote.minimumLabor * 6 > 14
+              ? constructionQuote.minimumLabor * 6
+              : 14;
           projects.add(result.project.copyWith(
             landParcelId: parcel.id,
             contractorId: contractor?.id,
             workerIds: intent.delegated ? const [] : intent.actorIds,
+            contractStartDay: intent.delegated ? society.day : 0,
+            contractDueDay: intent.delegated ? society.day + contractDurationDays : 0,
           ));
           if (!intent.delegated) {
             for (final worker in crew) {
@@ -1003,7 +1017,7 @@ class WorldTransactionEngine {
           var contractPaid = project.contractPaid;
           var qualityScore = project.qualityScore;
           if (project.delegated && project.contractTotal > 0) {
-            final payablePercent = advanced.progress >= 75 ? 100 :
+            final payablePercent = advanced.progress >= 75 ? 90 :
                 advanced.progress >= 50 ? 80 :
                 advanced.progress >= 25 ? 60 : 30;
             final cumulativeDue = (project.contractTotal * payablePercent + 99) ~/ 100;
@@ -1020,8 +1034,10 @@ class WorldTransactionEngine {
             final requiredTotal = requirements.values.fold<int>(0, (sum, value) => sum + value);
             final actualTotal = requirements.keys.fold<int>(0, (sum, skill) =>
                 sum + (project.contractorSkills[skill.name] ?? 0));
-            qualityScore = (70 + (actualTotal - requiredTotal) * 30 ~/
-                (requiredTotal <= 0 ? 1 : requiredTotal)).clamp(70, 100).toInt();
+            final skillScore = (actualTotal * 100 ~/
+                (requiredTotal <= 0 ? 1 : requiredTotal)).clamp(0, 100).toInt();
+            qualityScore = ((skillScore + contractor!.reputation) ~/ 2)
+                .clamp(0, 100).toInt();
           }
           replaceProject(advanced.copyWith(contractPaid: contractPaid, qualityScore: qualityScore));
           for (final worker in assignedWorkers) {
