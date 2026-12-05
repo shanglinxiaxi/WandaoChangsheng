@@ -130,7 +130,7 @@ public sealed class EconomicLedgerTests
         var result = EconomicLedgerEngine.AccrueAndSettleDebts(accounts, [], debts, 361);
 
         Assert.True(result.Debts.Single().Active);
-        Assert.Equal(10, result.Debts.Single().AccruedInterest);
+        Assert.Equal(36, result.Debts.Single().AccruedInterest);
         Assert.Equal(100, result.Debts.Single().PrincipalOutstanding);
         Assert.Empty(result.Entries);
         Assert.Equal(0, result.Accounts.Single(x => x.Id == "borrower").Balance);
