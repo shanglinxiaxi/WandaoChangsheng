@@ -192,6 +192,22 @@ class CoreGameRepository {
     });
   }
 
+  Future<void> saveValleyWorldState(
+    ValleyWorldState state, {
+    String worldId = 'hegu_zhou',
+  }) async {
+    final db = await _database.database;
+    await db.insert(
+      'valley_world_state',
+      {
+        'world_id': worldId,
+        'payload': jsonEncode(state.toJson()),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
   Future<ValleyActionResult> settleValleyAction({
     required String actionId,
     required ValleyActionType action,
