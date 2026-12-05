@@ -228,7 +228,7 @@ class IntegratedWorldState {
     this.health = const [],
     this.contractors = const [],
     this.events = const [],
-    this.schemaVersion = 1,
+    this.schemaVersion = 2,
     this.map = const WorldMapState(),
   });
 
