@@ -391,6 +391,7 @@ void main() {
       state = engine.settleDay(state).state;
       expect(state.day, i + 2);
       expect(state.households.every((h) => h.population >= 0 && h.grain >= 0 && h.farmland >= 0), isTrue);
+      expect(state.households.every((h) => h.childCount + h.adultCount + h.elderCount == h.population), isTrue);
       expect(state.regions.every((r) => r.warehouse >= 0 && r.market >= 0 && r.treasury >= 0 && r.price >= 1), isTrue);
     }
     expect(state.day, 721);
