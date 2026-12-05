@@ -162,16 +162,14 @@ void main() {
     final next = engine.advance(
       project,
       availableLabor: 6,
-      constructionSkill: 8,
-      engineeringSkill: 2,
+      workerSkills: const {SocietySkill.construction: 8},
     );
     expect(next.progress, greaterThan(0));
     expect(
       () => engine.advance(
         project,
         availableLabor: 0,
-        constructionSkill: 8,
-        engineeringSkill: 2,
+        workerSkills: const {SocietySkill.construction: 8},
       ),
       throwsA(isA<StateError>()),
     );
