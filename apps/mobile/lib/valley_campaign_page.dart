@@ -666,6 +666,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
                               const Text('世界概况',
                                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                               Text(_message),
+                              const Text('第一课：观察田间、仓廪、市场、官库与主事人物。'),
                               const SizedBox(height: 8),
                               _metric('世界日期', '第 ${state.day} 日'),
                               _metric('人口', '${state.population}'),
