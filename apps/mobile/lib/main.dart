@@ -162,7 +162,9 @@ class _ChroniclePageState extends State<ChroniclePage> {
       ),
     );
     if (!mounted || updated == null) return;
+    final characters = await _repository.loadCharacters();
     setState(() {
+      _player = characters.isEmpty ? null : characters.first;
       if (updated.rewardClaimed) {
         _archives.removeWhere((item) => item.id == updated.id);
         _archives.add(updated);
@@ -199,11 +201,17 @@ class _ChroniclePageState extends State<ChroniclePage> {
       ),
     );
     if (confirmed != true || !mounted || _current?.id != dungeon.id) return;
-    setState(() {
-      _forge.destroy(dungeon);
-      _current = null;
-      _message = '已放弃「${dungeon.name}」。本次未产生资源回收或人物奖励。';
-    });
+    try {
+      final destroyed = _forge.destroy(dungeon);
+      await _repository.saveDungeon(destroyed);
+      if (!mounted) return;
+      setState(() {
+        _current = null;
+        _message = '已放弃「${dungeon.name}」。本次未产生资源回收或人物奖励。';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _message = '放弃秘境失败：$error');
+    }
   }
 
   Future<void> _fuse() async {
