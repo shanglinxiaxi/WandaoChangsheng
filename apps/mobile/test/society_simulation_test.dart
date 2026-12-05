@@ -230,6 +230,44 @@ void main() {
     expect(state.day, 721);
   });
 
+
+  test('annual aging moves cohorts and migration preserves household land title', () {
+    const state = SocietyWorldState(day: 360,
+      households: [
+        SocietyHousehold(id: 'h', regionId: 'river', population: 10, grain: 100,
+          farmland: 4, ownerId: 'clan-x', childCount: 4, adultCount: 4, elderCount: 2),
+      ],
+      regions: [
+        SocietyRegion(id: 'river', name: '河谷'),
+        SocietyRegion(id: 'harbor', name: '东港'),
+      ],
+      people: [SocietyPerson(id: 'o', name: '官吏', role: SocietyRole.official)],
+      tasks: [
+        SocietyTask(id: 'move', action: SocietyAction.migrate, actorIds: ['o'],
+          regionId: 'river', householdId: 'h', targetRegionId: 'harbor'),
+      ]);
+    final next = const SocietySimulationEngine().settleDay(state).state;
+    final home = next.households.single;
+    expect(home.regionId, 'harbor');
+    expect(home.ownerId, 'clan-x');
+    expect(home.ageYears, 31);
+    expect(home.childCount, lessThan(4));
+    expect(home.elderCount, greaterThan(2));
+  });
+
+  test('relief requires both public grain and treasury, preventing fiscal overdraw', () {
+    const state = SocietyWorldState(
+      people: [SocietyPerson(id: 'o', name: '官吏', role: SocietyRole.official)],
+      households: [SocietyHousehold(id: 'h', regionId: 'r', population: 8, grain: 0)],
+      regions: [SocietyRegion(id: 'r', name: '河谷', warehouse: 20, treasury: 3)],
+      tasks: [SocietyTask(id: 'relief', action: SocietyAction.relief,
+        actorIds: ['o'], regionId: 'r', householdId: 'h')]);
+    final next = const SocietySimulationEngine().settleDay(state).state;
+    expect(next.regions.single.warehouse, 20);
+    expect(next.regions.single.treasury, 3);
+    expect(next.tasks, hasLength(1));
+  });
+
   test('state JSON round trip preserves actors, land books, regions and tasks', () {
     const state=SocietyWorldState(
       people:[SocietyPerson(id:'m',name:'商人',role:SocietyRole.merchant)],
