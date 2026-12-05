@@ -13,6 +13,7 @@ void main() {
     await tester.tap(find.text('万界征战 · 演武挑战'));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('开始智能推演'));
     expect(find.text('开始智能推演'), findsOneWidget);
     await tester.tap(find.text('开始智能推演'));
     await tester.pumpAndSettle();
