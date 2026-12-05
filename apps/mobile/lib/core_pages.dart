@@ -107,12 +107,7 @@ class _FactionPageState extends State<FactionPage> {
     await repo.createFactionForCharacter(f, p);
     if (mounted) setState(() { faction = f; player = updated; message = '势力建立成功，你已成为首任领袖。'; });
   }
-  Future<void> _contribute() async {
-    final p = player; final f = faction; if (p == null || f == null) return;
-    final next = f.contribute(p.id, 1);
-    await repo.saveFaction(next);
-    if (mounted) setState(() { faction = next; message = '已登记 1 点成员贡献；本次未消耗或生成任何物资。'; });
-  }
+
   @override
   Widget build(BuildContext context) {
     final f = faction;
@@ -124,9 +119,10 @@ class _FactionPageState extends State<FactionPage> {
           Text(f.name, style: Theme.of(context).textTheme.headlineSmall), Text('等级 ' + f.level.toString() + ' · 声望 ' + f.reputation.toString()),
           Text('成员 ' + f.members.length.toString() + ' · 领袖 ' + f.leaderId),
           ...f.resources.entries.map((e) => Text(e.key + '：' + e.value.toString())),
-          Text('个人贡献：' + (f.members[player!.id]?.contribution ?? 0).toString())
+          Text('个人贡献：' + (f.members[player!.id]?.contribution ?? 0).toString()),
+          const SizedBox(height: 8),
+          const Text('当前版本尚未接入真实任务与资源捐献，暂不提供虚构的贡献或资源领取操作。', style: TextStyle(color: Colors.white60))
         ]))),
-        FilledButton.icon(onPressed: _contribute, icon: const Icon(Icons.volunteer_activism), label: const Text('登记 1 点贡献（不增减物资）'))
       ],
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(message)))
     ]));
