@@ -6,6 +6,7 @@ import 'domain/progression_names.dart';
 import 'domain/character.dart';
 import 'domain/core_game_repository.dart';
 import 'domain/faction.dart';
+import 'domain/world_transaction_engine.dart';
 
 class CharacterPage extends StatefulWidget {
   const CharacterPage({super.key});
