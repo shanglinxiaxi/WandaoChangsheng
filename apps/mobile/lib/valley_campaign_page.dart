@@ -185,6 +185,17 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         id: 'field-house-b', regionId: 'river', area: 2, quality: 52,
         ownerId: 'house_b', use: WorldLandUse.farmland,
       ),
+      const WorldLandParcel(id: 'field-northwood', regionId: 'northwood', area: 1, quality: 66, ownerId: 'house_northwood', use: WorldLandUse.farmland),
+      const WorldLandParcel(id: 'field-southplain', regionId: 'southplain', area: 4, quality: 84, ownerId: 'house_southplain', use: WorldLandUse.farmland, irrigation: 15),
+      const WorldLandParcel(id: 'field-eastmarket', regionId: 'eastmarket', area: 1, quality: 58, ownerId: 'house_eastmarket', use: WorldLandUse.farmland),
+      const WorldLandParcel(id: 'field-lakeland', regionId: 'lakeland', area: 2, quality: 72, ownerId: 'house_lakeland', use: WorldLandUse.farmland, irrigation: 20),
+      const WorldLandParcel(id: 'site-harbor', regionId: 'harbor', area: 40, quality: 30, ownerId: 'player', use: WorldLandUse.wilderness, title: WorldLandTitle.crown),
+      const WorldLandParcel(id: 'site-northwood', regionId: 'northwood', area: 40, quality: 40, ownerId: 'player', use: WorldLandUse.wilderness, title: WorldLandTitle.crown),
+      const WorldLandParcel(id: 'site-ironridge', regionId: 'ironridge', area: 50, quality: 35, ownerId: 'player', use: WorldLandUse.wilderness, title: WorldLandTitle.crown),
+      const WorldLandParcel(id: 'site-southplain', regionId: 'southplain', area: 40, quality: 45, ownerId: 'player', use: WorldLandUse.wilderness, title: WorldLandTitle.crown),
+      const WorldLandParcel(id: 'site-westpass', regionId: 'westpass', area: 40, quality: 50, ownerId: 'player', use: WorldLandUse.wilderness, title: WorldLandTitle.crown),
+      const WorldLandParcel(id: 'site-eastmarket', regionId: 'eastmarket', area: 40, quality: 38, ownerId: 'player', use: WorldLandUse.wilderness, title: WorldLandTitle.crown),
+      const WorldLandParcel(id: 'site-lakeland', regionId: 'lakeland', area: 40, quality: 55, ownerId: 'player', use: WorldLandUse.wilderness, title: WorldLandTitle.crown),
       for (var index = 1; index <= 8; index++)
         WorldLandParcel(
           id: 'crown-site-$index',
@@ -240,10 +251,23 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         regionId: 'harbor',
         items: {'timber': 100, 'stone': 100, 'iron': 60, 'herbs': 40},
       ),
+      WorldResourceStock(regionId: 'northwood', items: {'timber': 260, 'stone': 35, 'iron': 15, 'herbs': 90}),
+      WorldResourceStock(regionId: 'ironridge', items: {'timber': 30, 'stone': 280, 'iron': 240, 'herbs': 10}),
+      WorldResourceStock(regionId: 'southplain', items: {'timber': 80, 'stone': 90, 'iron': 35, 'herbs': 30}),
+      WorldResourceStock(regionId: 'westpass', items: {'timber': 55, 'stone': 220, 'iron': 70, 'herbs': 20}),
+      WorldResourceStock(regionId: 'eastmarket', items: {'timber': 120, 'stone': 110, 'iron': 95, 'herbs': 60}),
+      WorldResourceStock(regionId: 'lakeland', items: {'timber': 75, 'stone': 65, 'iron': 25, 'herbs': 130}),
     ],
     health: const [
       WorldHealthRecord(householdId: 'house_a', sanitation: 55, nutrition: 70),
       WorldHealthRecord(householdId: 'house_b', sanitation: 45, nutrition: 65),
+      WorldHealthRecord(householdId: 'house_harbor', sanitation: 68, nutrition: 72),
+      WorldHealthRecord(householdId: 'house_northwood', sanitation: 72, nutrition: 75),
+      WorldHealthRecord(householdId: 'house_ironridge', sanitation: 55, nutrition: 62),
+      WorldHealthRecord(householdId: 'house_southplain', sanitation: 64, nutrition: 78),
+      WorldHealthRecord(householdId: 'house_westpass', sanitation: 58, nutrition: 66),
+      WorldHealthRecord(householdId: 'house_eastmarket', sanitation: 70, nutrition: 74),
+      WorldHealthRecord(householdId: 'house_lakeland', sanitation: 52, nutrition: 70),
     ],
     contractors: const [
       WorldContractor(
@@ -264,6 +288,21 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         },
         availableLabor: 60,
         reputation: 75,
+      ),
+      WorldContractor(
+        id: 'northwood-builders', regionId: 'northwood', name: '北林木作行',
+        skills: {'construction': 6, 'craftsmanship': 8, 'engineering': 3},
+        availableLabor: 24, reputation: 68,
+      ),
+      WorldContractor(
+        id: 'ironridge-miners', regionId: 'ironridge', name: '铁岭矿作队',
+        skills: {'construction': 8, 'engineering': 10, 'craftsmanship': 5, 'fortification': 3},
+        availableLabor: 32, reputation: 72,
+      ),
+      WorldContractor(
+        id: 'harbor-shipwrights', regionId: 'harbor', name: '东港营造商会',
+        skills: {'construction': 8, 'engineering': 6, 'craftsmanship': 10, 'logistics': 8},
+        availableLabor: 28, reputation: 80,
       ),
     ],
   );
