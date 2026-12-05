@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using Wandao.Domain;
+using Wandao.UnityRuntime.Persistence;
 using UnityEngine;
 
 namespace Wandao.UnityRuntime
@@ -14,6 +15,15 @@ namespace Wandao.UnityRuntime
         public static WorldKernelHost Instance { get; private set; }
 
         private IntegratedWorldKernel _kernel;
+        private UnityWorldSaveStore _saveStore;
+        private long _revisionBase;
+
+        public string LastCheckpointError { get; private set; }
+
+        public long PersistedRevision
+        {
+            get { EnsureReady(); return checked(_revisionBase + _kernel.Revision); }
+        }
 
         public bool IsReady
         {
@@ -53,6 +63,47 @@ namespace Wandao.UnityRuntime
                 throw new InvalidOperationException("World kernel is already initialized.");
 
             _kernel = new IntegratedWorldKernel(initialState);
+            _revisionBase = 0;
+        }
+
+        /// <summary>
+        /// Restores the latest verified checkpoint. The factory is called only when the store
+        /// contains no checkpoints; corrupt or unsupported saves fail closed instead of starting
+        /// a replacement world over the user's data.
+        /// </summary>
+        public void InitializeFromStore(UnityWorldSaveStore store, Func<IntegratedWorldState> createNewWorld)
+        {
+            if (store == null) throw new ArgumentNullException(nameof(store));
+            if (createNewWorld == null) throw new ArgumentNullException(nameof(createNewWorld));
+            if (_kernel != null) throw new InvalidOperationException("World kernel is already initialized.");
+
+            IntegratedWorldState state;
+            if (store.HasAnyCheckpoints)
+            {
+                var archive = store.LoadLatest();
+                state = archive.State;
+                _revisionBase = archive.Checkpoint.WorldRevision;
+            }
+            else
+            {
+                state = createNewWorld();
+                if (state == null) throw new InvalidOperationException("新世界工厂返回了空状态。");
+                _revisionBase = 0;
+            }
+            _saveStore = store;
+            _kernel = new IntegratedWorldKernel(state);
+        }
+
+        /// <summary>Retries the current seven-day checkpoint without advancing another world day.</summary>
+        public WorldSaveCheckpoint RetryCheckpoint()
+        {
+            EnsureReady();
+            if (_saveStore == null) throw new InvalidOperationException("当前会话没有配置存档适配器。");
+            var day = new WorldDay(_kernel.State.Society.Day);
+            if (!WorldSaveSchedule.IsCheckpointDay(day)) return null;
+            var checkpoint = _saveStore.SaveIfDue(_kernel.State, PersistedRevision);
+            LastCheckpointError = null;
+            return checkpoint;
         }
 
         /// <summary>Advance exactly one in-game day through the canonical atomic tick pipeline.</summary>
@@ -62,7 +113,22 @@ namespace Wandao.UnityRuntime
             var snapshot = _kernel.ReadSnapshot();
             var nextDay = new WorldDay(snapshot.State.Society.Day + 1);
             var tickId = "unity-world-day:" + nextDay.Value.ToString(CultureInfo.InvariantCulture);
-            return _kernel.RunWorldTick(tickId, snapshot.Revision, nextDay);
+            var result = _kernel.RunWorldTick(tickId, snapshot.Revision, nextDay);
+            if (result.Committed && _saveStore != null && WorldSaveSchedule.IsCheckpointDay(nextDay))
+            {
+                try
+                {
+                    _saveStore.SaveIfDue(result.State, PersistedRevision);
+                    LastCheckpointError = null;
+                }
+                catch (Exception exception)
+                {
+                    // The day is already committed. Surface the persistence failure and retry
+                    // the same snapshot later; never re-run the world tick to repair a save.
+                    LastCheckpointError = exception.Message;
+                }
+            }
+            return result;
         }
 
         /// <summary>
