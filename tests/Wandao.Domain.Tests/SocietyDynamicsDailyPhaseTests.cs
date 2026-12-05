@@ -182,7 +182,8 @@ public sealed class SocietyDynamicsDailyPhaseTests
             MigrationRecords:
             [
                 new MigrationRecord("move-1", "home", "river", "coast", 95, 5, 10, 3)
-            ]);
+            ],
+            Land: [new LandParcel("coast-field", "coast", 2, 80, "home")]);
 
         var next = new SocietyDynamicsDailyPhase().Execute(initial,
             new WorldTickContext("migration-feedback", new WorldDay(101), 0));
@@ -191,7 +192,10 @@ public sealed class SocietyDynamicsDailyPhaseTests
         Assert.Equal(5, coast.MigrationInflow);
         Assert.Equal(5, coast.DemandBonus);
         Assert.True(coast.HousingPrice > 100);
+        Assert.True(coast.LandPriceIndex > 100);
+        Assert.True(coast.Order < 60);
         Assert.True(coast.HousingDemand > 0);
+        Assert.True(next.LandItems.Single().MarketValue > 0);
         Assert.Equal(5, next.LaborMarketItems.Single(item => item.RegionId == "coast").MigrationPressure);
     }
 
