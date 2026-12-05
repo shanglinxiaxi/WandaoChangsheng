@@ -33,22 +33,22 @@ class SocietyPerson {
 class SocietyHousehold {
   const SocietyHousehold({required this.id,required this.regionId,
     this.population=5,this.grain=20,this.farmland=2,this.taxRate=10,
-    this.lastHarvestDay=0,this.ownerId='household',this.ageYears=30,this.migrationTargetId});
+    this.lastHarvestDay=0,this.ownerId='household',this.ageYears=30,this.childCount=0,this.adultCount=5,this.elderCount=0,this.migrationTargetId});
   final String id, regionId;
-  final int population, grain, farmland, taxRate, lastHarvestDay, ageYears;
+  final int population, grain, farmland, taxRate, lastHarvestDay, ageYears, childCount, adultCount, elderCount;
   final String ownerId;
   final String? migrationTargetId;
-  SocietyHousehold copyWith({int? population,int? grain,int? lastHarvestDay,String? regionId,String? ownerId,int? farmland,int? ageYears})=>
+  SocietyHousehold copyWith({int? population,int? grain,int? lastHarvestDay,String? regionId,String? ownerId,int? farmland,int? ageYears,int? childCount,int? adultCount,int? elderCount})=>
     SocietyHousehold(id:id,regionId:regionId??this.regionId,population:population??this.population,
       grain:grain??this.grain,farmland:farmland??this.farmland,taxRate:taxRate,
-      lastHarvestDay:lastHarvestDay??this.lastHarvestDay,ownerId:ownerId??this.ownerId,ageYears:ageYears??this.ageYears,migrationTargetId:migrationTargetId);
+      lastHarvestDay:lastHarvestDay??this.lastHarvestDay,ownerId:ownerId??this.ownerId,ageYears:ageYears??this.ageYears,childCount:childCount??this.childCount,adultCount:adultCount??this.adultCount,elderCount:elderCount??this.elderCount,migrationTargetId:migrationTargetId);
   Map<String,Object?> toJson()=>{'id':id,'regionId':regionId,'population':population,
-    'grain':grain,'farmland':farmland,'taxRate':taxRate,'lastHarvestDay':lastHarvestDay,'ownerId':ownerId,'ageYears':ageYears,'migrationTargetId':migrationTargetId};
+    'grain':grain,'farmland':farmland,'taxRate':taxRate,'lastHarvestDay':lastHarvestDay,'ownerId':ownerId,'ageYears':ageYears,'childCount':childCount,'adultCount':adultCount,'elderCount':elderCount,'migrationTargetId':migrationTargetId};
   factory SocietyHousehold.fromJson(Map<String,dynamic> j)=>SocietyHousehold(
     id:j['id'] as String,regionId:j['regionId'] as String,
     population:j['population'] as int? ?? 5,grain:j['grain'] as int? ?? 20,
     farmland:j['farmland'] as int? ?? 2,taxRate:j['taxRate'] as int? ?? 10,
-    lastHarvestDay:j['lastHarvestDay'] as int? ?? 0,ownerId:j['ownerId'] as String? ?? 'household',ageYears:j['ageYears'] as int? ?? 30,migrationTargetId:j['migrationTargetId'] as String?);
+    lastHarvestDay:j['lastHarvestDay'] as int? ?? 0,ownerId:j['ownerId'] as String? ?? 'household',ageYears:j['ageYears'] as int? ?? 30,childCount:j['childCount'] as int? ?? 0,adultCount:j['adultCount'] as int? ?? (j['population'] as int? ?? 5),elderCount:j['elderCount'] as int? ?? 0,migrationTargetId:j['migrationTargetId'] as String?);
 }
 
 class SocietyRegion {
@@ -230,7 +230,7 @@ class SocietySimulationEngine {
           if(!roles.contains(SocietyRole.merchant)){note='贸易需商人';break;}
           final sold=region.market<task.amount?region.market:task.amount;
           if(sold<=0){note='市场无可售粮食';break;}
-          final unitPrice=(region.price*(100+crew.where((p)=>p.role==SocietyRole.merchant).fold<int>(0,(v,p)=>v+p.skill*2))~/100).clamp(1,999);
+          final merchantSkill=crew.where((p)=>p.role==SocietyRole.merchant).fold<int>(0,(v,p)=>v+p.skill*2);\n          final competitorCount=people.values.where((p)=>p.active&&p.role==SocietyRole.merchant&&p.regionId==region.id).length;\n          final competitionDiscount=((competitorCount-1).clamp(0,10))*5;\n          final unitPrice=(region.price*(100+merchantSkill-competitionDiscount)~/100).clamp(1,999);
           final income=sold*unitPrice;
           final pricePressure=(sold*region.competition).clamp(0,region.price);
           regions[region.id]=region.copyWith(market:region.market-sold,
@@ -250,7 +250,7 @@ class SocietySimulationEngine {
           final issued=region.warehouse<home.population?region.warehouse:home.population;
           if(issued<=0){note='仓廪无粮';break;}
           homes[home.id]=home.copyWith(grain:home.grain+issued);
-          regions[region.id]=region.copyWith(warehouse:region.warehouse-issued);
+          regions[region.id]=region.copyWith(warehouse:region.warehouse-issued,treasury:region.treasury-issued*2);
           note='发放赈粮 '+issued.toString()+' 石';ok=true;break;
         case SocietyAction.rest:
           note='参与者休整';ok=true;break;
