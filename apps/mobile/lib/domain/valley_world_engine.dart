@@ -164,7 +164,7 @@ class ValleyWorldEngine {
         next = state.copyWith(
           treasury: state.treasury - 15,
           grain: state.grain - 10,
-          order: (state.order + 10).clamp(0, 100),
+          order: (state.order + 10).clamp(0, 100).toInt(),
           actorEnergy: state.actorEnergy - 1,
         );
         deltas.add(const ValleyResourceDelta('treasury', -15));
