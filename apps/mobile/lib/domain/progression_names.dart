@@ -2,12 +2,14 @@ enum FactionGrade { wandering, small, established, renowned, great, sacred, supr
 
 class ProgressionNames {
   const ProgressionNames({
+    this.eraName = '万道纪元',
     this.realmNames = const ['凡人', '炼气', '筑基', '金丹', '元婴', '化神', '炼虚', '合体', '大乘', '真仙'],
     this.realmStageNames = const ['初期', '中期', '后期', '圆满'],
     this.factionGradeNames = const ['草创', '初立', '立足', '有名', '雄踞', '圣地', '至尊'],
     this.factionRankNames = const ['弟子', '执事', '长老', '副宗主', '宗主'],
   }) : assert(realmNames.length == 10), assert(realmStageNames.length == 4),
        assert(factionGradeNames.length == 7), assert(factionRankNames.length == 5);
+  final String eraName;
   final List<String> realmNames;
   final List<String> realmStageNames;
   final List<String> factionGradeNames;
@@ -24,6 +26,7 @@ class ProgressionNames {
   String factionGrade(int index) => _at(factionGradeNames, index, '未定义势力等级');
   String factionRank(int index) => _at(factionRankNames, index, '未定义职位');
   Map<String, Object?> toJson() => {
+    'eraName': eraName,
     'realmNames': realmNames,
     'realmStageNames': realmStageNames,
     'factionGradeNames': factionGradeNames,
@@ -41,6 +44,8 @@ class ProgressionNames {
     }
     const defaults = ProgressionNames();
     return ProgressionNames(
+      eraName: (json['eraName'] as String?)?.trim().isNotEmpty == true
+          ? (json['eraName'] as String).trim() : defaults.eraName,
       realmNames: read('realmNames', defaults.realmNames),
       realmStageNames: read('realmStageNames', defaults.realmStageNames),
       factionGradeNames: read('factionGradeNames', defaults.factionGradeNames),
