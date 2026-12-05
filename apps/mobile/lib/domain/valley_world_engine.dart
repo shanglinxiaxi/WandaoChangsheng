@@ -160,6 +160,12 @@ class ValleyWorldEngine {
         deltas.add(ValleyResourceDelta('treasury', revenue));
         summary = '向外地售粮 20 石，收入 $revenue 两；本地粮价小幅回升';
         break;
+      case ValleyActionType.rest:
+        final restored = (state.actorEnergy + 5).clamp(0, 10).toInt();
+        if (restored == state.actorEnergy) throw StateError('精力充沛，无需休整');
+        next = state.copyWith(actorEnergy: restored);
+        summary = '休整一日，恢复 5 点行动精力';
+        break;
       case ValleyActionType.relief:
         if (state.treasury < 15) throw StateError('官库资金不足，无法拨款赈济');
         if (state.grain < 10) throw StateError('仓廪粮食不足 10 石，无法完成赈济');
