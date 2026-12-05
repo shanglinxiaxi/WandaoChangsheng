@@ -352,6 +352,54 @@ class SocietyConstructionEngine {
     );
   }
 
+  SocietyConstructionResult upgrade(
+    SocietyBuilding building, {
+    required int availableLabor,
+    required int constructionSkill,
+    required int treasury,
+    required Map<String, int> materials,
+  }) {
+    final blueprint = quote(building.type);
+    final skillRequired = 3 + building.level * 2;
+    if (availableLabor < blueprint.minimumLabor) {
+      throw StateError('升级劳动力不足');
+    }
+    if (constructionSkill < skillRequired) {
+      throw StateError('升级需要营造技能至少${skillRequired}级');
+    }
+    final treasuryCost = blueprint.treasuryCost * building.level;
+    if (treasury < treasuryCost) throw StateError('升级财政不足');
+    final nextMaterials = Map<String, int>.from(materials);
+    for (final entry in blueprint.materialCost.entries) {
+      final required = entry.value * building.level;
+      if ((nextMaterials[entry.key] ?? 0) < required) {
+        throw StateError('升级材料不足：${entry.key}');
+      }
+      nextMaterials[entry.key] = nextMaterials[entry.key]! - required;
+    }
+    final upgraded = SocietyBuilding(
+      id: building.id,
+      regionId: building.regionId,
+      type: building.type,
+      level: building.level + 1,
+      condition: building.condition,
+    );
+    return SocietyConstructionResult(
+      project: SocietyConstructionProject(
+        id: '${building.id}-upgrade-${building.level + 1}',
+        regionId: building.regionId,
+        type: building.type,
+        progress: 100,
+        materialsCommitted: true,
+      ),
+      materialsAfter: Map.unmodifiable(nextMaterials),
+      treasuryAfter: treasury - treasuryCost,
+      message: '建筑已升级至${upgraded.level}级；请完成验收后替换原建筑记录',
+    );
+  }
+
+  bool shouldMaintain(SocietyBuilding building) => building.condition < 60;
+
   SocietyConstructionRepairResult repair(
     SocietyBuilding building, {
     required int repairSkill,
