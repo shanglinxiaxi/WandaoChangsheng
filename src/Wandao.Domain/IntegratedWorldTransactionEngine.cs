@@ -94,7 +94,8 @@ public sealed record IntegratedWorldState(
     IReadOnlyList<MarketOrder>? MarketOrders = null,
     IReadOnlyList<LandLeaseContract>? LandLeases = null,
     IReadOnlyList<EconomicDebtContract>? EconomicDebts = null,
-    IReadOnlyList<CultivationProfile>? CultivationProfiles = null) : IWorldState<IntegratedWorldState>
+    IReadOnlyList<CultivationProfile>? CultivationProfiles = null,
+    IReadOnlyList<SocietyTaskAssignment>? TaskAssignments = null) : IWorldState<IntegratedWorldState>
 {
     public IntegratedWorldState DeepClone() => this with
     {
@@ -140,6 +141,10 @@ public sealed record IntegratedWorldState(
         MarketOrders = MarketOrderItems.ToArray(),
         LandLeases = LandLeaseItems.ToArray(),
         EconomicDebts = EconomicDebtItems.ToArray(),
+        TaskAssignments = TaskAssignmentItems.Select(assignment => assignment with
+        {
+            ActorIds = assignment.ActorIds.ToArray()
+        }).ToArray(),
         CultivationProfiles = CultivationProfileItems.Select(profile => profile with
         {
             Technique = profile.Technique is null ? null : profile.Technique with
@@ -185,6 +190,7 @@ public sealed record IntegratedWorldState(
     public IReadOnlyList<LandLeaseContract> LandLeaseItems => LandLeases ?? [];
     public IReadOnlyList<EconomicDebtContract> EconomicDebtItems => EconomicDebts ?? [];
     public IReadOnlyList<CultivationProfile> CultivationProfileItems => CultivationProfiles ?? [];
+    public IReadOnlyList<SocietyTaskAssignment> TaskAssignmentItems => TaskAssignments ?? [];
 }
 
 public sealed record DomainWorldIntent(
@@ -374,7 +380,7 @@ public sealed class WorldTransactionEngine
             initial.HealthItems, contractors.AsReadOnly(), events.AsReadOnly(), initial.SchemaVersion, initial.Map, initial.Environment,
             initial.EconomicAccountItems, initial.EconomicLedgerItems, initial.EconomicInventoryItems,
             initial.MarketOrderItems, initial.LandLeaseItems, initial.EconomicDebtItems,
-            initial.CultivationProfileItems);
+            initial.CultivationProfileItems, initial.TaskAssignmentItems);
         state = SyncLand(state);
         Validate(state);
         return new WorldTransactionResult(state, summaries.AsReadOnly());
@@ -559,6 +565,16 @@ public sealed class WorldTransactionEngine
                 debt.DueDay < 1 || debt.AccruedInterest < 0 ||
                 debt.InterestRemainder < 0)
                 throw new InvalidOperationException($"经济债务数据无效：{debt.Id}");
+        ids.Clear();
+        foreach (var assignment in state.TaskAssignmentItems)
+            if (string.IsNullOrWhiteSpace(assignment.TaskId) ||
+                !state.Society.Tasks.Any(task => task.Id == assignment.TaskId) ||
+                assignment.AssignedDay < 1 || assignment.AssignedDay > state.Society.Day + 1 ||
+                assignment.ActorIds.Count == 0 ||
+                assignment.ActorIds.Distinct(StringComparer.Ordinal).Count() != assignment.ActorIds.Count ||
+                assignment.ActorIds.Any(actorId => !state.Society.People.Any(person => person.Id == actorId)) ||
+                !Enum.IsDefined(assignment.Status))
+                throw new InvalidOperationException($"任务分派记录无效：{assignment.TaskId}");
         ids.Clear();
         foreach (var profile in state.CultivationProfileItems)
         {
