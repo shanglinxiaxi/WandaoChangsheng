@@ -17,7 +17,7 @@ class GameDatabase {
     final root = testPath == null ? await getDatabasesPath() : p.dirname(testPath!);
     final db = await openDatabase(
       testPath ?? p.join(root, 'wandao_game.db'),
-      version: 2,
+      version: 3,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
       },
@@ -40,13 +40,20 @@ class GameDatabase {
         await database.execute('''CREATE TABLE app_meta(
           key TEXT PRIMARY KEY, value TEXT NOT NULL)''');
         await _createCoreTables(database);
+        await _createWorldTables(database);
       },
       onUpgrade: (database, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createCoreTables(database);
+        if (oldVersion < 3) await _createWorldTables(database);
       },
     );
     _database = db;
     return db;
+  }
+
+  Future<void> _createWorldTables(DatabaseExecutor database) async {
+    await database.execute('''CREATE TABLE IF NOT EXISTS world_archives(
+      id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)''');
   }
 
   Future<void> _createCoreTables(DatabaseExecutor database) async {
