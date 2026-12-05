@@ -85,7 +85,7 @@ void main() {
     expect(relief.state.order, 69);
   });
 
-  test('production and tax cannot be repeated within one 30-day cycle', () {
+  test('production and tax cannot be repeated within one 90-day quarter', () {
     const engine = ValleyWorldEngine();
     final harvested = engine.apply(
       const ValleyWorldState(),
