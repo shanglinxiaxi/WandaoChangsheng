@@ -264,7 +264,8 @@ public sealed record RegionalLaborMarket(
     int Unemployment, long AverageDailyWage, int HousingDemand,
     int MigrationPressure, int UpdatedDay,
     int FarmerVacancies = 0, int MerchantVacancies = 0,
-    int CarrierVacancies = 0, int OfficialVacancies = 0);
+    int CarrierVacancies = 0, int OfficialVacancies = 0,
+    int LaborDemand = 0);
 
 public sealed record MedicalTreatment(
     string Id, string HouseholdId, string RegionId, string MedicineId,
@@ -591,6 +592,7 @@ public sealed class WorldTransactionEngine
                 market.UpdatedDay < 1 || market.UpdatedDay > state.Society.Day + 1 ||
                 market.FarmerVacancies < 0 || market.MerchantVacancies < 0 ||
                 market.CarrierVacancies < 0 || market.OfficialVacancies < 0 ||
+                market.LaborDemand < 0 ||
                 market.Vacancies != market.FarmerVacancies + market.MerchantVacancies +
                     market.CarrierVacancies + market.OfficialVacancies)
                 throw new InvalidOperationException($"地区劳动力市场数据无效：{market.RegionId}");
