@@ -7,7 +7,7 @@ namespace Wandao.Domain;
 public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldState>
 {
     public string PhaseId => "society";
-    public int Order => 8;
+    public int Order => 7;
     public IReadOnlyList<string> DependsOn => ["cultivation"];
 
     public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
