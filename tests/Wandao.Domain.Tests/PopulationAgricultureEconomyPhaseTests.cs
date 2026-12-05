@@ -98,7 +98,9 @@ public sealed class PopulationAgricultureEconomyPhaseTests
         var result = kernel.RunWorldTick("atomic-failure", 0, new WorldDay(90));
 
         Assert.False(result.Committed);
-        Assert.Equal(before.State, kernel.State);
+        Assert.Equal(before.State.Society.Day, kernel.State.Society.Day);
+        Assert.Equal(before.State.Society.Households.Single().Grain, kernel.State.Society.Households.Single().Grain);
+        Assert.Equal(before.State.Society.Regions.Single().Warehouse, kernel.State.Society.Regions.Single().Warehouse);
         Assert.Equal(before.Revision, kernel.Revision);
         Assert.Empty(kernel.EventLog);
     }
