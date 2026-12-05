@@ -335,15 +335,17 @@ class _ChroniclePageState extends State<ChroniclePage> {
         ],
       );
 
-  Widget _panel({required Widget child}) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1D202A),
+  Widget _panel({required Widget child}) => Material(
+        color: const Color(0xFF1D202A),
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFF3A3D48)),
+          side: const BorderSide(color: Color(0xFF3A3D48)),
         ),
-        child: child,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: child,
+        ),
       );
 }
 
