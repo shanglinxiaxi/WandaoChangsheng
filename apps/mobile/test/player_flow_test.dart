@@ -19,8 +19,9 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  setUp(() {
+  setUp(() async {
     testDatabase = GameDatabase(testPath: inMemoryDatabasePath);
+    await testDatabase.database;
   });
 
   tearDown(() async {
