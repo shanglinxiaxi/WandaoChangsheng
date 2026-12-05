@@ -7,4 +7,6 @@ public sealed record SocietyTaskAssignment(
     int AssignedDay,
     IReadOnlyList<string> ActorIds,
     TaskAssignmentStatus Status = TaskAssignmentStatus.Assigned,
-    string? Note = null);
+    string? Note = null,
+    int RemainingTravelDays = 0,
+    int AttemptCount = 0);
