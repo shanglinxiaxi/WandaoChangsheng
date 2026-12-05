@@ -235,26 +235,38 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                         newEconomicAccountId = newHouseholdId + ":cash";
                         if (accounts.Any(account => account.Id == newEconomicAccountId))
                         { reason = "新家庭经济账户编号已经存在"; permanent = true; return false; }
+                        var positiveShare = parentAccount.Balance > 0
+                            ? (long)((decimal)parentAccount.Balance * actors.Length / home.Population)
+                            : 0L;
+                        var debtShare = parentAccount.Balance < 0
+                            ? (long)(Math.Abs((decimal)parentAccount.Balance) * actors.Length / home.Population)
+                            : 0L;
                         accounts = accounts.Append(new EconomicAccount(
                             newEconomicAccountId, newHouseholdId, EconomicAccountKind.Household,
-                            parentAccount.CurrencyCode, 0)).ToArray();
-                        if (parentAccount.Balance > 0)
+                            parentAccount.CurrencyCode, 0, CreditLimit: debtShare)).ToArray();
+                        if (positiveShare > 0)
                         {
-                            var cashShare = checked(
-                                (parentAccount.Balance / home.Population) * actors.Length +
-                                (parentAccount.Balance % home.Population) * actors.Length / home.Population);
-                            if (cashShare > 0)
-                            {
-                                var splitTransfer = EconomicLedgerEngine.Transfer(
-                                    accounts, ledger,
-                                    $"task:{task.Id}:household-cash:{context.Day.Value}",
-                                    context.Day.Value, home.EconomicAccountId, newEconomicAccountId,
-                                    cashShare, "household_split_asset", task.Id);
-                                if (!splitTransfer.Success)
-                                { reason = splitTransfer.RejectionReason ?? "分户资金划转失败"; return false; }
-                                accounts = splitTransfer.Accounts;
-                                ledger = splitTransfer.Entries;
-                            }
+                            var splitTransfer = EconomicLedgerEngine.Transfer(
+                                accounts, ledger,
+                                $"task:{task.Id}:household-cash:{context.Day.Value}",
+                                context.Day.Value, home.EconomicAccountId, newEconomicAccountId,
+                                positiveShare, "household_split_asset", task.Id);
+                            if (!splitTransfer.Success)
+                            { reason = splitTransfer.RejectionReason ?? "分户资金划转失败"; return false; }
+                            accounts = splitTransfer.Accounts;
+                            ledger = splitTransfer.Entries;
+                        }
+                        if (debtShare > 0)
+                        {
+                            var splitDebt = EconomicLedgerEngine.Transfer(
+                                accounts, ledger,
+                                $"task:{task.Id}:household-debt:{context.Day.Value}",
+                                context.Day.Value, newEconomicAccountId, home.EconomicAccountId,
+                                debtShare, "household_split_liability", task.Id);
+                            if (!splitDebt.Success)
+                            { reason = splitDebt.RejectionReason ?? "分户债务划转失败"; return false; }
+                            accounts = splitDebt.Accounts;
+                            ledger = splitDebt.Entries;
                         }
                     }
                     households[householdIndex] = home with
