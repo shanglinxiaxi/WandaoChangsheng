@@ -29,14 +29,18 @@ public sealed class SocietyTaskExecutionTests
                 new Person("p3", "留家丙", SocietyRole.Farmer, "river", "home")
             ],
             [new Household("home", "river", Population: 10, Grain: 100,
-                ChildCount: 2, AdultCount: 8)],
+                ChildCount: 2, AdultCount: 8, EconomicAccountId: "home-cash")],
             [new Region("river", "河谷")],
             [
                 new SocietyTask("split-family", SocietyAction.SplitHousehold, ["p1", "p2"],
                     "river", HouseholdId: "home", NewHouseholdId: "home-young")
             ], []),
         Land: [new LandParcel("field", "river", 2, 80, "home")],
-        Health: [new HealthRecord("home", DiseaseBurden: 35, Sanitation: 70, Nutrition: 80)]);
+        Health: [new HealthRecord("home", DiseaseBurden: 35, Sanitation: 70, Nutrition: 80)],
+        EconomicAccounts:
+        [
+            new EconomicAccount("home-cash", "home", EconomicAccountKind.Household, "CNY", 100)
+        ]);
 
     [Fact]
     public void Migration_moves_household_and_all_registered_members_and_records_route_exposure()
@@ -94,6 +98,10 @@ public sealed class SocietyTaskExecutionTests
         Assert.Equal("home", next.LandItems.Single().OwnerId);
         Assert.False(child.HasLandRight);
         Assert.Equal(2, next.HealthItems.Count);
+        Assert.Equal(80, next.EconomicAccountItems.Single(item => item.Id == "home-cash").Balance);
+        Assert.Equal(20, next.EconomicAccountItems.Single(item => item.Id == "home-young:cash").Balance);
+        Assert.Equal(100, next.EconomicAccountItems.Sum(item => item.Balance));
+        Assert.Equal("home-young:cash", child.EconomicAccountId);
         Assert.Contains("split-family", next.Society.CompletedTaskIds);
         Assert.Equal(10, initial.Society.Households.Single().Population);
     }
