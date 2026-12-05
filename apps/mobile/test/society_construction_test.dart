@@ -169,7 +169,9 @@ void main() {
       contractorSkills: const {SocietySkill.construction: 3},
     );
     expect(result.project.delegated, isTrue);
-    expect(result.treasuryAfter, 480);
+    expect(result.treasuryAfter, 494);
+    expect(result.project.contractTotal, 20);
+    expect(result.project.contractPaid, 6);
     expect(result.materialsAfter['timber'], 500);
     expect(
       () => engine.start(
