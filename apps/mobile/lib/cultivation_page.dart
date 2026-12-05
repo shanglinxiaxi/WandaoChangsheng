@@ -55,9 +55,9 @@ class _CultivationPageState extends State<CultivationPage> {
         ),
       );
       if (state.lastPracticeDay < world.society.day) {
-        final elapsedDays = (world.society.day - state.lastPracticeDay).clamp(1, 365);
+        final elapsedDays = (world.society.day - state.lastPracticeDay).clamp(1, 365).toInt();
         state = state.copyWith(
-          energy: (state.energy + elapsedDays * 25).clamp(0, 100),
+          energy: (state.energy + elapsedDays * 25).clamp(0, 100).toInt(),
           dailyExperience: 0,
           lastPracticeDay: world.society.day,
         );
