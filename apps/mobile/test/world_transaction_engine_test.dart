@@ -360,7 +360,7 @@ void main() {
       society: SocietyWorldState(
         households: [
           SocietyHousehold(
-            id: 'family', regionId: 'river', population: 30, grain: 100,
+            id: 'family', regionId: 'river', population: 40, grain: 100,
           ),
         ],
         regions: [
