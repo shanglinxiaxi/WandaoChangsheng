@@ -17,7 +17,9 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
     public (IntegratedWorldState State, IReadOnlyList<WorldEvent> Events) ExecuteWithEvents(
         IntegratedWorldState candidate, WorldTickContext context)
     {
-        var people = candidate.Society.People.ToList();
+        var people = candidate.Society.People
+            .Select(person => person with { Energy = Math.Min(100, person.Energy + 1) })
+            .ToList();
         var households = candidate.Society.Households.ToList();
         var regions = candidate.Society.Regions.ToList();
         var tasks = candidate.Society.Tasks.ToDictionary(task => task.Id, StringComparer.Ordinal);
@@ -75,7 +77,8 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
             reason = string.Empty;
             permanent = false;
             var actors = task.ActorIds.Select(id => people.FirstOrDefault(person => person.Id == id)).ToArray();
-            if (actors.Any(person => person is null || !person.Active || person.Energy <= 0))
+            if (actors.Any(person => person is null || !person.Active ||
+                person.Energy <= 0 && task.Action != SocietyAction.Rest))
             {
                 reason = "任务人员已离岗或精力不足";
                 return false;
@@ -332,7 +335,16 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                     RemainingTravelDays = assignment.RemainingTravelDays - 1,
                     AssignedDay = context.Day.Value
                 });
-                foreach (var actorId in assignment.ActorIds) occupied.Add(actorId);
+                foreach (var actorId in assignment.ActorIds)
+                {
+                    occupied.Add(actorId);
+                    var personIndex = PersonIndex(actorId);
+                    if (personIndex >= 0)
+                        people[personIndex] = people[personIndex] with
+                        {
+                            Energy = Math.Max(0, people[personIndex].Energy - 1)
+                        };
+                }
                 continue;
             }
 
@@ -387,7 +399,8 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                 task.Action == SocietyAction.TrainSkill && task.TrainingSkill is null)
                 continue;
             var actors = task.ActorIds.Select(id => people.FirstOrDefault(person =>
-                person.Id == id && person.Active && person.RegionId == task.RegionId && person.Energy > 0))
+                person.Id == id && person.Active && person.RegionId == task.RegionId &&
+                (person.Energy > 0 || task.Action == SocietyAction.Rest)))
                 .ToArray();
             if (actors.Any(person => person is null) ||
                 task.ActorIds.Any(occupied.Contains) ||
