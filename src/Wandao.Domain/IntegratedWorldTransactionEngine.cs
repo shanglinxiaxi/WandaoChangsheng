@@ -251,7 +251,8 @@ public sealed record FamilyUnion(
 
 public sealed record InheritanceRecord(
     string Id, string DeceasedPersonId, string HeirPersonId,
-    string? SourceAccountId, string? HeirAccountId, long Amount, int Day);
+    string? SourceAccountId, string? HeirAccountId, long Amount, int Day,
+    bool LiabilityTransferred = false);
 
 public sealed record EmploymentContract(
     string Id, string PersonId, string RegionId, string EmployerAccountId,
