@@ -291,7 +291,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       if (state.tasks.isEmpty) const Text('暂无待执行任务') else ...state.tasks.map((t) => Text('${t.id} · ${t.action.name} · 人员 ${t.actorIds.join(',')} · 优先级 ${t.priority} · 前置 ${t.dependsOn.join(',')}')) ,
       Wrap(spacing: 8, runSpacing: 4, children: [
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.harvest, SocietyRole.farmer, householdId: 'house_a', priority: 5), child: const Text('排入收获')),
-        OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.store, SocietyRole.farmer, householdId: 'house_a', priority: 4, dependsOn: ['task-${state.day}-harvest-${state.tasks.length}']), child: const Text('排入入仓')),
+        OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.store, SocietyRole.farmer, householdId: 'house_a', priority: 4, dependsOn: state.tasks.where((t) => t.action == SocietyAction.harvest && t.householdId == 'house_a').map((t) => t.id).toList()), child: const Text('排入入仓')),
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.transport, SocietyRole.carrier, targetRegionId: 'harbor', amount: 10, priority: 3), child: const Text('排入运输')),
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.trade, SocietyRole.merchant, regionId: 'harbor', amount: 8, priority: 2), child: const Text('排入贸易')),
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.assessTax, SocietyRole.official, householdId: 'house_b', priority: 1), child: const Text('排入征税')),
