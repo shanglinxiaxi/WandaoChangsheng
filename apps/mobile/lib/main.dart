@@ -11,6 +11,7 @@ import 'sign_in_page.dart';
 import 'inventory_page.dart';
 import 'beginner_guide_page.dart';
 import 'core_pages.dart';
+import 'domain/core_game_repository.dart';
 import 'beginner_journey_page.dart';
 
 void main() => runApp(const WandaoApp());
@@ -59,13 +60,29 @@ class _ChroniclePageState extends State<ChroniclePage> {
     });
   }
 
-  void _preserve() {
+  Future<void> _preserve() async {
     final dungeon = _current;
     if (dungeon == null) return;
+    final preserved = _forge.preserve(dungeon);
+    var rewardMessage = '秘境已纳入本次游玩期间的世界档案。';
+    try {
+      final repository = CoreGameRepository();
+      final characters = await repository.loadCharacters();
+      if (characters.isNotEmpty) {
+        final updated = characters.first.gainExperience(30);
+        await repository.saveCharacter(updated);
+        rewardMessage += ' 主角色获得 30 修为。';
+      } else {
+        rewardMessage += ' 创建角色后，探索成果才会计入人物成长。';
+      }
+    } catch (error) {
+      rewardMessage += ' 人物奖励保存失败：$error';
+    }
+    if (!mounted) return;
     setState(() {
-      _archives.add(_forge.preserve(dungeon));
+      _archives.add(preserved);
       _current = null;
-      _message = '秘境已纳入世界档案。日后可继续探索与经营。';
+      _message = rewardMessage;
     });
   }
 
