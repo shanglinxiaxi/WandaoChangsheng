@@ -35,5 +35,7 @@ jobs:
         run: dotnet restore tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj
       - name: Build
         run: dotnet build tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj --no-restore --configuration Release
+      - name: Unity runtime compatibility build
+        run: dotnet build src/Wandao.Domain/Wandao.Domain.csproj --no-restore --configuration Release -f netstandard2.1
       - name: Test
         run: dotnet test tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj --no-build --configuration Release --logger "trx;LogFileName=domain-tests.trx"
