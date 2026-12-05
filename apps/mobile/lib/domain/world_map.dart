@@ -80,8 +80,25 @@ class WorldMapRoute {
   final int toll;
   final bool enabled;
 
-  int get travelCost =>
-      ((distance * (4 - roadLevel) + 3) ~/ 4).clamp(1, 999).toInt();
+  int get terrainPenalty {
+    switch (terrain) {
+      case WorldTerrain.plains:
+        return 0;
+      case WorldTerrain.coast:
+      case WorldTerrain.forest:
+        return 1;
+      case WorldTerrain.river:
+      case WorldTerrain.desert:
+        return 2;
+      case WorldTerrain.hills:
+      case WorldTerrain.mountain:
+      case WorldTerrain.marsh:
+        return 3;
+    }
+  }
+
+  int get travelCost => (((distance * (4 - roadLevel) + 3) ~/ 4) +
+      terrainPenalty).clamp(1, 999).toInt();
 
   Map<String, Object?> toJson() => {
     'id': id,
