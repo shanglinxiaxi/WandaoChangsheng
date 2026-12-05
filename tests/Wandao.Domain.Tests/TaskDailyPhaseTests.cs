@@ -69,7 +69,7 @@ public sealed class TaskDailyPhaseTests
         ]);
 
         Assert.Throws<InvalidOperationException>(() =>
-            new TaskDailyPhase().Propose(initial,
+            new TaskDailyPhase().ExecuteWithEvents(initial,
                 new WorldTickContext("cyclic-tasks", new WorldDay(11), 0)));
         Assert.Empty(initial.TaskAssignmentItems);
     }
@@ -81,9 +81,9 @@ public sealed class TaskDailyPhaseTests
             new SocietyTask("rest-farmer", SocietyAction.Rest, ["farmer"], "river")
         ]);
 
-        var proposal = new TaskDailyPhase().Propose(initial,
-            new WorldTickContext("local-task-proposal", new WorldDay(11), 0));
-        var next = proposal.Apply(initial);
+        var execution = new TaskDailyPhase().ExecuteWithEvents(initial,
+            new WorldTickContext("local-task-execution", new WorldDay(11), 0));
+        var next = execution.State;
 
         Assert.Single(next.TaskAssignmentItems);
         Assert.Empty(next.Society.CompletedTaskIds);
