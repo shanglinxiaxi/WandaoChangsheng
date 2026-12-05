@@ -117,7 +117,7 @@ class SocietyTask {
   const SocietyTask({required this.id,required this.action,required this.actorIds,
     required this.regionId,this.householdId,this.targetRegionId,this.amount=1,
     this.priority=0,this.dependsOn=const [],this.skillTag,this.trainingSkill,
-    this.routeDistance=1,this.routeToll=0,this.routeDanger=0});
+    this.routeDistance=0,this.routeToll=0,this.routeDanger=0});
   final String id,regionId;
   final SocietyAction action;
   final List<String> actorIds;
@@ -145,7 +145,7 @@ class SocietyTask {
     dependsOn:(j['dependsOn'] as List? ?? const []).cast<String>(),
     skillTag:j['skillTag']==null?null:SocietyRole.values.byName(j['skillTag'] as String),
     trainingSkill:j['trainingSkill']==null?null:SocietySkill.values.byName(j['trainingSkill'] as String),
-    routeDistance:j['routeDistance'] as int? ?? 1,routeToll:j['routeToll'] as int? ?? 0,
+    routeDistance:j['routeDistance'] as int? ?? 0,routeToll:j['routeToll'] as int? ?? 0,
     routeDanger:j['routeDanger'] as int? ?? 0);
 }
 
@@ -646,7 +646,7 @@ class SocietySimulationEngine {
           regions[region.id]=region.copyWith(warehouse:region.warehouse+moved);
           note='家庭入仓 '+moved.toString()+' 石';ok=true;break;
         case SocietyAction.transport:
-          if(!roles.contains(SocietyRole.carrier)||task.targetRegionId==null){note='运输需运输队与目的地';break;}
+          if(!roles.contains(SocietyRole.carrier)||task.targetRegionId==null||task.routeDistance<=0){note='运输需运输队、有效目的地与地图路线';break;}
           final target=regions[task.targetRegionId];
           if(target==null||target.id==region.id){note='目的地无效';break;}
           final moved=region.warehouse<task.amount?region.warehouse:task.amount;
@@ -723,7 +723,7 @@ class SocietySimulationEngine {
         case SocietyAction.rest:
           note='参与者休整';ok=true;break;
         case SocietyAction.migrate:
-          if(home==null||task.targetRegionId==null||!regions.containsKey(task.targetRegionId)){note='迁徙目标地区无效';break;}
+          if(home==null||task.targetRegionId==null||!regions.containsKey(task.targetRegionId)||task.routeDistance<=0){note='迁徙目标地区或地图路线无效';break;}
           if (region.treasury < task.routeToll) {note='迁徙路费不足';break;}
           homes[home.id]=home.copyWith(regionId:task.targetRegionId);
           regions[region.id]=region.copyWith(treasury:region.treasury-task.routeToll);
