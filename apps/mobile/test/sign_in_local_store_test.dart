@@ -3,11 +3,11 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:wandao_changsheng/domain/game_database.dart';
-import '../lib/domain/game_inventory_repository.dart';
-import '../lib/domain/game_inventory.dart';
-import '../lib/domain/sign_in_local_store.dart';
-import '../lib/domain/sign_in_service.dart';
-import '../lib/domain/sqlite_sign_in_repository.dart';
+import 'package:wandao_changsheng/domain/game_inventory_repository.dart';
+import 'package:wandao_changsheng/domain/game_inventory.dart';
+import 'package:wandao_changsheng/domain/sign_in_local_store.dart';
+import 'package:wandao_changsheng/domain/sign_in_service.dart';
+import 'package:wandao_changsheng/domain/sqlite_sign_in_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
