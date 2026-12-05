@@ -194,14 +194,22 @@ public sealed class ConstructionDailyPhase : IWorldSnapshotTickPhase<IntegratedW
         }
 
         var projectUpdates = projects;
-        var proposedAccounts = accounts;
-        var proposedLedger = ledger;
+        var baselineAccounts = snapshot.EconomicAccountItems.ToDictionary(
+            account => account.Id, account => account.Balance, StringComparer.Ordinal);
+        var accountDeltas = accounts.ToDictionary(
+            account => account.Id,
+            account => checked(account.Balance - baselineAccounts[account.Id]),
+            StringComparer.Ordinal);
+        var newLedgerEntries = ledger.Skip(snapshot.EconomicLedgerItems.Count).ToArray();
         return new WorldTickProposal<IntegratedWorldState>(current => current with
         {
             Projects = current.ProjectItems.Select(project =>
                 projectUpdates.TryGetValue(project.Id, out var updated) ? updated : project).ToArray(),
-            EconomicAccounts = proposedAccounts,
-            EconomicLedger = proposedLedger
+            EconomicAccounts = current.EconomicAccountItems.Select(account =>
+                accountDeltas.TryGetValue(account.Id, out var delta) && delta != 0
+                    ? account with { Balance = checked(account.Balance + delta) }
+                    : account).ToArray(),
+            EconomicLedger = current.EconomicLedgerItems.Concat(newLedgerEntries).ToArray()
         });
     }
 
