@@ -609,7 +609,7 @@ class WorldEconomyEngine {
         cashEntry(borrowerAfter, -repayment, 'debt_repayment', debt.id);
         cashEntry(lenderAfter, repayment, 'debt_repayment_received', debt.id);
         debts[index] = debt.copyWith(outstanding: debt.outstanding - repayment);
-        summaries.add('债务$debt.id偿还$repayment，剩余${debt.outstanding - repayment}');
+        summaries.add('债务${debt.id}偿还$repayment，剩余${debt.outstanding - repayment}');
         break;
       case WorldEconomyAction.createLease:
         if (intent.parcelId == null || intent.leaseId == null ||
