@@ -54,10 +54,12 @@ class _RelationshipPageState extends State<RelationshipPage> {
         _loading = false;
       });
     } catch (error) {
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _loading = false;
         _message = '人物关系读取失败：$error';
-      });
+        });
+      }
     }
   }
 
