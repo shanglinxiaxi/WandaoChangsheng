@@ -214,6 +214,63 @@ public sealed class EconomicLedgerTests
     }
 
     [Fact]
+    public void Economy_phase_collects_land_tax_into_granary_and_posts_fiscal_cost_to_ledger()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(89, [], [
+                new Household("home", "river", Population: 10, Grain: 100,
+                    Farmland: 2, TaxRate: 10, ChildCount: 2, AdultCount: 8)
+            ], [
+                new Region("river", "河谷", Warehouse: 100, Capacity: 500,
+                    TreasuryAccountId: "treasury", FiscalExpenseAccountId: "expense")
+            ], [], [], WeatherSeed: 17, TaxCost: 1),
+            Land: [new LandParcel("field", "river", 2, 80, "home")],
+            EconomicAccounts:
+            [
+                new EconomicAccount("treasury", "river", EconomicAccountKind.Government, "CNY", 100),
+                new EconomicAccount("expense", "public-works", EconomicAccountKind.Business, "CNY", 0)
+            ]);
+
+        var next = new EconomyDailyPhase().Execute(initial,
+            new WorldTickContext("tax-day-90", new WorldDay(90), 0));
+
+        Assert.Equal(98, next.Society.Regions.Single().Warehouse);
+        Assert.Equal(98, next.Society.Households.Single().Grain);
+        Assert.Equal(90, next.Society.Households.Single().LastTaxDay);
+        Assert.Equal(99, next.EconomicAccountItems.Single(x => x.Id == "treasury").Balance);
+        Assert.Equal(1, next.EconomicAccountItems.Single(x => x.Id == "expense").Balance);
+        Assert.Equal("tax_collection_cost", Assert.Single(next.EconomicLedgerItems).EntryType);
+        Assert.Equal(100, next.EconomicAccountItems.Sum(x => x.Balance));
+        Assert.Equal(100, initial.EconomicAccountItems.Sum(x => x.Balance));
+    }
+
+    [Fact]
+    public void Economy_phase_does_not_tax_grain_reserved_for_daily_household_rations()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(89, [], [
+                new Household("home", "river", Population: 10, Grain: 10,
+                    Farmland: 2, TaxRate: 10, ChildCount: 2, AdultCount: 8)
+            ], [
+                new Region("river", "河谷", Warehouse: 100, Capacity: 500,
+                    TreasuryAccountId: "treasury", FiscalExpenseAccountId: "expense")
+            ], [], [], WeatherSeed: 17, TaxCost: 1),
+            Land: [new LandParcel("field", "river", 2, 80, "home")],
+            EconomicAccounts:
+            [
+                new EconomicAccount("treasury", "river", EconomicAccountKind.Government, "CNY", 100),
+                new EconomicAccount("expense", "public-works", EconomicAccountKind.Business, "CNY", 0)
+            ]);
+
+        var next = new EconomyDailyPhase().Execute(initial,
+            new WorldTickContext("tax-no-food", new WorldDay(90), 0));
+
+        Assert.Equal(10, next.Society.Households.Single().Grain);
+        Assert.Equal(0, next.Society.Households.Single().LastTaxDay);
+        Assert.Empty(next.EconomicLedgerItems);
+    }
+
+    [Fact]
     public void Lease_settlement_pays_due_rent_and_carries_unpaid_rent_as_arrears()
     {
         var accounts = new[]
