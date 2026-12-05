@@ -373,7 +373,8 @@ class SocietyConstructionEngine {
         }
       }
       final contract = blueprint.treasuryCost * 2;
-      if (context.treasury < contract) throw StateError('财政不足，无法支付委托合同');
+      final deposit = (contract * 30 + 99) ~/ 100;
+      if (context.treasury < deposit) throw StateError('财政不足，无法支付委托工程首期款');
       return SocietyConstructionResult(
         project: SocietyConstructionProject(
           id: projectId,
@@ -383,10 +384,12 @@ class SocietyConstructionEngine {
           contractorSkills: Map.unmodifiable({
             for (final entry in contractorSkills.entries) entry.key.name: entry.value,
           }),
+          contractTotal: contract,
+          contractPaid: deposit,
         ),
         materialsAfter: Map.unmodifiable(context.materials),
-        treasuryAfter: context.treasury - contract,
-        message: '已签订委托合同；承包方自备材料，仍需按期验收并承担维护费用',
+        treasuryAfter: context.treasury - deposit,
+        message: '委托合同已签订：支付30%预付款，其余按工程节点付款，竣工后质量验收结算',
       );
     }
 
