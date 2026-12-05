@@ -33,7 +33,10 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
         var inventories = candidate.EconomicInventoryItems.ToList();
         var eventRecords = candidate.EventItems.ToList();
         var emitted = new List<WorldEvent>();
-        var occupied = new HashSet<string>(StringComparer.Ordinal);
+        var occupied = candidate.ProjectItems
+            .Where(project => !project.Defaulted && project.Progress < 100)
+            .SelectMany(project => project.WorkerIds ?? [])
+            .ToHashSet(StringComparer.Ordinal);
 
         int HouseholdIndex(string id) => households.FindIndex(item => item.Id == id);
         int RegionIndex(string id) => regions.FindIndex(item => item.Id == id);
@@ -395,6 +398,20 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                             Energy = Math.Max(0, people[personIndex].Energy - 1)
                         };
                 }
+                continue;
+            }
+
+            var constructionConflict = assignment.ActorIds.Any(occupied.Contains);
+            if (constructionConflict)
+            {
+                SetAssignment(index, assignment with
+                {
+                    Status = TaskAssignmentStatus.Deferred,
+                    RemainingTravelDays = 0,
+                    Note = "人员已被未完工建设项目占用"
+                });
+                Emit(task, "deferred", "society_task_deferred",
+                    $"任务 {task.Id} 暂缓：人员已被建设项目占用");
                 continue;
             }
 
