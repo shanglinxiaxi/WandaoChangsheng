@@ -564,14 +564,16 @@ public sealed class WorldTransactionEngine
         {
             if (string.IsNullOrWhiteSpace(profile.PersonId) || !ids.Add(profile.PersonId) ||
                 !state.Society.People.Any(person => person.Id == profile.PersonId) ||
-                profile.Constitution < 0 || profile.Comprehension < 0 || profile.Experience < 0 ||
+                profile.Constitution is < 0 or > 100 || profile.Comprehension is < 0 or > 100 || profile.Experience < 0 ||
                 profile.Energy is < 0 or > 100 || profile.SpiritStones < 0 ||
                 !Enum.IsDefined(profile.Realm) || profile.RealmProgress < 0 ||
                 profile.RealmStage is < 0 or > 3 || profile.DailyExperience < 0 ||
                 profile.LastPracticeDay < -1 || profile.InsightCount < 0)
                 throw new InvalidOperationException($"修行档案数据无效：{profile.PersonId}");
-            var techniques = (profile.Techniques ?? []).Concat(
-                profile.Technique is null ? [] : [profile.Technique]);
+            var techniques = (profile.Techniques ?? Array.Empty<CultivationTechnique>()).ToList();
+            if (profile.Technique is not null &&
+                !techniques.Any(technique => technique.Id == profile.Technique.Id))
+                techniques.Add(profile.Technique);
             var techniqueIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var technique in techniques)
                 if (string.IsNullOrWhiteSpace(technique.Id) || string.IsNullOrWhiteSpace(technique.Name) ||
