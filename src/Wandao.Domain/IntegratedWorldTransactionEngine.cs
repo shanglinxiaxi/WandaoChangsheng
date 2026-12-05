@@ -126,6 +126,8 @@ public sealed class WorldTransactionEngine
             throw new ArgumentException("世界事务编号不能为空", nameof(transactionId));
 
         Validate(initial);
+        if (advanceDay)
+            throw new NotSupportedException("世界日结算尚未完成 C# 迁移；请使用 advanceDay=false，避免静默跳过原有每日模拟。");
         if (intents.Select(x => x.Id).Distinct(StringComparer.Ordinal).Count() != intents.Count)
             throw new InvalidOperationException("事务内意图编号重复");
 
@@ -265,7 +267,7 @@ public sealed class WorldTransactionEngine
             initial.Society with { People = people.AsReadOnly(), Regions = regions.AsReadOnly(), Tasks = tasks.AsReadOnly() },
             land.AsReadOnly(), buildings.AsReadOnly(), projects.AsReadOnly(), stocks.AsReadOnly(),
             initial.HealthItems, contractors.AsReadOnly(), events.AsReadOnly(), initial.SchemaVersion);
-        SyncLand(state);
+        state = SyncLand(state);
         Validate(state);
         return new WorldTransactionResult(state, summaries.AsReadOnly());
     }
