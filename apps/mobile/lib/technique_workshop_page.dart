@@ -7,7 +7,6 @@ import 'domain/cultivation_system.dart';
 import 'domain/game_inventory.dart';
 import 'domain/game_inventory_repository.dart';
 import 'domain/technique_creation.dart';
-import 'domain/world_transaction_engine.dart';
 
 class TechniqueWorkshopPage extends StatefulWidget {
   const TechniqueWorkshopPage({super.key});
