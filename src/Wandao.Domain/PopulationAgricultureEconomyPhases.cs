@@ -193,10 +193,10 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
                         AdultCount = change.AdultCount,
                         ElderCount = change.ElderCount
                     };
-                }).ToArray()
+                }).ToArray(),
+                People = current.Society.People.Select(person =>
+                    personUpdates.TryGetValue(person.Id, out var updated) ? updated : person).ToArray()
             },
-            People = current.Society.People.Select(person =>
-                personUpdates.TryGetValue(person.Id, out var updated) ? updated : person).ToArray(),
             Health = current.HealthItems.Select(record =>
                 healthUpdates.TryGetValue(record.HouseholdId, out var updated) ? updated : record)
                 .Concat(healthUpdates.Values.Where(updated =>
