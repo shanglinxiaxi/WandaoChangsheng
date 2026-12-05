@@ -72,11 +72,13 @@ class CultivationState {
     this.realmProgress = 0,
     this.dailyExperience = 0,
     this.lastPracticeDay = -1,
+    this.insightCount = 0,
   }) : assert(experience >= 0),
        assert(energy >= 0 && energy <= 100),
        assert(spiritStones >= 0),
        assert(realmProgress >= 0),
-       assert(dailyExperience >= 0);
+       assert(dailyExperience >= 0),
+       assert(insightCount >= 0);
 
   final int experience;
   final int energy;
@@ -85,6 +87,7 @@ class CultivationState {
   final int realmProgress;
   final int dailyExperience;
   final int lastPracticeDay;
+  final int insightCount;
 
   CultivationState copyWith({
     int? experience,
@@ -94,6 +97,7 @@ class CultivationState {
     int? realmProgress,
     int? dailyExperience,
     int? lastPracticeDay,
+    int? insightCount,
   }) => CultivationState(
     experience: experience ?? this.experience,
     energy: energy ?? this.energy,
@@ -102,6 +106,7 @@ class CultivationState {
     realmProgress: realmProgress ?? this.realmProgress,
     dailyExperience: dailyExperience ?? this.dailyExperience,
     lastPracticeDay: lastPracticeDay ?? this.lastPracticeDay,
+    insightCount: insightCount ?? this.insightCount,
   );
 }
 
@@ -116,13 +121,15 @@ class CultivationInput {
     this.technique,
     this.realmDailyCap = 100,
     this.energyCostPerHour = 5,
-    this.spiritStoneCostPerSession = 1,
+    this.spiritStoneCostPerSession = 0,
+    this.experienceCount = 0,
   }) : assert(day >= 0),
        assert(hours >= 1 && hours <= 8),
        assert(constitution >= 0 && comprehension >= 0),
        assert(environmentQuality >= 0 && environmentQuality <= 100),
        assert(insightRoll >= 0 && insightRoll < 10000),
-       assert(realmDailyCap > 0);
+       assert(realmDailyCap > 0),
+       assert(experienceCount >= 0);
 
   final int day;
   final int hours;
@@ -134,6 +141,7 @@ class CultivationInput {
   final int realmDailyCap;
   final int energyCostPerHour;
   final int spiritStoneCostPerSession;
+  final int experienceCount;
 }
 
 class CultivationResult {
@@ -186,7 +194,7 @@ class CultivationEngine {
 
     final insightChance = (input.comprehension * 8 +
         (technique?.proficiency ?? 0) ~/ 20 +
-        input.environmentQuality * 2).clamp(0, 2500);
+        input.environmentQuality * 2 + input.experienceCount * 15).clamp(0, 2500);
     final insight = input.insightRoll < insightChance;
     final updatedTechnique = technique == null
         ? null
@@ -198,6 +206,7 @@ class CultivationEngine {
       realmProgress: current.realmProgress + gain,
       dailyExperience: dailyUsed + gain,
       lastPracticeDay: input.day,
+      insightCount: current.insightCount + (insight ? 1 : 0),
     );
     final message = gain == 0
         ? '今日修为已达当前境界的修炼上限。'
