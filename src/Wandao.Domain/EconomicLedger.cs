@@ -103,8 +103,8 @@ public static class EconomicLedgerEngine
         string entryType,
         string referenceId)
     {
-        ArgumentNullException.ThrowIfNull(accounts);
-        ArgumentNullException.ThrowIfNull(entries);
+        if (accounts is null) throw new ArgumentNullException(nameof(accounts));
+        if (entries is null) throw new ArgumentNullException(nameof(entries));
         if (string.IsNullOrWhiteSpace(entryId) || string.IsNullOrWhiteSpace(entryType) ||
             string.IsNullOrWhiteSpace(referenceId) || day < 1 || amount <= 0 ||
             string.IsNullOrWhiteSpace(debitAccountId) || string.IsNullOrWhiteSpace(creditAccountId) ||
