@@ -22,7 +22,7 @@ public static class WorldEnvironmentRules
             < 10 => WorldWeather.Rain,
             _ => WorldWeather.Clear
         };
-        var season = ((day - 1) / 90) % 4 switch
+        var season = (((day - 1) / 90) % 4) switch
         {
             0 => WorldSeason.Spring,
             1 => WorldSeason.Summer,
