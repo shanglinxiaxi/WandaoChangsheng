@@ -727,4 +727,117 @@ void main() {
     expect(initial.land.single.ownerId, 'house_a');
   });
 
+
+  test('one construction causally changes treasury, labor, market and fortification order', () {
+    final people = List<SocietyPerson>.generate(16, (index) {
+      final person = SocietyPerson(
+        id: 'worker-$index',
+        name: '工人$index',
+        role: SocietyRole.farmer,
+      );
+      if (index == 0) return person.allocateSkills({'construction': 5});
+      if (index == 1) return person.allocateSkills({
+        'construction': 3,
+        'engineering': 2,
+      });
+      if (index == 2) return person.allocateSkills({
+        'engineering': 1,
+        'governance': 2,
+      });
+      return person;
+    });
+    final actorIds = List<String>.generate(16, (index) => 'worker-$index');
+    final initial = IntegratedWorldState(
+      society: SocietyWorldState(
+        people: people,
+        households: const [
+          SocietyHousehold(
+            id: 'families', regionId: 'river', population: 100,
+            adultCount: 100, grain: 300,
+          ),
+        ],
+        regions: const [
+          SocietyRegion(
+            id: 'river', name: '河谷', treasury: 500,
+            warehouse: 0, capacity: 500, market: 0, basePrice: 10, price: 10,
+          ),
+        ],
+      ),
+      land: const [
+        WorldLandParcel(
+          id: 'wall-site', regionId: 'river', area: 8, quality: 60,
+          ownerId: 'player', use: WorldLandUse.wilderness,
+        ),
+      ],
+      buildings: const [
+        SocietyBuilding(
+          id: 'workshop', regionId: 'river',
+          type: SocietyBuildingType.workshop,
+        ),
+      ],
+      stocks: const [
+        WorldResourceStock(
+          regionId: 'river',
+          items: {'stone': 60, 'timber': 15, 'iron': 5},
+        ),
+      ],
+    );
+
+    final started = engine.execute(
+      initial: initial,
+      transactionId: 'causal-wall-start',
+      advanceDay: false,
+      intents: [
+        WorldIntent(
+          id: 'start-wall', type: WorldIntentType.startConstruction,
+          regionId: 'river', requesterId: 'player',
+          actorIds: actorIds, projectId: 'wall-project',
+          parcelId: 'wall-site', buildingType: SocietyBuildingType.wall,
+        ),
+      ],
+    ).state;
+    expect(started.society.regions.single.treasury, 455);
+    expect(started.stocks.single.items['stone'], 0);
+    expect(started.society.people.first.workload, 1);
+    expect(started.society.regions.single.constructionDemand, greaterThan(0));
+
+    final marketTick = engine.execute(
+      initial: started,
+      transactionId: 'causal-wall-market-tick',
+      intents: const [],
+      advanceDay: true,
+    ).state;
+    expect(marketTick.society.regions.single.price, greaterThan(10));
+    expect(marketTick.society.households.single.population, 100);
+
+    final lifecycleIntents = <WorldIntent>[
+      for (var step = 0; step < 4; step++)
+        WorldIntent(
+          id: 'wall-advance-$step',
+          type: WorldIntentType.advanceConstruction,
+          regionId: 'river',
+          projectId: 'wall-project',
+          actorIds: actorIds,
+        ),
+      WorldIntent(
+        id: 'wall-commission',
+        type: WorldIntentType.commissionConstruction,
+        regionId: 'river',
+        projectId: 'wall-project',
+        actorIds: actorIds,
+      ),
+    ];
+    final completed = engine.execute(
+      initial: marketTick,
+      transactionId: 'causal-wall-complete',
+      intents: lifecycleIntents,
+      advanceDay: false,
+    ).state;
+    expect(completed.projects, isEmpty);
+    expect(completed.buildings.any((building) =>
+      building.type == SocietyBuildingType.wall), isTrue);
+    expect(completed.society.regions.single.order, 63);
+    expect(completed.society.people.first.workload, greaterThan(1));
+  });
+
 }
