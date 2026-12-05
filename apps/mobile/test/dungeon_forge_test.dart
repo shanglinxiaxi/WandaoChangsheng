@@ -35,6 +35,18 @@ void main() {
     expect(ab.disposition, DungeonDisposition.preserved);
   });
 
+  test('unpreserved worlds cannot be fused', () {
+    const unexplored = Dungeon(
+      id: 'not-preserved',
+      name: '未保留之界',
+      seed: 3,
+      ecology: '荒界',
+      resources: ['砂石'],
+      danger: 1,
+    );
+    expect(() => forge.fuse(unexplored, alpha), throwsStateError);
+  });
+
   test('the same world cannot be fused with itself', () {
     expect(() => forge.fuse(alpha, alpha), throwsArgumentError);
   });
