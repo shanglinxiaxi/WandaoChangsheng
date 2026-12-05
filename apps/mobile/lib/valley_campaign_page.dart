@@ -226,6 +226,8 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
                       padding: const EdgeInsets.all(16),
                       child: Text(_message),
                     )),
+                    const SizedBox(height: 16),
+                    _buildSocietyPanel(),
                     const SizedBox(height: 12),
                     const Text('资源账本', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     if (_ledger.isEmpty)
