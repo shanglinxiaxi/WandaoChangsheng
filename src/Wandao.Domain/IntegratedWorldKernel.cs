@@ -7,6 +7,11 @@ namespace Wandao.Domain;
 public sealed class IntegratedWorldKernel
 {
     private const string DayAdvancePhaseId = "world.day.advance";
+    public static IReadOnlyList<string> RequiredTickPhaseIds { get; } = Array.AsReadOnly(new[]
+    {
+        "environment", "population", "agriculture", "economy",
+        "construction", "governance", "cultivation", "tasks"
+    });
     private readonly WorldTransactionCoordinator<IntegratedWorldState> _coordinator;
     private readonly WorldTransactionEngine _commands;
 
@@ -18,6 +23,9 @@ public sealed class IntegratedWorldKernel
             initialState, Array.Empty<IWorldIntentHandler<IntegratedWorldState>>());
         _commands = new WorldTransactionEngine();
         TickPhases = (initialTickPhases ?? []).ToArray();
+        if (TickPhases.Any(x => x is null || x.PhaseId == DayAdvancePhaseId) ||
+            TickPhases.Select(x => x.PhaseId).Distinct(StringComparer.Ordinal).Count() != TickPhases.Count)
+            throw new ArgumentException("WorldTick 阶段为空或 ID 重复", nameof(initialTickPhases));
         if (TickPhases.Any(x => x.PhaseId == DayAdvancePhaseId))
             throw new ArgumentException("world.day.advance 是内核保留阶段 ID", nameof(initialTickPhases));
     }
@@ -60,6 +68,9 @@ public sealed class IntegratedWorldKernel
     {
         if (targetDay.Value != State.Society.Day + 1)
             return new(false, "world_day_not_next:" + State.Society.Day, State, Revision, []);
+        var missing = RequiredTickPhaseIds.Except(TickPhases.Select(x => x.PhaseId), StringComparer.Ordinal).ToArray();
+        if (missing.Length > 0)
+            return new(false, "world_tick_missing_required_phases:" + string.Join(",", missing), State, Revision, []);
 
         var context = new WorldTickContext(tickId, targetDay, expectedRevision);
         var phases = TickPhases.ToList();
