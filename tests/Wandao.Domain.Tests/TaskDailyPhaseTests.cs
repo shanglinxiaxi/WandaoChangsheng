@@ -37,7 +37,7 @@ public sealed class TaskDailyPhaseTests
         var next = new TaskDailyPhase().Execute(initial,
             new WorldTickContext("task-day-11", new WorldDay(11), 0));
 
-        Assert.Equal(["rest-farmer"], next.TaskAssignmentItems.Select(x => x.TaskId));
+        Assert.Equal(["rest-farmer"], next.TaskAssignmentItems.Select(x => x.TaskId).ToArray());
         Assert.Empty(initial.TaskAssignmentItems);
         Assert.Equal(initial.Society.Tasks, next.Society.Tasks);
         Assert.Equal(initial.Society.People, next.Society.People);
