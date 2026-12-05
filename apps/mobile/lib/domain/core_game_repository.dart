@@ -5,7 +5,8 @@ import 'package:sqflite/sqflite.dart';
 import 'character.dart';
 import 'faction.dart';
 import 'dungeon.dart';
-import 'game_database.dart';\nimport 'valley_world_engine.dart';
+import 'game_database.dart';
+import 'valley_world_engine.dart';
 
 /// Local-first persistence for the two primary game entities.
 class CoreGameRepository {
