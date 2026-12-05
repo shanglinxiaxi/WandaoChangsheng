@@ -81,6 +81,41 @@ public sealed class PopulationAgricultureEconomyPhaseTests
     }
 
     [Fact]
+    public void Population_agriculture_and_economy_remain_valid_over_360_atomic_ticks()
+    {
+        var phases = IntegratedWorldKernel.RequiredTickPhaseIds.Select((id, index) =>
+            (IWorldTickPhase<IntegratedWorldState>)(id switch
+            {
+                "population" => new PopulationDailyPhase(),
+                "agriculture" => new AgricultureDailyPhase(),
+                "economy" => new EconomyDailyPhase(),
+                _ => new NoOpPhase(id, index)
+            })).ToArray();
+        var initial = State(day: 89, grain: 1000, warehouse: 1000);
+        var kernel = new IntegratedWorldKernel(initial, phases);
+
+        for (var offset = 1; offset <= 360; offset++)
+        {
+            var result = kernel.RunWorldTick("long-run-" + offset, offset - 1,
+                new WorldDay(89 + offset));
+            Assert.True(result.Committed, result.RejectionReason);
+            var state = kernel.State;
+            var home = state.Society.Households.Single();
+            var region = state.Society.Regions.Single();
+            Assert.True(home.Grain >= 0);
+            Assert.True(region.Warehouse >= 0);
+            Assert.True(region.Market >= 0);
+            Assert.Equal(home.Population,
+                home.ChildCount + home.AdultCount + home.ElderCount);
+        }
+
+        Assert.Equal(449, kernel.State.Society.Day);
+        Assert.Equal(361, kernel.State.Society.Version);
+        Assert.Equal(360, kernel.Revision);
+        Assert.Equal(31, kernel.State.Society.Households.Single().AgeYears);
+    }
+
+    [Fact]
     public void Integrated_tick_rolls_back_population_agriculture_and_economy_together()
     {
         var phases = IntegratedWorldKernel.RequiredTickPhaseIds.Select((id, index) =>
