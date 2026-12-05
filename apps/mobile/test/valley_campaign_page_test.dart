@@ -24,6 +24,26 @@ class _FakeValleyRepository extends CoreGameRepository {
   );
 
   @override
+  Future<WorldTickResult> settleWorldTick({
+    required String tickId,
+    required ValleyActionType action,
+    required SocietyWorldState initialSocietyState,
+    String? actorId,
+    String worldId = 'hegu_zhou',
+  }) async {
+    final valleyResult = const ValleyWorldEngine().apply(
+      state,
+      actionId: tickId,
+      action: action,
+      actorId: actorId,
+    );
+    final societyResult = const SocietySimulationEngine().settleDay(society);
+    state = valleyResult.state;
+    society = societyResult.state;
+    return WorldTickResult(valley: valleyResult, society: societyResult);
+  }
+
+  @override
   Future<SocietyWorldState> loadSocietyWorldState({String worldId = 'hegu_zhou'}) async => society;
 
   @override
@@ -106,6 +126,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('推进社会运行一日'), 300, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('推进社会运行一日'));
     await tester.pumpAndSettle();
-    expect(repository.society.day, 2);
+    expect(repository.society.day, 3);
+    expect(repository.state.day, 3);
   });
 }
