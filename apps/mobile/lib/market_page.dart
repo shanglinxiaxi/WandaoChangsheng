@@ -43,7 +43,7 @@ class _MarketPageState extends State<MarketPage> {
     try {
       final characters = await _repository.loadCharacters();
       if (characters.isEmpty) {
-        if (mounted) setState(() => _loading = false);
+        if (mounted) { setState(() => _loading = false); }
         return;
       }
       final player = characters.first;
@@ -258,9 +258,9 @@ class _MarketPageState extends State<MarketPage> {
         _message = result.summaries.join('；');
       });
     } catch (error) {
-      if (mounted) setState(() => _message = '挂单失败：$error');
+      if (mounted) { setState(() => _message = '挂单失败：$error'); }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) { setState(() => _busy = false); }
     }
   }
 
@@ -292,9 +292,9 @@ class _MarketPageState extends State<MarketPage> {
         _message = result.summaries.join('；');
       });
     } catch (error) {
-      if (mounted) setState(() => _message = '撤单失败：$error');
+      if (mounted) { setState(() => _message = '撤单失败：$error'); }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) { setState(() => _busy = false); }
     }
   }
 
