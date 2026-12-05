@@ -55,23 +55,23 @@ class SocietyHousehold {
 
 class SocietyRegion {
   const SocietyRegion({required this.id,required this.name,this.warehouse=100,
-    this.capacity=200,this.market=0,this.basePrice=10,this.price=10,
-    this.transportCost=2,this.treasury=100,this.demandBonus=0,this.competition=1});
+    this.capacity=200,this.market=0,this.fieldGrain=0,this.basePrice=10,this.price=10,
+    this.transportCost=2,this.treasury=100,this.order=60,this.demandBonus=0,this.competition=1});
   final String id,name;
-  final int warehouse,capacity,market,basePrice,price,transportCost,treasury,demandBonus,competition;
-  SocietyRegion copyWith({int? warehouse,int? capacity,int? market,int? price,int? treasury,int? demandBonus,int? competition})=>
+  final int warehouse,capacity,market,fieldGrain,basePrice,price,transportCost,treasury,order,demandBonus,competition;
+  SocietyRegion copyWith({int? warehouse,int? capacity,int? market,int? fieldGrain,int? price,int? treasury,int? order,int? demandBonus,int? competition})=>
     SocietyRegion(id:id,name:name,warehouse:warehouse??this.warehouse,
-      capacity:capacity??this.capacity,market:market??this.market,basePrice:basePrice,
-      price:price??this.price,transportCost:transportCost,treasury:treasury??this.treasury,demandBonus:demandBonus??this.demandBonus,competition:competition??this.competition);
+      capacity:capacity??this.capacity,market:market??this.market,fieldGrain:fieldGrain??this.fieldGrain,basePrice:basePrice,
+      price:price??this.price,transportCost:transportCost,treasury:treasury??this.treasury,order:order??this.order,demandBonus:demandBonus??this.demandBonus,competition:competition??this.competition);
   Map<String,Object?> toJson()=>{'id':id,'name':name,'warehouse':warehouse,
-    'capacity':capacity,'market':market,'basePrice':basePrice,'price':price,
-    'transportCost':transportCost,'treasury':treasury,'demandBonus':demandBonus,'competition':competition};
+    'capacity':capacity,'market':market,'fieldGrain':fieldGrain,'basePrice':basePrice,'price':price,
+    'transportCost':transportCost,'treasury':treasury,'order':order,'demandBonus':demandBonus,'competition':competition};
   factory SocietyRegion.fromJson(Map<String,dynamic> j)=>SocietyRegion(
     id:j['id'] as String,name:j['name'] as String,
     warehouse:j['warehouse'] as int? ?? 100,capacity:j['capacity'] as int? ?? 200,
-    market:j['market'] as int? ?? 0,basePrice:j['basePrice'] as int? ?? 10,
+    market:j['market'] as int? ?? 0,fieldGrain:j['fieldGrain'] as int? ?? 0,basePrice:j['basePrice'] as int? ?? 10,
     price:j['price'] as int? ?? 10,transportCost:j['transportCost'] as int? ?? 2,
-    treasury:j['treasury'] as int? ?? 100,demandBonus:j['demandBonus'] as int? ?? 0,competition:j['competition'] as int? ?? 1);
+    treasury:j['treasury'] as int? ?? 100,order:j['order'] as int? ?? 60,demandBonus:j['demandBonus'] as int? ?? 0,competition:j['competition'] as int? ?? 1);
 }
 
 class SocietyTask {
@@ -201,10 +201,12 @@ class SocietyValleyCoupler {
     final farmland = households.fold<int>(0, (sum, item) => sum + item.farmland);
     return valley.copyWith(
       grain: primary.warehouse,
+      fieldGrain: primary.fieldGrain,
       marketGrain: primary.market,
       treasury: primary.treasury,
       granaryCapacity: primary.capacity,
       grainPrice: primary.price,
+      order: primary.order,
       population: population,
       farmland: farmland,
     );
@@ -212,27 +214,42 @@ class SocietyValleyCoupler {
 
   SocietyWorldState applyValleyToSociety(
     SocietyWorldState society,
-    ValleyWorldState valley,
-  ) {
-    var found = false;
+    ValleyWorldState valley, {
+    required ValleyActionType action,
+  }) {
+    final primary = society.regions.where((region) => region.id == primaryRegionId);
+    if (primary.isEmpty) {
+      throw StateError('社会模拟缺少主地区，无法接收河谷行动结果');
+    }
+    final previous = primary.first;
+    var households = society.households;
+    if (action == ValleyActionType.collectTax) {
+      final collected = valley.grain - previous.warehouse;
+      if (collected > 0) {
+        households = _transferHouseholdGrain(households, collected, remove: true);
+      }
+    } else if (action == ValleyActionType.relief) {
+      final issued = previous.warehouse - valley.grain;
+      if (issued > 0) {
+        households = _transferHouseholdGrain(households, issued, remove: false);
+      }
+    }
     final regions = society.regions.map((region) {
       if (region.id != primaryRegionId) return region;
-      found = true;
       return region.copyWith(
         warehouse: valley.grain,
+        fieldGrain: valley.fieldGrain,
         capacity: valley.granaryCapacity,
         market: valley.marketGrain,
         price: valley.grainPrice,
         treasury: valley.treasury,
+        order: valley.order,
       );
     }).toList(growable: false);
-    if (!found) {
-      throw StateError('社会模拟缺少主地区，无法接收河谷行动结果');
-    }
     return SocietyWorldState(
       day: society.day,
       people: society.people,
-      households: society.households,
+      households: households,
       regions: regions,
       tasks: society.tasks,
       completedTaskIds: society.completedTaskIds,
@@ -240,6 +257,55 @@ class SocietyValleyCoupler {
       taxCost: society.taxCost,
       version: society.version,
     );
+  }
+
+  List<SocietyHousehold> _transferHouseholdGrain(
+    List<SocietyHousehold> households,
+    int amount, {
+    required bool remove,
+  }) {
+    final selected = households
+        .where((household) => household.regionId == primaryRegionId)
+        .toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+    final totalPopulation = selected.fold<int>(0, (sum, item) => sum + item.population);
+    if (amount <= 0 || totalPopulation <= 0) {
+      throw StateError('家庭粮食转移缺少有效数量或人口');
+    }
+    if (remove && selected.fold<int>(0, (sum, item) => sum + item.grain) < amount) {
+      throw StateError('家庭存粮不足，不能完成河谷税粮征收');
+    }
+    var remaining = amount;
+    final changes = <String, int>{};
+    for (var index = 0; index < selected.length; index++) {
+      final household = selected[index];
+      final planned = index == selected.length - 1
+          ? remaining
+          : amount * household.population ~/ totalPopulation;
+      final moved = remove
+          ? (planned < household.grain ? planned : household.grain)
+          : planned;
+      changes[household.id] = moved;
+      remaining -= moved;
+    }
+    if (remove && remaining > 0) {
+      for (final household in selected) {
+        final already = changes[household.id] ?? 0;
+        final available = household.grain - already;
+        final extra = remaining < available ? remaining : available;
+        changes[household.id] = already + extra;
+        remaining -= extra;
+        if (remaining == 0) break;
+      }
+    }
+    if (remaining != 0) {
+      throw StateError('家庭粮食分配未能守恒，世界事务已取消');
+    }
+    return households.map((household) {
+      final moved = changes[household.id];
+      if (moved == null) return household;
+      return household.copyWith(grain: remove ? household.grain - moved : household.grain + moved);
+    }).toList(growable: false);
   }
 }
 
