@@ -97,6 +97,26 @@ public sealed class IntegratedWorldKernelTests
     }
 
     [Fact]
+    public void Default_kernel_registers_all_real_snapshot_only_phases_and_runs_one_atomic_day()
+    {
+        var kernel = new IntegratedWorldKernel(MakeState());
+
+        Assert.Equal(IntegratedWorldKernel.RequiredTickPhaseIds,
+            kernel.TickPhases.Select(phase => phase.PhaseId));
+        Assert.All(kernel.TickPhases,
+            phase => Assert.IsAssignableFrom<IWorldSnapshotTickPhase<IntegratedWorldState>>(phase));
+
+        var result = kernel.RunWorldTick("default-pipeline-day-91", 0, new WorldDay(91));
+
+        Assert.True(result.Committed, result.RejectionReason);
+        Assert.Equal(91, kernel.State.Society.Day);
+        Assert.Equal(1, kernel.Revision);
+        Assert.Equal(9, kernel.EventLog.Count);
+        Assert.NotNull(kernel.State.Environment);
+        Assert.Equal(91, kernel.State.Environment!.Day);
+    }
+
+    [Fact]
     public void Integrated_command_commits_only_through_kernel_and_is_idempotent()
     {
         var kernel = new IntegratedWorldKernel(MakeState());
