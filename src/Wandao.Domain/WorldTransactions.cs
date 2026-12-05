@@ -37,6 +37,8 @@ public sealed record WorldKernelResult<TState>(
     long Revision,
     IReadOnlyList<WorldEvent> Events);
 
+public sealed record WorldKernelSnapshot<TState>(TState State, long Revision);
+
 public sealed record WorldTickContext(
     string TickId,
     WorldDay Day,
@@ -104,6 +106,10 @@ public sealed class WorldTransactionCoordinator<TState>
 
     public TState State { get { lock (_gate) return _state.DeepClone(); } }
     public long Revision { get { lock (_gate) return _revision; } }
+    public WorldKernelSnapshot<TState> ReadSnapshot()
+    {
+        lock (_gate) return new WorldKernelSnapshot<TState>(_state.DeepClone(), _revision);
+    }
     public IReadOnlyList<WorldEvent> EventLog
     {
         get { lock (_gate) return Array.AsReadOnly(_eventLog.ToArray()); }
