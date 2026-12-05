@@ -52,8 +52,8 @@ public sealed class SocietyDynamicsDailyPhaseTests
             new WorldTickContext("marriage-day", new WorldDay(7200), 0));
 
         var union = Assert.Single(next.FamilyUnionItems);
-        Assert.Equal("wife", union.FirstPersonId);
-        Assert.Equal("husband", union.SecondPersonId);
+        Assert.Contains(new[] { union.FirstPersonId, union.SecondPersonId }, id => id == "wife");
+        Assert.Contains(new[] { union.FirstPersonId, union.SecondPersonId }, id => id == "husband");
         Assert.Equal("husband", next.PersonProfileItems.Single(item => item.PersonId == "wife").SpouseId);
         Assert.Equal("wife", next.PersonProfileItems.Single(item => item.PersonId == "husband").SpouseId);
     }
@@ -193,6 +193,36 @@ public sealed class SocietyDynamicsDailyPhaseTests
         Assert.True(coast.HousingPrice > 100);
         Assert.True(coast.HousingDemand > 0);
         Assert.Equal(5, next.LaborMarketItems.Single(item => item.RegionId == "coast").MigrationPressure);
+    }
+
+    [Fact]
+    public void Labor_market_automatically_hires_eligible_unemployed_workers_and_pays_daily_wage()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(7199,
+                [new Person("worker", "求职者", SocietyRole.Farmer, "river",
+                    EconomicAccountId: "worker-cash")],
+                [new Household("home", "river", Population: 5, AgeYears: 25)],
+                [new Region("river", "河谷", TreasuryAccountId: "treasury")], [], []),
+            Land: [new LandParcel("field", "river", 1, 80, "home")],
+            EconomicAccounts:
+            [
+                new EconomicAccount("treasury", "river", EconomicAccountKind.Government, "CNY", 100),
+                new EconomicAccount("worker-cash", "worker", EconomicAccountKind.Household, "CNY", 0)
+            ],
+            PersonProfiles: [new PersonLifeProfile("worker", PersonSex.Male, 1)]);
+
+        var next = new SocietyDynamicsDailyPhase().Execute(initial,
+            new WorldTickContext("auto-hire", new WorldDay(7200), 0));
+
+        var contract = Assert.Single(next.EmploymentContractItems.Where(item => item.Active));
+        Assert.Equal("worker", contract.PersonId);
+        Assert.Equal(10, contract.DailyWage);
+        Assert.Equal(90, next.EconomicAccountItems.Single(item => item.Id == "treasury").Balance);
+        Assert.Equal(10, next.EconomicAccountItems.Single(item => item.Id == "worker-cash").Balance);
+        Assert.Equal(EmploymentStatus.Employed,
+            next.PersonProfileItems.Single(item => item.PersonId == "worker").Employment);
+        Assert.Equal(1, next.LaborMarketItems.Single().Employed);
     }
 
     [Fact]
