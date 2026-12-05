@@ -9,6 +9,7 @@ import 'domain/battle_arena.dart';
 import 'domain/battle_reward_ledger.dart';
 import 'sign_in_page.dart';
 import 'inventory_page.dart';
+import 'beginner_guide_page.dart';
 
 void main() => runApp(const WandaoApp());
 
@@ -139,6 +140,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
             _signInEntry(),
             const SizedBox(height: 10),
             _inventoryEntry(),
+            const SizedBox(height: 10),
+            _guideEntry(),
             const SizedBox(height: 12),
             _panel(
               child: Text(_message, style: const TextStyle(fontSize: 16, height: 1.7)),
@@ -246,6 +249,22 @@ class _ChroniclePageState extends State<ChroniclePage> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const InventoryPage()),
+          ),
+        ),
+      );
+
+
+  Widget _guideEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.menu_book_outlined,
+              color: Color(0xFFD7BD88)),
+          title: const Text('新手操作指引'),
+          subtitle: const Text('了解签到、探索、行囊与征战的基本操作'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+                builder: (_) => const BeginnerGuidePage()),
           ),
         ),
       );
