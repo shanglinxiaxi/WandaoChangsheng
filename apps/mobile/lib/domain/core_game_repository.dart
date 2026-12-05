@@ -188,13 +188,7 @@ class CoreGameRepository {
         }
         return ValleyWorldState.fromJson(decoded);
       }
-      final initial = ValleyWorldState(worldId: worldId);
-      await txn.insert('valley_world_state', {
-        'world_id': worldId,
-        'payload': jsonEncode(initial.toJson()),
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      });
-      return initial;
+      return ValleyWorldState(worldId: worldId);
     });
   }
 
