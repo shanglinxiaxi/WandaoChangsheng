@@ -127,7 +127,7 @@ public sealed class IntegratedWorldKernel
             {
                 if (profile.RealmStage < 3)
                     nextStage++;
-                else if ((int)profile.Realm < Enum.GetValues<CultivationRealm>().Length - 1)
+                else if ((int)profile.Realm < EnumCompatibility.GetValues<CultivationRealm>().Length - 1)
                 {
                     nextRealm = (CultivationRealm)((int)profile.Realm + 1);
                     nextStage = 0;
@@ -251,7 +251,7 @@ public sealed class IntegratedWorldKernel
                 accounts = deposit.Accounts;
                 ledger = deposit.Entries;
                 assignedContractorId = contractor.Id;
-                contractorSkillSnapshot = Enum.GetValues<SocietySkill>()
+                contractorSkillSnapshot = EnumCompatibility.GetValues<SocietySkill>()
                     .Where(skill => contractor.Skills.ContainsKey(skill.ToString()))
                     .ToDictionary(skill => skill, skill => contractor.Skills[skill.ToString()]);
                 committedWorkerIds = [];
