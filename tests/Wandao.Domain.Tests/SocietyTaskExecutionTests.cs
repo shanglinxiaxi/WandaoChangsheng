@@ -129,6 +129,33 @@ public sealed class SocietyTaskExecutionTests
     }
 
     [Fact]
+    public void Household_split_is_committed_with_population_health_land_and_cash_in_one_world_tick()
+    {
+        var initial = SplitState() with
+        {
+            TaskAssignments =
+            [
+                new SocietyTaskAssignment("split-family", 11, ["p1", "p2"])
+            ]
+        };
+        var kernel = new IntegratedWorldKernel(initial);
+
+        var result = kernel.RunWorldTick("household-split-world-tick", 0, new WorldDay(12));
+
+        Assert.True(result.Committed, result.RejectionReason);
+        Assert.Equal(2, kernel.State.Society.Households.Count);
+        Assert.Equal(10, kernel.State.Society.Households.Sum(home => home.Population));
+        Assert.Equal(90, kernel.State.Society.Households.Sum(home => home.Grain));
+        Assert.Equal(100, kernel.State.EconomicAccountItems.Sum(account => account.Balance));
+        Assert.Equal(2, kernel.State.HealthItems.Count);
+        Assert.Equal("home-young", kernel.State.Society.People.Single(person =>
+            person.Id == "p1").HouseholdId);
+        Assert.Contains(kernel.EventLog, item => item.EventType == "society_task_completed");
+        Assert.Equal(1, kernel.Revision);
+        Assert.Equal(12, kernel.State.Society.Day);
+    }
+
+    [Fact]
     public void Trade_task_moves_inventory_and_cash_through_double_entry_ledger()
     {
         var initial = new IntegratedWorldState(
