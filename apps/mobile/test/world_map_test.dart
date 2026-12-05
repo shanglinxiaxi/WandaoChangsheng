@@ -8,9 +8,9 @@ void main() {
     width: 100,
     height: 100,
     nodes: [
-      WorldMapNode(id: 'a', regionId: 'river', name: '河谷', x: 20, y: 50),
+      WorldMapNode(id: 'a', regionId: 'river', name: '河谷', x: 20, y: 50, strategicValue: 65),
       WorldMapNode(id: 'b', regionId: 'harbor', name: '东港', x: 80, y: 50),
-      WorldMapNode(id: 'c', regionId: 'north', name: '北林', x: 50, y: 10),
+      WorldMapNode(id: 'c', regionId: 'north', name: '北林', x: 50, y: 10, strategicValue: 85),
     ],
     routes: [
       WorldMapRoute(
@@ -37,7 +37,7 @@ void main() {
     expect(quote.distance, 6);
     expect(quote.travelCost, 4);
     expect(quote.toll, 2);
-    expect(quote.danger, 10);
+    expect(quote.danger, 17);
   });
 
   test('terrain and road quality both affect travel friction', () {
@@ -123,7 +123,7 @@ void main() {
       ],
     ).state;
     expect(scheduled.society.tasks.single.routeCost, 4);
-    expect(scheduled.society.tasks.single.routeDanger, 10);
+    expect(scheduled.society.tasks.single.routeDanger, 17);
     expect(scheduled.society.tasks.single.travelDays, 2);
     final inTransit = const WorldTransactionEngine().execute(
       initial: scheduled,
