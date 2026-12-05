@@ -4,6 +4,8 @@ import 'domain/character.dart';
 import 'domain/core_game_repository.dart';
 import 'domain/world_economy.dart';
 import 'domain/world_transaction_engine.dart';
+import 'domain/progression_names.dart';
+import 'domain/progression_names_repository.dart';
 
 class MarketPage extends StatefulWidget {
   const MarketPage({super.key});
@@ -23,6 +25,7 @@ class _MarketPageState extends State<MarketPage> {
   bool _loading = true;
   bool _busy = false;
   String _message = '挂单会冻结对应资金或库存；每日世界结算时按价格与时间撮合。';
+  ProgressionNames _names = const ProgressionNames();
 
   String get _accountId => 'market-player:${_player!.id}';
 
@@ -48,11 +51,13 @@ class _MarketPageState extends State<MarketPage> {
       }
       final player = characters.first;
       var world = await _repository.loadIntegratedWorldState();
+      final names = await ProgressionNamesRepository().load();
       world = await _ensureMarket(world, player);
       if (!mounted) return;
       setState(() {
         _player = player;
         _world = world;
+        _names = names;
         _loading = false;
       });
     } catch (error) {
@@ -319,7 +324,7 @@ class _MarketPageState extends State<MarketPage> {
     final ownOrders = openOrders.where((item) => item.accountId == account?.id).toList();
     final trades = world?.economy.accountEntries.where((entry) => entry.accountId == account?.id).toList().reversed.toList() ?? [];
     return Scaffold(
-      appBar: AppBar(title: const Text('万界交易 · 河谷集市')),
+      appBar: AppBar(title: Text('万界交易 · ${_names.regionName('river')}集市')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _player == null || world == null || account == null
@@ -448,7 +453,7 @@ class _MarketPageState extends State<MarketPage> {
       const SizedBox(height: 8),
       Text('${account.cash} 铜钱', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
       const SizedBox(height: 4),
-      Text('信用额度 ${account.creditLimit} · 河谷州 · 世界第$day日',
+      Text('信用额度 ${account.creditLimit} · ${_names.regionName('river')} · 世界第$day日',
         style: const TextStyle(color: Colors.white70)),
     ]),
   );
