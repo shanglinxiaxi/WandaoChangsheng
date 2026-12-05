@@ -7,6 +7,7 @@ import 'domain/cultivation_system.dart';
 import 'domain/game_inventory.dart';
 import 'domain/game_inventory_repository.dart';
 import 'domain/progression_names.dart';
+import 'domain/progression_names_repository.dart';
 import 'domain/world_calendar.dart';
 import 'technique_workshop_page.dart';
 
@@ -21,6 +22,8 @@ class _CultivationPageState extends State<CultivationPage> {
   final _characters = CoreGameRepository();
   final _cultivation = CultivationRepository();
   final _inventory = GameInventoryRepository();
+  final _namesRepository = ProgressionNamesRepository();
+  ProgressionNames _names = const ProgressionNames();
   PlayerCharacter? _player;
   CultivationState? _state;
   int _worldDay = 1;
@@ -40,6 +43,7 @@ class _CultivationPageState extends State<CultivationPage> {
     try {
       final characters = await _characters.loadCharacters();
       final world = await _characters.loadIntegratedWorldState();
+      final names = await _namesRepository.load();
       if (!mounted) return;
       if (characters.isEmpty) {
         setState(() => _loading = false);
@@ -84,6 +88,7 @@ class _CultivationPageState extends State<CultivationPage> {
         _player = player;
         _state = state.copyWith(experience: player.experience);
         _worldDay = world.society.day;
+        _names = names;
         _loading = false;
       });
     } catch (error) {
@@ -117,7 +122,7 @@ class _CultivationPageState extends State<CultivationPage> {
         sourceId: costId,
         note: '境界突破消耗',
       ));
-      final updatedPlayer = player.copyWith(realm: result.state.realm.chineseName);
+      final updatedPlayer = player.copyWith(realm: _names.realm(result.state.realm.index));
       await _characters.saveCharacter(updatedPlayer);
       await _cultivation.save(player.id, result.state);
       if (!mounted) return;
@@ -216,8 +221,8 @@ class _CultivationPageState extends State<CultivationPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                          Text(state.realm.chineseName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                          Text('${const ProgressionNames().realmStage(state.realmStage)} · 等级 ${player.level}', style: const TextStyle(color: Color(0xFFD7BD88))),
+                          Text(_names.realm(state.realm.index), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                          Text('${_names.realmStage(state.realmStage)} · 等级 ${player.level}', style: const TextStyle(color: Color(0xFFD7BD88))),
                         ]),
                         const SizedBox(height: 10),
                         LinearProgressIndicator(value: progress, minHeight: 8),
@@ -331,7 +336,7 @@ class _CultivationPageState extends State<CultivationPage> {
           const Text('洞府静室', style: TextStyle(color: Color(0xFFE0C991), letterSpacing: 2)),
           const SizedBox(height: 10),
           Text(player.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-          Text('${state.realm.chineseName} · ${player.title} · ${player.ageAtWorldDay(_worldDay)}岁'),
+          Text('${_names.realm(state.realm.index)} · ${player.title} · ${player.ageAtWorldDay(_worldDay)}岁'),
           const SizedBox(height: 12),
           Text(date, style: const TextStyle(color: Color(0xFFE0C991))),
           Text('$season季 · 精力 ${state.energy}/100', style: const TextStyle(color: Colors.white70)),
