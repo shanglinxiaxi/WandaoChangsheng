@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/domain/sign_in_service.dart';
+import 'package:wandao_changsheng/domain/sign_in_service.dart';
 import '../lib/domain/sign_in_state.dart';
 
 void main() {
