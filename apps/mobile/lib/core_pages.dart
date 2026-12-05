@@ -311,6 +311,8 @@ class _FactionPageState extends State<FactionPage> {
   @override
   Widget build(BuildContext context) {
     final f = faction;
+    final members = f?.members.values.toList() ?? <FactionMember>[];
+    members.sort((a, b) => b.rank.index.compareTo(a.rank.index));
     return Scaffold(
       appBar: AppBar(
         title: const Text('万道同盟 · 势力中枢'),
@@ -361,13 +363,11 @@ class _FactionPageState extends State<FactionPage> {
                   ])),
                   const SizedBox(height: 12),
                   _section('成员名册'),
-                  _panel(Column(children: f.members.values.toList()
-                    ..sort((a, b) => b.rank.index.compareTo(a.rank.index))
-                    .map((member) => ListTile(
+                  _panel(Column(children: members.map((member) => ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: CircleAvatar(
                         backgroundColor: const Color(0xFF806A42),
-                        child: Text(_characterName(member.characterId).characters.first),
+                        child: Text(_characterName(member.characterId).substring(0, 1)),
                       ),
                       title: Text(_characterName(member.characterId)),
                       subtitle: Text('${_rankName(member.rank)} · 贡献 ${member.contribution}'),
