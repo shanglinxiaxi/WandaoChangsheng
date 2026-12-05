@@ -1310,6 +1310,14 @@ class WorldTransactionEngine {
       final economySettlement = const WorldEconomyEngine().settleDay(economy, societyAfter.day);
       economy = economySettlement.state;
       summaries.addAll(economySettlement.summaries);
+      for (final entry in economySettlement.summaries.asMap().entries) {
+        dailyEvents.add(WorldEventRecord(
+          id: '$transactionId:day-economy:${societyAfter.day}:${entry.key}',
+          day: societyAfter.day,
+          type: 'economy_settlement',
+          summary: entry.value,
+        ));
+      }
       for (final previousRegion in working.society.regions) {
         final updatedRegion = societyAfter.regions.where((item) => item.id == previousRegion.id).firstOrNull;
         if (updatedRegion != null && updatedRegion.treasury != previousRegion.treasury) {
@@ -1342,7 +1350,13 @@ class WorldTransactionEngine {
               regionId: previousHome.regionId, status: 'unmanaged',
               sinceDay: societyAfter.day,
             ));
-            summaries.add('迁徙反馈：家庭${movedHome.id}迁出后，地块${parcel.id}保留原权属并转为待托管');
+            final summary = '迁徙反馈：家庭${movedHome.id}迁出后，地块${parcel.id}保留原权属并转为待托管';
+            summaries.add(summary);
+            dailyEvents.add(WorldEventRecord(
+              id: '$transactionId:migration-land:${movedHome.id}:${parcel.id}',
+              day: societyAfter.day, type: 'migration_land_custody',
+              summary: summary, subjectId: parcel.id,
+            ));
           }
         }
         if (ownedParcels.isNotEmpty) economy = economy.copyWith(landCustody: custody);
@@ -1360,7 +1374,13 @@ class WorldTransactionEngine {
         }
         if (endedJobs > 0) {
           economy = economy.copyWith(employment: jobs);
-          summaries.add('迁徙反馈：家庭${movedHome.id}迁出，$endedJobs项原地区雇佣关系转为终止，成员进入迁入地区劳动力池');
+          final summary = '迁徙反馈：家庭${movedHome.id}迁出，$endedJobs项原地区雇佣关系转为终止，成员进入迁入地区劳动力池';
+          summaries.add(summary);
+          dailyEvents.add(WorldEventRecord(
+            id: '$transactionId:migration-jobs:${movedHome.id}',
+            day: societyAfter.day, type: 'migration_employment_released',
+            summary: summary, subjectId: movedHome.id,
+          ));
         }
       }
       working = IntegratedWorldState(
