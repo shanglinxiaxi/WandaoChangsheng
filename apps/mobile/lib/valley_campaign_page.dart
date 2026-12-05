@@ -50,11 +50,13 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         society = _initialSociety(state);
       }
       var integrated = await _repository.loadIntegratedWorldState();
-      if (integrated.map.nodes.isEmpty) {
+      final seedMap = _initialIntegratedWorld(state, _initialSociety(state)).map;
+      final seededRegions = seedMap.nodes.map((node) => node.regionId).toSet();
+      final mappedRegions = integrated.map.nodes.map((node) => node.regionId).toSet();
+      if (integrated.schemaVersion < 2 ||
+          !mappedRegions.containsAll(seededRegions)) {
         integrated = _upgradeLegacyWorldMap(integrated, state, society);
         await _repository.saveIntegratedWorldState(integrated);
-      } else {
-        society = integrated.society;
       }
       society = integrated.society;
       if (!mounted) return;
@@ -429,19 +431,51 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     final contractorIds = contractors.map((item) => item.id).toSet();
     contractors.addAll(seed.contractors.where((item) => contractorIds.add(item.id)));
 
-    final mapNodes = [...seed.map.nodes];
-    final mappedRegions = mapNodes.map((node) => node.regionId).toSet();
+    final mapNodes = <WorldMapNode>[];
+    final mappedRegions = <String>{};
+    final nodeIds = <String>{};
+    for (final node in current.map.nodes) {
+      if (regionIds.contains(node.regionId) &&
+          mappedRegions.add(node.regionId) &&
+          nodeIds.add(node.id)) {
+        mapNodes.add(node);
+      }
+    }
+    for (final node in seed.map.nodes) {
+      if (mappedRegions.add(node.regionId) && nodeIds.add(node.id)) {
+        mapNodes.add(node);
+      }
+    }
     for (var index = 0; index < regions.length; index++) {
       final region = regions[index];
       if (!mappedRegions.add(region.id)) continue;
-      mapNodes.add(WorldMapNode(
-        id: 'node-${region.id}',
-        regionId: region.id,
-        name: region.name,
-        x: 8 + (index * 17) % 84,
-        y: 8 + (index * 29) % 84,
-        terrain: WorldTerrain.plains,
-      ));
+      final nodeId = 'node-${region.id}';
+      if (nodeIds.add(nodeId)) {
+        mapNodes.add(WorldMapNode(
+          id: nodeId,
+          regionId: region.id,
+          name: region.name,
+          x: 8 + (index * 17) % 84,
+          y: 8 + (index * 29) % 84,
+          terrain: WorldTerrain.plains,
+        ));
+      }
+    }
+    final mapRoutes = <WorldMapRoute>[];
+    final routeIds = <String>{};
+    for (final route in current.map.routes) {
+      if (mappedRegions.contains(route.fromRegionId) &&
+          mappedRegions.contains(route.toRegionId) &&
+          routeIds.add(route.id)) {
+        mapRoutes.add(route);
+      }
+    }
+    for (final route in seed.map.routes) {
+      if (mappedRegions.contains(route.fromRegionId) &&
+          mappedRegions.contains(route.toRegionId) &&
+          routeIds.add(route.id)) {
+        mapRoutes.add(route);
+      }
     }
     return IntegratedWorldState(
       society: mergedSociety,
@@ -454,10 +488,10 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       events: current.events,
       schemaVersion: current.schemaVersion < 2 ? 2 : current.schemaVersion,
       map: WorldMapState(
-        width: seed.map.width,
-        height: seed.map.height,
+        width: current.map.width > seed.map.width ? current.map.width : seed.map.width,
+        height: current.map.height > seed.map.height ? current.map.height : seed.map.height,
         nodes: mapNodes,
-        routes: seed.map.routes,
+        routes: mapRoutes,
       ),
     );
   }
