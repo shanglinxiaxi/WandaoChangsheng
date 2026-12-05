@@ -427,6 +427,12 @@ class WorldTransactionEngine {
         throw StateError('地块引用了不存在的地区：${parcel.id}');
       }
     }
+    for (final parcel in state.land.where((item) => item.reservedByProjectId != null)) {
+      if (!state.projects.any((project) =>
+          project.id == parcel.reservedByProjectId && project.landParcelId == parcel.id)) {
+        throw StateError('地块预留记录没有对应的建设项目：${parcel.id}');
+      }
+    }
     final buildingKeys = <String>{};
     for (final building in state.buildings) {
       if (!regionIds.contains(building.regionId)) {
@@ -623,6 +629,9 @@ class WorldTransactionEngine {
             throw StateError('承包方不在目标地区，尚无跨地区施工合同');
           }
           final requiredLabor = _construction.quote(intent.buildingType!).minimumLabor;
+          if (!intent.delegated && crew.any((person) => person.energy < 2)) {
+            throw StateError('自建工程人员精力不足');
+          }
           if (intent.delegated) {
             final reserved = projects.where((project) =>
                 project.delegated && project.contractorId == contractor!.id)
