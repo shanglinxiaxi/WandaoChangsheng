@@ -236,8 +236,75 @@ class CultivationResult {
   final String message;
 }
 
+class BreakthroughResult {
+  const BreakthroughResult({
+    required this.state,
+    required this.success,
+    required this.successChance,
+    required this.message,
+  });
+  final CultivationState state;
+  final bool success;
+  final int successChance;
+  final String message;
+}
+
 class CultivationEngine {
   const CultivationEngine();
+  int requiredBreakthroughProgress(CultivationState state) =>
+      100 + state.realm.index * 150 + state.realmStage * 100;
+
+  BreakthroughResult attemptBreakthrough({
+    required CultivationState current,
+    required int day,
+    required int comprehension,
+    required int constitution,
+    required int roll,
+    int energyCost = 40,
+    int spiritStoneCost = 3,
+  }) {
+    if (day < current.lastPracticeDay) throw StateError('纪年不能倒退，突破未结算');
+    if (roll < 0 || roll >= 100) throw ArgumentError.value(roll, 'roll');
+    final required = requiredBreakthroughProgress(current);
+    if (current.realmProgress < required) throw StateError('修为积累不足，尚未达到突破条件');
+    if (current.energy < energyCost) throw StateError('精力不足，无法承受突破');
+    if (current.spiritStones < spiritStoneCost) throw StateError('灵石不足，无法稳定突破');
+    final techniqueBonus = (current.technique?.effectiveBonusPercent ?? 0) ~/ 2;
+    final chance = (40 + comprehension * 2 ~/ 5 + constitution ~/ 5 +
+        techniqueBonus - current.realm.index * 4 - current.realmStage * 3)
+        .clamp(5, 95).toInt();
+    final success = roll < chance;
+    var nextRealm = current.realm;
+    var nextStage = current.realmStage;
+    if (success) {
+      if (current.realmStage < 3) {
+        nextStage++;
+      } else if (current.realm.index < CultivationRealm.values.length - 1) {
+        nextRealm = CultivationRealm.values[current.realm.index + 1];
+        nextStage = 0;
+      }
+    }
+    final next = current.copyWith(
+      realm: nextRealm,
+      realmStage: nextStage,
+      realmProgress: success
+          ? 0
+          : (current.realmProgress - (required ~/ 10)).clamp(0, current.realmProgress).toInt(),
+      energy: current.energy - energyCost,
+      spiritStones: current.spiritStones - spiritStoneCost,
+      dailyExperience: 0,
+      lastPracticeDay: day,
+    );
+    return BreakthroughResult(
+      state: next,
+      success: success,
+      successChance: chance,
+      message: success
+          ? '突破成功，境界提升至${nextRealm.chineseName}·${const ProgressionNames().realmStage(nextStage)}。'
+          : '突破失败，根基受到震荡，损失部分修为进度；可继续积累后再次尝试。',
+    );
+  }
+
 
   CultivationResult practice(CultivationState current, CultivationInput input) {
     if (input.day < current.lastPracticeDay) {
