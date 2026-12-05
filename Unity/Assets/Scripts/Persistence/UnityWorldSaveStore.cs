@@ -7,7 +7,6 @@ using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Wandao.Domain;
-using UnityEngine;
 
 namespace Wandao.UnityRuntime.Persistence
 {
@@ -20,11 +19,6 @@ namespace Wandao.UnityRuntime.Persistence
         private readonly string _directory;
         private readonly object _gate = new object();
         private readonly JsonSerializerSettings _json = CreateSettings();
-
-        public UnityWorldSaveStore()
-            : this(Path.Combine(Application.persistentDataPath, "Wandao", "WorldSaves"))
-        {
-        }
 
         public UnityWorldSaveStore(string directory)
         {
