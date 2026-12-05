@@ -147,6 +147,50 @@ public sealed class SocietyDynamicsDailyPhaseTests
     }
 
     [Fact]
+    public void Surviving_spouse_precedes_children_in_inheritance_and_union_is_dissolved()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(7199,
+                [
+                    new Person("parent", "亡者", SocietyRole.Farmer, "river", "home",
+                        EconomicAccountId: "parent-cash"),
+                    new Person("spouse", "配偶", SocietyRole.Farmer, "river", "home",
+                        EconomicAccountId: "spouse-cash"),
+                    new Person("child", "成年子女", SocietyRole.Farmer, "river", "home",
+                        EconomicAccountId: "child-cash")
+                ],
+                [new Household("home", "river", Population: 3, Grain: 30)],
+                [new Region("river", "河谷")], [], []),
+            EconomicAccounts:
+            [
+                new EconomicAccount("parent-cash", "parent", EconomicAccountKind.Household, "CNY", 50),
+                new EconomicAccount("spouse-cash", "spouse", EconomicAccountKind.Household, "CNY", 0),
+                new EconomicAccount("child-cash", "child", EconomicAccountKind.Household, "CNY", 0)
+            ],
+            PersonProfiles:
+            [
+                new PersonLifeProfile("parent", PersonSex.Male, 1, SpouseId: "spouse", Health: 0),
+                new PersonLifeProfile("spouse", PersonSex.Female, 1, SpouseId: "parent"),
+                new PersonLifeProfile("child", PersonSex.Unknown, 1, FatherId: "parent")
+            ],
+            FamilyUnions:
+            [
+                new FamilyUnion("union-parent-spouse", "parent", "spouse", "home", 6000)
+            ]);
+
+        var next = new SocietyDynamicsDailyPhase().Execute(initial,
+            new WorldTickContext("spouse-inheritance", new WorldDay(7200), 0));
+
+        Assert.Equal(50, next.EconomicAccountItems.Single(item => item.Id == "spouse-cash").Balance);
+        Assert.Equal(0, next.EconomicAccountItems.Single(item => item.Id == "child-cash").Balance);
+        var union = Assert.Single(next.FamilyUnionItems);
+        Assert.Equal(FamilyUnionStatus.Dissolved, union.Status);
+        Assert.Equal(7200, union.EndDay);
+        Assert.Null(next.PersonProfileItems.Single(item => item.PersonId == "spouse").SpouseId);
+        Assert.Null(next.PersonProfileItems.Single(item => item.PersonId == "parent").SpouseId);
+    }
+
+    [Fact]
     public void Medical_treatment_consumes_medicine_and_improves_household_health()
     {
         var initial = new IntegratedWorldState(
