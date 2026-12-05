@@ -16,6 +16,8 @@ import 'domain/world_transaction_engine.dart';
 import 'domain/world_calendar.dart';
 import 'beginner_journey_page.dart';
 import 'valley_campaign_page.dart';
+import 'cultivation_page.dart';
+import 'update_page.dart';
 
 void main() => runApp(const WandaoApp());
 
@@ -328,6 +330,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
             const SizedBox(height: 14),
             _signInEntry(),
             const SizedBox(height: 10),
+            _updateEntry(),
+            const SizedBox(height: 10),
             _inventoryEntry(),
             const SizedBox(height: 10),
             _journeyEntry(),
@@ -335,6 +339,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
             _historyCampaignEntry(),
             const SizedBox(height: 10),
             _characterEntry(),
+            const SizedBox(height: 10),
+            _cultivationEntry(),
             const SizedBox(height: 10),
             _factionEntry(),
             const SizedBox(height: 10),
@@ -422,6 +428,32 @@ class _ChroniclePageState extends State<ChroniclePage> {
       ),
     );
   }
+
+  Widget _cultivationEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.self_improvement, color: Color(0xFFD7BD88)),
+          title: const Text('修行 · 洞府问道'),
+          subtitle: const Text('打坐吐纳、根骨加成、功法熟练、聚灵阵与顿悟'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const CultivationPage()),
+          ),
+        ),
+      );
+
+  Widget _updateEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.system_update_alt, color: Color(0xFFD7BD88)),
+          title: const Text('更新与公告'),
+          subtitle: const Text('查看版本记录、系统调整与开发进度'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const UpdatePage()),
+          ),
+        ),
+      );
 
   Widget _signInEntry() => _panel(
         child: ListTile(
