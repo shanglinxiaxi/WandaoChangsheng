@@ -244,7 +244,7 @@ class SocietyConstructionEngine {
           treasuryCost: 35,
           minimumLabor: 4,
           minimumLandArea: 3,
-          minimumSkills: {SocietySkill.construction: 3, SocietySkill.medicine: 5},
+          minimumSkills: {SocietySkill.construction: 3, SocietySkill.medicine: 5, SocietySkill.publicHealth: 2},
           prerequisites: {SocietyBuildingType.academy},
         );
       case SocietyBuildingType.wall:
