@@ -84,7 +84,8 @@ public sealed record IntegratedWorldState(
     IReadOnlyList<HealthRecord>? Health = null,
     IReadOnlyList<Contractor>? Contractors = null,
     IReadOnlyList<WorldEventRecord>? Events = null,
-    int SchemaVersion = 3)
+    int SchemaVersion = 3,
+    WorldMapState? Map = null)
 {
     public IReadOnlyList<LandParcel> LandItems => Land ?? [];
     public IReadOnlyList<Building> BuildingItems => Buildings ?? [];
@@ -194,7 +195,24 @@ public sealed class WorldTransactionEngine
                     if (task.Action == SocietyAction.TransferLand)
                         throw new InvalidOperationException("土地权属必须通过地块事务转让，不能直接修改家庭耕地数字");
                     if (task.Action is SocietyAction.Transport or SocietyAction.Migrate)
-                        throw new InvalidOperationException("跨地区任务必须先由地图路由服务计算路线；路线迁移将在地图子系统接入时完成");
+                    {
+                        if (string.IsNullOrWhiteSpace(task.TargetRegionId) || task.TargetRegionId == task.RegionId)
+                            throw new InvalidOperationException("跨地区任务必须指定不同的目标地区");
+                        RegionById(task.TargetRegionId);
+                        var map = initial.Map ?? throw new InvalidOperationException("世界地图尚未配置，不能创建跨地区任务");
+                        var quote = map.ShortestRoute(task.RegionId, task.TargetRegionId)
+                            ?? throw new InvalidOperationException($"地区之间没有可通行路线：{task.RegionId} → {task.TargetRegionId}");
+                        var protectedStops = quote.RegionIds.Skip(1).SkipLast(1).Count(regionId =>
+                            buildings.Any(building => building.RegionId == regionId &&
+                                building.Type is BuildingType.Fortress or BuildingType.Castle && building.Condition > 0));
+                        task = task with
+                        {
+                            RouteCost = quote.TravelCost,
+                            RouteToll = quote.Toll,
+                            RouteDanger = Math.Max(0, quote.Danger - protectedStops * 8),
+                            TravelDays = Math.Max(1, (quote.TravelCost + 1) / 2)
+                        };
+                    }
                     tasks.Add(task);
                     AddEvent(intent, "task_scheduled", $"任务 {task.Id} 已进入统一世界任务队列", task.Id);
                     break;
@@ -262,7 +280,7 @@ public sealed class WorldTransactionEngine
         var state = new IntegratedWorldState(
             initial.Society with { People = people.AsReadOnly(), Regions = regions.AsReadOnly(), Tasks = tasks.AsReadOnly() },
             land.AsReadOnly(), buildings.AsReadOnly(), projects.AsReadOnly(), stocks.AsReadOnly(),
-            initial.HealthItems, contractors.AsReadOnly(), events.AsReadOnly(), initial.SchemaVersion);
+            initial.HealthItems, contractors.AsReadOnly(), events.AsReadOnly(), initial.SchemaVersion, initial.Map);
         state = SyncLand(state);
         Validate(state);
         return new WorldTransactionResult(state, summaries.AsReadOnly());
@@ -287,6 +305,8 @@ public sealed class WorldTransactionEngine
     private static void Validate(IntegratedWorldState state)
     {
         var regions = state.Society.Regions.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
+        if (state.Map is not null)
+            state.Map.Validate(regions);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var person in state.Society.People)
             if (string.IsNullOrWhiteSpace(person.Id) || !ids.Add(person.Id))
