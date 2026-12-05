@@ -386,4 +386,101 @@ void main() {
     final decoded = IntegratedWorldState.fromJson(state.toJson());
     expect(decoded.toJson(), state.toJson());
   });
+  test('task scheduling is a typed world intent and does not advance the day', () {
+    const initial = IntegratedWorldState(
+      society: SocietyWorldState(
+        people: [
+          SocietyPerson(id: 'farmer', name: '农户', role: SocietyRole.farmer),
+        ],
+        regions: [SocietyRegion(id: 'river', name: '河谷')],
+      ),
+    );
+    const task = SocietyTask(
+      id: 'harvest-task',
+      action: SocietyAction.harvest,
+      actorIds: ['farmer'],
+      regionId: 'river',
+    );
+    final result = engine.execute(
+      initial: initial,
+      transactionId: 'schedule-task',
+      advanceDay: false,
+      intents: const [
+        WorldIntent(
+          id: 'queue-harvest',
+          type: WorldIntentType.scheduleSocietyTask,
+          regionId: 'river',
+          actorIds: ['farmer'],
+          societyTask: task,
+        ),
+      ],
+    );
+    expect(result.state.society.day, initial.society.day);
+    expect(result.state.society.tasks.single.id, 'harvest-task');
+    expect(result.state.events.any((event) => event.type == 'task_scheduled'), isTrue);
+  });
+
+  test('skill allocation is validated and committed by the world coordinator', () {
+    const initial = IntegratedWorldState(
+      society: SocietyWorldState(
+        people: [
+          SocietyPerson(id: 'artisan', name: '匠人', role: SocietyRole.official),
+        ],
+        regions: [SocietyRegion(id: 'river', name: '河谷')],
+      ),
+    );
+    final result = engine.execute(
+      initial: initial,
+      transactionId: 'allocate-artisan-skills',
+      advanceDay: false,
+      intents: const [
+        WorldIntent(
+          id: 'allocate-skills',
+          type: WorldIntentType.allocatePersonSkills,
+          regionId: 'river',
+          actorIds: ['artisan'],
+          personId: 'artisan',
+          skillAllocation: {
+            'construction': 3,
+            'craftsmanship': 2,
+          },
+        ),
+      ],
+    );
+    expect(result.state.society.people.single.skillRank(SocietySkill.construction), 3);
+    expect(result.state.society.people.single.skillRank(SocietySkill.craftsmanship), 2);
+    expect(result.state.events.any((event) => event.type == 'person_skills_allocated'), isTrue);
+  });
+
+  test('invalid skill allocation rolls back the entire world intent batch', () {
+    const initial = IntegratedWorldState(
+      society: SocietyWorldState(
+        people: [
+          SocietyPerson(id: 'artisan', name: '匠人', role: SocietyRole.official),
+        ],
+        regions: [SocietyRegion(id: 'river', name: '河谷')],
+      ),
+    );
+    expect(
+      () => engine.execute(
+        initial: initial,
+        transactionId: 'invalid-allocation',
+        advanceDay: false,
+        intents: const [
+          WorldIntent(
+            id: 'allocate-too-many-skills',
+            type: WorldIntentType.allocatePersonSkills,
+            regionId: 'river',
+            actorIds: ['artisan'],
+            personId: 'artisan',
+            skillAllocation: {'construction': 10},
+          ),
+        ],
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(initial.society.people.single.skills, isEmpty);
+    expect(initial.events, isEmpty);
+  });
+
 }
