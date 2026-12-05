@@ -1,0 +1,132 @@
+import 'package:flutter/material.dart';
+import 'domain/character.dart';
+import 'domain/core_game_repository.dart';
+import 'domain/faction.dart';
+
+class CharacterPage extends StatefulWidget {
+  const CharacterPage({super.key});
+  @override
+  State<CharacterPage> createState() => _CharacterPageState();
+}
+class _CharacterPageState extends State<CharacterPage> {
+  final repo = CoreGameRepository();
+  PlayerCharacter? player;
+  bool loading = true;
+  String message = '角色数据保存在本机。';
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    try {
+      final all = await repo.loadCharacters();
+      if (!mounted) return;
+      setState(() { player = all.isEmpty ? null : all.first; loading = false; });
+    } catch (e) { if (mounted) setState(() { loading = false; message = '读取失败：' + e.toString(); }); }
+  }
+  Future<void> _create() async {
+    final c = TextEditingController();
+    final name = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('创建修行者'), content: TextField(controller: c, maxLength: 12, decoration: const InputDecoration(labelText: '角色姓名')),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('创建'))]));
+    c.dispose();
+    if (name == null || name.isEmpty) return;
+    final p = PlayerCharacter(id: 'player-' + DateTime.now().microsecondsSinceEpoch.toString(), name: name);
+    await repo.saveCharacter(p);
+    if (mounted) setState(() { player = p; message = '角色已创建并保存。'; });
+  }
+  Future<void> _train() async {
+    final p = player; if (p == null) return;
+    final next = p.gainExperience(25); await repo.saveCharacter(next);
+    if (mounted) setState(() { player = next; message = next.level > p.level ? '突破成功，获得 5 点属性点。' : '修行完成，获得 25 点修为。'; });
+  }
+  Future<void> _allocate(String key, String label) async {
+    final p = player; if (p == null || p.unspentAttributePoints < 1) return;
+    final next = p.allocateAttribute(key); await repo.saveCharacter(next);
+    if (mounted) setState(() { player = next; message = '已将 1 点分配给' + label; });
+  }
+  @override
+  Widget build(BuildContext context) {
+    final p = player;
+    return Scaffold(appBar: AppBar(title: const Text('人物 · 修行之路')), body: loading ? const Center(child: CircularProgressIndicator()) : ListView(padding: const EdgeInsets.all(16), children: [
+      if (p == null) ...[const Text('天地初开，你尚未留下姓名。创建角色，开始修行。'), const SizedBox(height: 12), FilledButton(onPressed: _create, child: const Text('创建角色'))]
+      else ...[
+        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(p.name, style: Theme.of(context).textTheme.headlineSmall), Text(p.realm + ' · ' + p.title),
+          Text('等级 ' + p.level.toString() + '   修为 ' + p.experience.toString() + '/' + p.experienceToNextLevel.toString()),
+          const SizedBox(height: 8), LinearProgressIndicator(value: p.experience / p.experienceToNextLevel),
+          Text('可分配属性点：' + p.unspentAttributePoints.toString())
+        ]))),
+        const Text('属性分配', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        _attr('体魄', 'vitality', p.baseAttributes.vitality, p), _attr('灵力', 'spirit', p.baseAttributes.spirit, p),
+        _attr('攻击', 'attack', p.baseAttributes.attack, p), _attr('防御', 'defense', p.baseAttributes.defense, p),
+        _attr('速度', 'speed', p.baseAttributes.speed, p), _attr('悟性', 'comprehension', p.baseAttributes.comprehension, p),
+        _attr('根骨', 'constitution', p.baseAttributes.constitution, p),
+        FilledButton.icon(onPressed: _train, icon: const Icon(Icons.self_improvement), label: const Text('静心修行 · 获得 25 修为'))
+      ],
+      Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(message)))
+    ]));
+  }
+  Widget _attr(String label, String key, int value, PlayerCharacter p) => Card(child: ListTile(title: Text(label), trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+    Text(value.toString()), IconButton(onPressed: p.unspentAttributePoints > 0 ? () => _allocate(key, label) : null, icon: const Icon(Icons.add_circle_outline))
+  ])));
+}
+
+class FactionPage extends StatefulWidget {
+  const FactionPage({super.key});
+  @override
+  State<FactionPage> createState() => _FactionPageState();
+}
+class _FactionPageState extends State<FactionPage> {
+  final repo = CoreGameRepository();
+  PlayerCharacter? player;
+  Faction? faction;
+  bool loading = true;
+  String message = '势力不是主线必选项。玩家可以独行，也可以建立自己的组织。';
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    try {
+      final all = await repo.loadCharacters();
+      final p = all.isEmpty ? null : all.first;
+      final f = p?.factionId == null ? null : await repo.loadFaction(p!.factionId!);
+      if (mounted) setState(() { player = p; faction = f; loading = false; });
+    } catch (e) { if (mounted) setState(() { loading = false; message = '读取失败：' + e.toString(); }); }
+  }
+  Future<void> _found() async {
+    final p = player;
+    if (p == null) { setState(() => message = '请先创建人物。'); return; }
+    if (p.factionId != null) { setState(() => message = '当前人物已有势力归属。'); return; }
+    final c = TextEditingController();
+    final name = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(title: const Text('建立势力'), content: TextField(controller: c, maxLength: 16, decoration: const InputDecoration(labelText: '势力名称')), actions: [
+      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('建立'))]));
+    c.dispose(); if (name == null || name.isEmpty) return;
+    final id = 'faction-' + DateTime.now().microsecondsSinceEpoch.toString();
+    final f = Faction(id: id, name: name, type: FactionType.sect, members: {p.id: FactionMember(characterId: p.id, rank: FactionRank.leader)});
+    final updated = p.copyWith(factionId: id);
+    await repo.saveFaction(f); await repo.saveCharacter(updated);
+    if (mounted) setState(() { faction = f; player = updated; message = '势力建立成功，你已成为首任领袖。'; });
+  }
+  Future<void> _contribute() async {
+    final p = player; final f = faction; if (p == null || f == null) return;
+    final next = f.contribute(p.id, 1).changeResource('灵石', 1);
+    await repo.saveFaction(next);
+    if (mounted) setState(() { faction = next; message = '贡献已入账，势力灵石增加 1。'; });
+  }
+  @override
+  Widget build(BuildContext context) {
+    final f = faction;
+    return Scaffold(appBar: AppBar(title: const Text('势力 · 万道同盟')), body: loading ? const Center(child: CircularProgressIndicator()) : ListView(padding: const EdgeInsets.all(16), children: [
+      if (player == null) const Card(child: ListTile(title: Text('尚无人物'), subtitle: Text('先创建人物，再建立势力。')))
+      else if (f == null) ...[const Card(child: ListTile(title: Text('独行阶段'), subtitle: Text('不加入势力也可以继续修行与探索。'))), FilledButton(onPressed: _found, child: const Text('建立自己的势力'))]
+      else ...[
+        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(f.name, style: Theme.of(context).textTheme.headlineSmall), Text('等级 ' + f.level.toString() + ' · 声望 ' + f.reputation.toString()),
+          Text('成员 ' + f.members.length.toString() + ' · 领袖 ' + f.leaderId),
+          ...f.resources.entries.map((e) => Text(e.key + '：' + e.value.toString())),
+          Text('个人贡献：' + (f.members[player!.id]?.contribution ?? 0).toString())
+        ]))),
+        FilledButton.icon(onPressed: _contribute, icon: const Icon(Icons.volunteer_activism), label: const Text('贡献 1 点并增加势力灵石'))
+      ],
+      Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(message)))
+    ]));
+  }
+}
