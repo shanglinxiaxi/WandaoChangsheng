@@ -383,8 +383,7 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                 SetAssignment(index, assignment with
                 {
                     Status = TaskAssignmentStatus.InProgress,
-                    RemainingTravelDays = assignment.RemainingTravelDays - 1,
-                    AssignedDay = context.Day.Value
+                    RemainingTravelDays = assignment.RemainingTravelDays - 1
                 });
                 foreach (var actorId in assignment.ActorIds)
                 {
@@ -411,7 +410,6 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                 {
                     Status = TaskAssignmentStatus.Deferred,
                     RemainingTravelDays = 0,
-                    AssignedDay = context.Day.Value,
                     Note = "人员精力耗尽，等待休息后重试",
                     AttemptCount = checked(assignment.AttemptCount + 1)
                 });
@@ -440,7 +438,6 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                 {
                     Status = permanent ? TaskAssignmentStatus.Failed : TaskAssignmentStatus.Deferred,
                     RemainingTravelDays = 0,
-                    AssignedDay = context.Day.Value,
                     Note = reason,
                     AttemptCount = checked(assignment.AttemptCount + 1)
                 });
