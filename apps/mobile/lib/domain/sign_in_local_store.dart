@@ -94,9 +94,6 @@ class SignInLocalStore {
       'state': snapshot.state.toJson(),
       'inventory': snapshot.inventory,
     });
-    final saved = await _preferences.setString(_storageKey, payload);
-    if (!saved) {
-      throw StateError('Unable to persist sign-in snapshot');
-    }
+    await _preferences.setString(_storageKey, payload);
   }
 }
