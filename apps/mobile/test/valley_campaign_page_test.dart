@@ -121,7 +121,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('第一课：观察田间、仓廪、市场、官库与主事人物。'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('河谷州社会运行面板'), 250, scrollable: find.byType(Scrollable).first);
     expect(find.text('河谷州社会运行面板'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('田户·周'), 250, scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('田户·周'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('组织生产'), 250, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('组织生产'));
