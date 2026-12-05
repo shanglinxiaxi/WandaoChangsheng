@@ -294,7 +294,7 @@ public sealed class EconomicLedgerTests
         Assert.Equal(20, result.Accounts.Single(x => x.Id == "owner").Balance);
         Assert.Equal(8, result.Leases.Single(x => x.Id == "lease-arrears").Arrears);
         Assert.Equal(40, result.Leases.Single(x => x.Id == "lease-paid").NextDueDay);
-        Assert.Equal(1, result.Entries.Count);
+        Assert.Single(result.Entries);
         Assert.Equal(20, result.Entries[0].Amount);
     }
 
