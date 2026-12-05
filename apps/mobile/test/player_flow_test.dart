@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:sqflite/sqflite.dart' show databaseFactory;
 import 'package:wandao_changsheng/domain/game_database.dart';
 import 'package:wandao_changsheng/main.dart';
 
