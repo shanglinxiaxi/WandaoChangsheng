@@ -344,7 +344,7 @@ public sealed class SocietyDynamicsDailyPhaseTests
         var next = new SocietyDynamicsDailyPhase().Execute(initial,
             new WorldTickContext("occupation-change", new WorldDay(7200), 0));
 
-        var contract = Assert.Single(next.EmploymentContractItems.Where(item => item.Active));
+        var contract = Assert.Single(next.EmploymentContractItems, item => item.Active);
         Assert.Equal(SocietySkill.Commerce, contract.PrimarySkill);
         Assert.Equal(SocietyRole.Merchant,
             next.Society.People.Single(person => person.Id == "artisan").Role);
