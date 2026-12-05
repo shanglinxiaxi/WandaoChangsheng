@@ -242,7 +242,7 @@ public sealed record PersonLifeProfile(
     int EducationLevel = 0,
     int Health = 100,
     int Fertility = 50,
-    int LastAgedDay = 0);
+    int LastAgedDay = 0, LifeStage Stage = LifeStage.Adult);
 
 public sealed record FamilyUnion(
     string Id, string FirstPersonId, string SecondPersonId,
@@ -548,7 +548,7 @@ public sealed class WorldTransactionEngine
                 profile.FatherId is not null && !state.Society.People.Any(person => person.Id == profile.FatherId) ||
                 profile.MotherId is not null && !state.Society.People.Any(person => person.Id == profile.MotherId) ||
                 profile.SpouseId is not null && !state.Society.People.Any(person => person.Id == profile.SpouseId) ||
-                !Enum.IsDefined(profile.Employment))
+                !Enum.IsDefined(profile.Employment) || !Enum.IsDefined(profile.Stage))
                 throw new InvalidOperationException($"人物生命档案无效：{profile.PersonId}");
         ids.Clear();
         foreach (var union in state.FamilyUnionItems)
