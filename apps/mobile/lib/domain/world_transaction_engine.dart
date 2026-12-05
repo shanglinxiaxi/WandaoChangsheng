@@ -1358,6 +1358,7 @@ class WorldTransactionEngine {
         events: [...working.events, ...dailyEvents],
         schemaVersion: working.schemaVersion,
         map: working.map,
+        economy: economy,
       );
       final treasuryBeforeEffects = working.society.regions;
       working = _applyHealthAndBuildingEffects(working);
@@ -1443,6 +1444,7 @@ class WorldTransactionEngine {
       events: state.events,
       schemaVersion: state.schemaVersion,
       map: state.map,
+      economy: state.economy,
     );
   }
 
