@@ -37,7 +37,7 @@ class PhilosophySystem {
       gameplayTags: ['自然', '节制', '生态', '养生'],
     ),
     PhilosophyDoctrine(
-      school: PhilosophySchool.moh ist,
+      school: PhilosophySchool.mohist,
       name: '墨家·兼爱非攻',
       principle: '重视互助、节用、实践技术与减少侵害。',
       benefit: '提升协作、工程效率与防御能力。',
