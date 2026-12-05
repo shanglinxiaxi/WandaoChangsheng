@@ -98,12 +98,13 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
             switch (task.Action)
             {
                 case SocietyAction.Rest:
+                    var restGain = (int)Math.Clamp((long)task.Amount * 10, 10L, 100L);
                     foreach (var actor in actors)
                     {
                         var index = PersonIndex(actor!.Id);
                         people[index] = people[index] with
                         {
-                            Energy = Math.Clamp(people[index].Energy + Math.Max(10, task.Amount * 10), 0, 100),
+                            Energy = Math.Clamp(people[index].Energy + restGain, 0, 100),
                             Workload = Math.Max(0, people[index].Workload - task.Amount)
                         };
                     }
