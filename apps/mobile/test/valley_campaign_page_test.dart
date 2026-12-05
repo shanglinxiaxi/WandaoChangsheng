@@ -42,7 +42,7 @@ class _FakeValleyRepository extends CoreGameRepository {
       action: action,
       actorId: actorId,
     );
-    final preparedSociety = coupler.applyValleyToSociety(society, actionResult.state);
+    final preparedSociety = coupler.applyValleyToSociety(society, actionResult.state, action: action);
     final societyResult = const SocietySimulationEngine().settleDay(preparedSociety);
     final finalValley = coupler.projectSocietyToValley(actionResult.state, societyResult.state);
     final valleyResult = ValleyActionResult(
