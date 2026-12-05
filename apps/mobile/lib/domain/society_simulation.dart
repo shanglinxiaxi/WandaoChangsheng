@@ -35,22 +35,23 @@ class SocietyPerson {
 class SocietyHousehold {
   const SocietyHousehold({required this.id,required this.regionId,
     this.population=5,this.grain=20,this.farmland=2,this.taxRate=10,
-    this.lastHarvestDay=0,this.ownerId='household',this.ageYears=30,this.childCount=0,int? adultCount,this.elderCount=0,this.migrationTargetId}) : adultCount = adultCount ?? population;
+    this.lastHarvestDay=0,this.lastTaxDay=0,this.ownerId='household',this.ageYears=30,this.childCount=0,int? adultCount,this.elderCount=0,this.migrationTargetId})
+      : adultCount = adultCount ?? (population > childCount + elderCount ? population - childCount - elderCount : 0);
   final String id, regionId;
-  final int population, grain, farmland, taxRate, lastHarvestDay, ageYears, childCount, adultCount, elderCount;
+  final int population, grain, farmland, taxRate, lastHarvestDay, lastTaxDay, ageYears, childCount, adultCount, elderCount;
   final String ownerId;
   final String? migrationTargetId;
-  SocietyHousehold copyWith({int? population,int? grain,int? lastHarvestDay,String? regionId,String? ownerId,int? farmland,int? ageYears,int? childCount,int? adultCount,int? elderCount})=>
+  SocietyHousehold copyWith({int? population,int? grain,int? lastHarvestDay,int? lastTaxDay,String? regionId,String? ownerId,int? farmland,int? ageYears,int? childCount,int? adultCount,int? elderCount})=>
     SocietyHousehold(id:id,regionId:regionId??this.regionId,population:population??this.population,
       grain:grain??this.grain,farmland:farmland??this.farmland,taxRate:taxRate,
-      lastHarvestDay:lastHarvestDay??this.lastHarvestDay,ownerId:ownerId??this.ownerId,ageYears:ageYears??this.ageYears,childCount:childCount??this.childCount,adultCount:adultCount??this.adultCount,elderCount:elderCount??this.elderCount,migrationTargetId:migrationTargetId);
+      lastHarvestDay:lastHarvestDay??this.lastHarvestDay,lastTaxDay:lastTaxDay??this.lastTaxDay,ownerId:ownerId??this.ownerId,ageYears:ageYears??this.ageYears,childCount:childCount??this.childCount,adultCount:adultCount??this.adultCount,elderCount:elderCount??this.elderCount,migrationTargetId:migrationTargetId);
   Map<String,Object?> toJson()=>{'id':id,'regionId':regionId,'population':population,
-    'grain':grain,'farmland':farmland,'taxRate':taxRate,'lastHarvestDay':lastHarvestDay,'ownerId':ownerId,'ageYears':ageYears,'childCount':childCount,'adultCount':adultCount,'elderCount':elderCount,'migrationTargetId':migrationTargetId};
+    'grain':grain,'farmland':farmland,'taxRate':taxRate,'lastHarvestDay':lastHarvestDay,'lastTaxDay':lastTaxDay,'ownerId':ownerId,'ageYears':ageYears,'childCount':childCount,'adultCount':adultCount,'elderCount':elderCount,'migrationTargetId':migrationTargetId};
   factory SocietyHousehold.fromJson(Map<String,dynamic> j)=>SocietyHousehold(
     id:j['id'] as String,regionId:j['regionId'] as String,
     population:j['population'] as int? ?? 5,grain:j['grain'] as int? ?? 20,
     farmland:j['farmland'] as int? ?? 2,taxRate:j['taxRate'] as int? ?? 10,
-    lastHarvestDay:j['lastHarvestDay'] as int? ?? 0,ownerId:j['ownerId'] as String? ?? 'household',ageYears:j['ageYears'] as int? ?? 30,childCount:j['childCount'] as int? ?? 0,adultCount:j['adultCount'] as int? ?? (j['population'] as int? ?? 5),elderCount:j['elderCount'] as int? ?? 0,migrationTargetId:j['migrationTargetId'] as String?);
+    lastHarvestDay:j['lastHarvestDay'] as int? ?? 0,lastTaxDay:j['lastTaxDay'] as int? ?? 0,ownerId:j['ownerId'] as String? ?? 'household',ageYears:j['ageYears'] as int? ?? 30,childCount:j['childCount'] as int? ?? 0,adultCount:j['adultCount'] as int? ?? ((j['population'] as int? ?? 5) - (j['childCount'] as int? ?? 0) - (j['elderCount'] as int? ?? 0)),elderCount:j['elderCount'] as int? ?? 0,migrationTargetId:j['migrationTargetId'] as String?);
 }
 
 class SocietyRegion {
@@ -199,6 +200,10 @@ class SocietyValleyCoupler {
         .where((household) => household.regionId == primaryRegionId);
     final population = households.fold<int>(0, (sum, item) => sum + item.population);
     final farmland = households.fold<int>(0, (sum, item) => sum + item.farmland);
+    final lastHarvestDay = households.fold<int>(0, (day, item) =>
+        item.lastHarvestDay > day ? item.lastHarvestDay : day);
+    final lastTaxDay = households.fold<int>(0, (day, item) =>
+        item.lastTaxDay > day ? item.lastTaxDay : day);
     return valley.copyWith(
       grain: primary.warehouse,
       fieldGrain: primary.fieldGrain,
@@ -209,6 +214,8 @@ class SocietyValleyCoupler {
       order: primary.order,
       population: population,
       farmland: farmland,
+      lastHarvestDay: lastHarvestDay > 0 ? lastHarvestDay : valley.lastHarvestDay,
+      lastTaxDay: lastTaxDay > 0 ? lastTaxDay : valley.lastTaxDay,
     );
   }
 
@@ -223,11 +230,20 @@ class SocietyValleyCoupler {
     }
     final previous = primary.first;
     var households = society.households;
-    if (action == ValleyActionType.collectTax) {
+    if (action == ValleyActionType.harvest) {
+      households = households.map((household) =>
+          household.regionId == primaryRegionId
+              ? household.copyWith(lastHarvestDay: valley.lastHarvestDay)
+              : household).toList(growable: false);
+    } else if (action == ValleyActionType.collectTax) {
       final collected = valley.grain - previous.warehouse;
       if (collected > 0) {
         households = _transferHouseholdGrain(households, collected, remove: true);
       }
+      households = households.map((household) =>
+          household.regionId == primaryRegionId
+              ? household.copyWith(lastTaxDay: valley.lastTaxDay)
+              : household).toList(growable: false);
     } else if (action == ValleyActionType.relief) {
       final issued = previous.warehouse - valley.grain;
       if (issued > 0) {
@@ -417,7 +433,7 @@ class SocietySimulationEngine {
       var note='';
       switch(task.action) {
         case SocietyAction.harvest:
-          if(home==null||!roles.contains(SocietyRole.farmer)||state.day-home.lastHarvestDay<90) {
+          if(home==null||!roles.contains(SocietyRole.farmer)||(home.lastHarvestDay>0&&state.day-home.lastHarvestDay<90)) {
             note='缺少农户/家庭或本季已收获';break;
           }
           final skill=crew.where((p)=>p.role==SocietyRole.farmer).fold<int>(0,(s,p)=>s+p.skill);
@@ -458,12 +474,12 @@ class SocietySimulationEngine {
             treasury:region.treasury+income,price:(region.price-pricePressure~/10).clamp(1,999).toInt());
           note='售粮 '+sold.toString()+' 石，收入 '+income.toString()+' 两';ok=true;break;
         case SocietyAction.assessTax:
-          if(!roles.contains(SocietyRole.official)||home==null){note='征税需官吏与土地税册';break;}
+          if(!roles.contains(SocietyRole.official)||home==null||(home.lastTaxDay>0&&state.day-home.lastTaxDay<90)){note='征税需官吏、土地税册且未在本期征收';break;}
           final gross=home.farmland*home.taxRate~/10;
           final cost=state.taxCost+gross~/5;
           final net=gross>cost?gross-cost:0;
           if(gross<=0||home.grain<gross||region.capacity-region.warehouse<net||region.treasury<cost){note='税册、纳税能力或仓容不足';break;}
-          homes[home.id]=home.copyWith(grain:home.grain-gross);
+          homes[home.id]=home.copyWith(grain:home.grain-gross,lastTaxDay:state.day);
           regions[region.id]=region.copyWith(warehouse:region.warehouse+net,treasury:region.treasury-cost,order:(region.order-1).clamp(0,100).toInt());
           note='核征 '+gross.toString()+' 石，执行成本 '+cost.toString()+'，净入仓 '+net.toString();ok=true;break;
         case SocietyAction.relief:
@@ -486,7 +502,7 @@ class SocietySimulationEngine {
           final elderShare=home.elderCount*task.amount~/home.population;
           final adultShare=task.amount-childShare-elderShare;
           homes[home.id]=home.copyWith(population:home.population-task.amount,grain:home.grain-(home.grain*task.amount~/home.population),childCount:home.childCount-childShare,adultCount:home.adultCount-adultShare,elderCount:home.elderCount-elderShare);
-          homes[task.id]=SocietyHousehold(id:task.id,regionId:home.regionId,population:task.amount,grain:home.grain*task.amount~/home.population,farmland:0,taxRate:home.taxRate,ownerId:home.ownerId,ageYears:home.ageYears,childCount:childShare,adultCount:adultShare,elderCount:elderShare);
+          homes[task.id]=SocietyHousehold(id:task.id,regionId:home.regionId,population:task.amount,grain:home.grain*task.amount~/home.population,farmland:0,taxRate:home.taxRate,lastHarvestDay:home.lastHarvestDay,lastTaxDay:home.lastTaxDay,ownerId:home.ownerId,ageYears:home.ageYears,childCount:childShare,adultCount:adultShare,elderCount:elderShare);
           note=home.id+'分化出新家庭 '+task.id;ok=true;break;
         case SocietyAction.transferLand:
           if(home==null||task.targetRegionId==null||task.amount<=0||task.amount>home.farmland){note='土地转让面积或受让人无效';break;}
