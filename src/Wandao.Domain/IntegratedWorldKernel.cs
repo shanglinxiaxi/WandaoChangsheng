@@ -584,8 +584,7 @@ public sealed class IntegratedWorldKernel
             return new(false, "world_day_not_next:" + snapshot.State.Society.Day, snapshot.State, snapshot.Revision, []);
         var invalidPhaseContracts = TickPhases
             .Where(phase => phase.PhaseId == "tasks"
-                ? phase is not IWorldSequentialTickPhase<IntegratedWorldState> &&
-                  phase is not IWorldSnapshotTickPhase<IntegratedWorldState>
+                ? phase is not IWorldSequentialTickPhase<IntegratedWorldState>
                 : phase is not IWorldSnapshotTickPhase<IntegratedWorldState>)
             .Select(phase => phase.PhaseId)
             .OrderBy(id => id, StringComparer.Ordinal)
