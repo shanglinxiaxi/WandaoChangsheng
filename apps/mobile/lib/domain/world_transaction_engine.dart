@@ -447,8 +447,9 @@ class WorldTransactionEngine {
           throw StateError('地图节点无效或地区重复：${node.id}');
         }
       }
-      if (mapRegionIds.length != regionIds.length ||
-          !mapRegionIds.containsAll(regionIds)) {
+      if (state.map.nodes.isNotEmpty &&
+          (mapRegionIds.length != regionIds.length ||
+              !mapRegionIds.containsAll(regionIds))) {
         throw StateError('世界地图必须为每个已登记地区提供且仅提供一个节点');
       }
       final routeIds = <String>{};
@@ -481,13 +482,10 @@ class WorldTransactionEngine {
         throw StateError('地块预留记录没有对应的建设项目：${parcel.id}');
       }
     }
-    final buildingKeys = <String>{};
+    final buildingIds = <String>{};
     for (final building in state.buildings) {
-      if (!regionIds.contains(building.regionId)) {
-        throw StateError('建筑引用了不存在的地区：${building.id}');
-      }
-      if (!buildingKeys.add('${building.regionId}:${building.type.name}')) {
-        throw StateError('同一地区不能重复登记同类建筑：${building.regionId}/${building.type.name}');
+      if (!regionIds.contains(building.regionId) || !buildingIds.add(building.id)) {
+        throw StateError('建筑地区引用无效或编号重复：${building.id}');
       }
     }
     for (final project in state.projects) {
