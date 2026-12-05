@@ -133,13 +133,33 @@ class _ChroniclePageState extends State<ChroniclePage> {
     }
   }
 
-  void _destroy() {
+  Future<void> _destroy() async {
     final dungeon = _current;
-    if (dungeon == null) return;
+    if (dungeon == null || _savingWorldAction) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('确认摧毁秘境核心？'),
+        content: Text(
+          '「${dungeon.name}」将从当前探索中放弃。此操作不可撤销，当前版本不会返还资源或发放奖励。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('再考虑一下'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('确认摧毁'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || _current?.id != dungeon.id) return;
     setState(() {
       _forge.destroy(dungeon);
       _current = null;
-      _message = '秘境核心已破。当前版本尚未实现资源回收，本次不会产生资源收益。';
+      _message = '已放弃「${dungeon.name}」。本次未产生资源回收或人物奖励。';
     });
   }
 
@@ -150,10 +170,35 @@ class _ChroniclePageState extends State<ChroniclePage> {
       }
       return;
     }
+    final a = _archives[_archives.length - 1];
+    final b = _archives[_archives.length - 2];
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('确认融合两处秘境？'),
+        content: Text(
+          '「${a.name}」与「${b.name}」将被消耗，生成一处新秘境。父秘境无法单独恢复，融合结果会保留两者的来源记录。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('确认融合'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || _savingWorldAction) return;
+    if (!_archives.any((item) => item.id == a.id) ||
+        !_archives.any((item) => item.id == b.id)) {
+      setState(() => _message = '秘境档案已发生变化，请重新选择融合对象。');
+      return;
+    }
     setState(() => _savingWorldAction = true);
     try {
-      final a = _archives[_archives.length - 1];
-      final b = _archives[_archives.length - 2];
       final fused = _forge.fuse(a, b);
       await CoreGameRepository().replaceDungeonsWithFusion(
         [a.id, b.id],
@@ -161,10 +206,9 @@ class _ChroniclePageState extends State<ChroniclePage> {
       );
       if (!mounted) return;
       setState(() {
-        _archives.removeLast();
-        _archives.removeLast();
+        _archives.removeWhere((item) => item.id == a.id || item.id == b.id);
         _archives.add(fused);
-        _message = '两处已保存秘境已消耗，融合界已写入本地档案。';
+        _message = '两处父秘境已消耗，融合界已保存；来源谱系已保留。';
       });
     } catch (error) {
       if (mounted) {
