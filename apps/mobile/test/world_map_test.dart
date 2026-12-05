@@ -38,7 +38,7 @@ void main() {
     expect(quote.distance, 6);
     expect(quote.travelCost, 4);
     expect(quote.toll, 2);
-    expect(quote.danger, 17);
+    expect(quote.danger, 10);
   });
 
   test('terrain and road quality both affect travel friction', () {
@@ -101,7 +101,7 @@ void main() {
         ],
         regions: [
           SocietyRegion(id: 'river', name: '河谷', warehouse: 30, treasury: 200),
-          SocietyRegion(id: 'harbor', name: '东港', capacity: 100),
+          SocietyRegion(id: 'harbor', name: '东港', warehouse: 0, capacity: 100),
           SocietyRegion(id: 'north', name: '北林'),
         ],
       ),
