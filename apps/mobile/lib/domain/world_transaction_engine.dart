@@ -677,6 +677,16 @@ class WorldTransactionEngine {
             contractorId: contractor?.id,
             workerIds: intent.delegated ? const [] : intent.actorIds,
           ));
+          if (!intent.delegated) {
+            for (final worker in crew) {
+              final index = people.indexWhere((person) => person.id == worker.id);
+              people[index] = worker.copyWith(
+                energy: worker.energy - 1,
+                experience: worker.experience + 1,
+                workload: worker.workload + 1,
+              );
+            }
+          }
           replaceParcel(parcel.copyWith(
             use: WorldLandUse.constructionSite,
             reservedByProjectId: intent.projectId,
@@ -729,6 +739,9 @@ class WorldTransactionEngine {
         case WorldIntentType.commissionConstruction:
           final project = projects.where((item) => item.id == intent.projectId).firstOrNull;
           if (project == null) throw StateError('待验收工程不存在');
+          if (crew.isEmpty || crew.any((person) => person.energy < 1)) {
+            throw StateError('竣工验收需要精力充足的现场验收人员');
+          }
           final commissioned = _construction.commission(project, inspectorSkills: crewSkills);
           buildings.add(commissioned);
           projects.removeWhere((item) => item.id == project.id);
@@ -742,12 +755,23 @@ class WorldTransactionEngine {
           final currentRegion = regionById(project.regionId);
           final effect = _commissionEffect(project.type, currentRegion);
           replaceRegion(effect);
+          for (final inspector in crew) {
+            final index = people.indexWhere((person) => person.id == inspector.id);
+            people[index] = inspector.copyWith(
+              energy: inspector.energy - 1,
+              experience: inspector.experience + 1,
+              workload: inspector.workload + 1,
+            );
+          }
           addEvent(intent, 'building_commissioned', '建筑 ${commissioned.id} 已验收并投入使用');
           break;
 
         case WorldIntentType.repairBuilding:
           final building = buildings.where((item) => item.id == intent.buildingId).firstOrNull;
           if (building == null) throw StateError('待修缮建筑不存在');
+          if (crew.isEmpty || crew.any((person) => person.energy < 2)) {
+            throw StateError('修缮需要精力充足的营造人员');
+          }
           final stock = stockByRegion(intent.regionId);
           final result = _construction.repair(
             building,
@@ -758,6 +782,14 @@ class WorldTransactionEngine {
           replaceBuilding(result.building);
           replaceStock(stock.copyWith(items: result.materialsAfter));
           replaceRegion(region.copyWith(treasury: result.treasuryAfter));
+          for (final worker in crew) {
+            final index = people.indexWhere((person) => person.id == worker.id);
+            people[index] = worker.copyWith(
+              energy: worker.energy - 1,
+              experience: worker.experience + 1,
+              workload: worker.workload + 1,
+            );
+          }
           addEvent(intent, 'building_repaired', '建筑 ${building.id} 修缮完成，状态恢复至 ${result.building.condition}%');
           break;
 
@@ -776,6 +808,14 @@ class WorldTransactionEngine {
           replaceStock(stock.copyWith(items: result.materialsAfter));
           final upgradedRegion = _commissionEffect(building.type, region);
           replaceRegion(upgradedRegion.copyWith(treasury: result.treasuryAfter));
+          for (final worker in crew.where((person) => person.energy >= 2)) {
+            final index = people.indexWhere((person) => person.id == worker.id);
+            people[index] = worker.copyWith(
+              energy: worker.energy - 1,
+              experience: worker.experience + 1,
+              workload: worker.workload + 1,
+            );
+          }
           addEvent(intent, 'building_upgraded', '建筑 ${building.id} 已升级至 ${result.building.level}级');
           break;
 
