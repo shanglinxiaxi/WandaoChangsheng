@@ -648,6 +648,8 @@ public sealed class WorldTransactionEngine
             if (string.IsNullOrWhiteSpace(assignment.TaskId) || !ids.Add(assignment.TaskId) ||
                 (!state.Society.Tasks.Any(task => task.Id == assignment.TaskId) &&
                  !state.Society.CompletedTaskIds.Contains(assignment.TaskId, StringComparer.Ordinal)) ||
+                state.Society.Tasks.FirstOrDefault(task => task.Id == assignment.TaskId) is { } assignedTask &&
+                    !assignment.ActorIds.SequenceEqual(assignedTask.ActorIds, StringComparer.Ordinal) ||
                 assignment.AssignedDay < 1 || assignment.AssignedDay > state.Society.Day + 1 ||
                 assignment.ActorIds.Count == 0 ||
                 assignment.ActorIds.Distinct(StringComparer.Ordinal).Count() != assignment.ActorIds.Count ||
