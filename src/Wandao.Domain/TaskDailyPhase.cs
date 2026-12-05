@@ -382,6 +382,27 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                 continue;
             }
 
+            var exhausted = task.Action != SocietyAction.Rest &&
+                assignment.ActorIds.Any(actorId =>
+                {
+                    var personIndex = PersonIndex(actorId);
+                    return personIndex < 0 || people[personIndex].Energy <= 0;
+                });
+            if (exhausted)
+            {
+                SetAssignment(index, assignment with
+                {
+                    Status = TaskAssignmentStatus.Deferred,
+                    RemainingTravelDays = 0,
+                    AssignedDay = context.Day.Value,
+                    Note = "人员精力耗尽，等待休息后重试",
+                    AttemptCount = checked(assignment.AttemptCount + 1)
+                });
+                Emit(task, "deferred", "society_task_deferred",
+                    $"任务 {task.Id} 暂缓：人员精力耗尽，等待休息后重试");
+                continue;
+            }
+
             foreach (var actorId in assignment.ActorIds) occupied.Add(actorId);
             if (TryExecute(task, out var reason, out var permanent))
             {
