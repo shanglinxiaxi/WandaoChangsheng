@@ -1170,9 +1170,9 @@ class WorldAutoPlanner {
       final selectedCrew = <SocietyPerson>[];
       final stock = state.stocks.where((item) => item.regionId == region.id).firstOrNull;
       final requiredTreasury = quote.treasuryCost * (delegated ? 2 : 1);
-      if (region.treasury < requiredTreasury ||
-          (!delegated && (stock == null || quote.materialCost.entries.any(
-            (entry) => (stock.items[entry.key] ?? 0) < entry.value))) ||
+      if (region.treasury < requiredTreasury || stock == null ||
+          (!delegated && quote.materialCost.entries.any(
+            (entry) => (stock.items[entry.key] ?? 0) < entry.value)) ||
           availablePlot.area < quote.minimumLabor ~/ 3) {
         continue;
       }
