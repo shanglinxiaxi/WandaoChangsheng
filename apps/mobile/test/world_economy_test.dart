@@ -96,7 +96,10 @@ void main() {
       ),
       WorldEconomicAccount(
         id: 'tenant', ownerId: 'household-tenant', regionId: 'river',
-        cash: 10,
+        cash: 10, creditLimit: 100,
+      ),
+      WorldEconomicAccount(
+        id: 'bank', ownerId: 'bank', regionId: 'river', cash: 100,
       ),
     ]);
     state = engine.apply(
@@ -541,6 +544,9 @@ void main() {
       ),
       WorldEconomicAccount(
         id: 'worker-account', ownerId: 'worker', regionId: 'river', cash: 0,
+      ),
+      WorldEconomicAccount(
+        id: 'bank-account', ownerId: 'bank', regionId: 'river', cash: 100,
       ),
     ]);
     state = engine.apply(
