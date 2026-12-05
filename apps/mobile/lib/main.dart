@@ -6,6 +6,7 @@ import 'domain/dungeon_forge.dart';
 import 'domain/dungeon_generator.dart';
 import 'domain/battle_arena.dart';
 import 'domain/battle_reward_ledger.dart';
+import 'domain/battle_history_repository.dart';
 import 'sign_in_page.dart';
 import 'inventory_page.dart';
 import 'beginner_guide_page.dart';
@@ -688,11 +689,37 @@ class BattlePage extends StatefulWidget {
 class _BattlePageState extends State<BattlePage> {
   final _arena = const BattleArena();
   final _rewardLedger = BattleRewardLedger();
+  final _historyRepository = BattleHistoryRepository();
+  List<SavedBattleRecord> _history = const [];
+  int _worldDay = 1;
+  bool _saving = false;
   BattleRewardQuote? _rewardQuote;
   BattleTactic _tactic = BattleTactic.flanking;
   int _stage = 1;
   int _attempt = 0;
   BattleResult? _result;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      final results = await Future.wait([
+        _historyRepository.load(),
+        CoreGameRepository().loadIntegratedWorldState(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _history = results[0] as List<SavedBattleRecord>;
+        _worldDay = (results[1] as IntegratedWorldState).society.day;
+      });
+    } catch (_) {
+      // A damaged history projection must not block the battle simulator.
+    }
+  }
 
   static const _army = BattleSide(
     name: '玩家演武队',
@@ -704,11 +731,13 @@ class _BattlePageState extends State<BattlePage> {
     ],
   );
 
-  void _startBattle() {
-    setState(() {
-      _attempt++;
-      _result = _arena.resolve(
-        seed: 20261205 + _attempt,
+  Future<void> _startBattle() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final attempt = _attempt + 1;
+      final result = _arena.resolve(
+        seed: 20261205 + attempt,
         stage: _stage,
         player: BattleSide(
           name: _army.name,
@@ -716,13 +745,33 @@ class _BattlePageState extends State<BattlePage> {
           tactic: _tactic,
         ),
       );
-      _rewardQuote = _result!.outcome == BattleOutcome.victory
-          ? _rewardLedger.recordVictory(
-              stage: _stage,
-              baseReward: _result!.reward,
-            )
+      final quote = result.outcome == BattleOutcome.victory
+          ? _rewardLedger.recordVictory(stage: _stage, baseReward: result.reward)
           : null;
-    });
+      final record = SavedBattleRecord(
+        id: 'battle:$_worldDay:$attempt:${result.seed}',
+        day: _worldDay,
+        result: result,
+        playerTactic: _tactic,
+      );
+      await _historyRepository.append(record);
+      final history = await _historyRepository.load();
+      if (!mounted) return;
+      setState(() {
+        _attempt = attempt;
+        _result = result;
+        _rewardQuote = quote;
+        _history = history;
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('战斗结算或战报保存失败：$error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   String _outcomeLabel(BattleOutcome outcome) {
@@ -785,9 +834,9 @@ class _BattlePageState extends State<BattlePage> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
-                      onPressed: _startBattle,
+                      onPressed: _saving ? null : _startBattle,
                       icon: const Icon(Icons.sports_martial_arts),
-                      label: const Text('开始智能推演'),
+                      label: Text(_saving ? '正在推演并保存战报…' : '开始智能推演'),
                     ),
                   ),
                 ],
@@ -817,9 +866,27 @@ class _BattlePageState extends State<BattlePage> {
                       const Text('本次奖励：0 演武点（失败或平局）'),
                     const Divider(),
                     const Text('战斗记录', style: TextStyle(fontWeight: FontWeight.bold)),
-                    ...result.log.map((entry) => Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 5),
-                          child: Text('第${entry.round}回合 · ${entry.description}'),
+                    ...result.log.map((entry) => Container(
+                          margin: const EdgeInsets.symmetric(vertical: 5),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF20232B),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFF393B42)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(children: [
+                                Text('第${entry.round}回合', style: const TextStyle(color: Color(0xFFE0C991), fontWeight: FontWeight.bold)),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text(entry.actor, style: const TextStyle(color: Colors.white70))),
+                                Text('伤害 ${entry.damage}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                              ]),
+                              const SizedBox(height: 5),
+                              Text(entry.description, style: const TextStyle(height: 1.45)),
+                            ],
+                          ),
                         )),
                     const SizedBox(height: 8),
                     OutlinedButton(
@@ -832,9 +899,34 @@ class _BattlePageState extends State<BattlePage> {
             ),
           ],
           const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          const Text('历次战报', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          if (_history.isEmpty)
+            const Text('尚无战斗记录。每次推演完成后，结果与逐回合战报会写入本地存档。', style: TextStyle(color: Colors.white60))
+          else
+            ..._history.take(20).map((record) => Card(
+              child: ExpansionTile(
+                title: Text('第${record.day}日 · 第${record.result.stage}重 · ${_outcomeLabel(record.result.outcome)}'),
+                subtitle: Text('我方${_tacticName(record.playerTactic)} · 敌方${_tacticName(record.result.enemyTactic)} · ${record.result.rounds}回合'),
+                children: [
+                  ListTile(
+                    title: Text('我方余力 ${record.result.playerRemainingHealth} · 敌方余力 ${record.result.enemyRemainingHealth}'),
+                    subtitle: Text('演武点奖励 ${record.result.reward}'),
+                  ),
+                  ...record.result.log.map((entry) => ListTile(
+                    dense: true,
+                    title: Text('第${entry.round}回合 · ${entry.actor}'),
+                    subtitle: Text(entry.description),
+                    trailing: Text('-${entry.damage}'),
+                  )),
+                ],
+              ),
+            )),
+          const SizedBox(height: 8),
           const Text(
-            '奖励规则：同一层级重复胜利逐步递减；每第五次胜利获得一次全额豁免。当前记录仅在本页面会话内有效，正式存档持久化将在后续接入。',
-            style: TextStyle(color: Colors.white60),
+            '战报包含世界纪日、挑战层级、双方战术、回合伤害与结算结果，最多保留最近 100 场。',
+            style: TextStyle(color: Colors.white60, fontSize: 12),
           ),
         ],
       ),
