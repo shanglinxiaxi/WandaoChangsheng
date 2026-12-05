@@ -42,7 +42,7 @@ class _CultivationPageState extends State<CultivationPage> {
       }
       final player = characters.first;
       final saved = await _cultivation.load(player.id);
-      final state = saved ?? CultivationState(
+      var state = saved ?? CultivationState(
         experience: player.experience,
         energy: 100,
         spiritStones: 0,
@@ -54,6 +54,15 @@ class _CultivationPageState extends State<CultivationPage> {
           bonusPercent: 0,
         ),
       );
+      if (state.lastPracticeDay < world.society.day) {
+        final elapsedDays = (world.society.day - state.lastPracticeDay).clamp(1, 365);
+        state = state.copyWith(
+          energy: (state.energy + elapsedDays * 25).clamp(0, 100),
+          dailyExperience: 0,
+          lastPracticeDay: world.society.day,
+        );
+        await _cultivation.save(player.id, state);
+      }
       setState(() {
         _player = player;
         _state = state.copyWith(experience: player.experience);
