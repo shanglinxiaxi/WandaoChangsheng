@@ -3,12 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wandao_changsheng/domain/core_game_repository.dart';
 import 'package:wandao_changsheng/domain/valley_world_engine.dart';
 import 'package:wandao_changsheng/domain/society_simulation.dart';
+import 'package:wandao_changsheng/domain/world_transaction_engine.dart';
 import 'package:wandao_changsheng/valley_campaign_page.dart';
 
 class _FakeValleyRepository extends CoreGameRepository {
   ValleyWorldState state = const ValleyWorldState();
   final List<Map<String, Object?>> ledger = [];
   final List<Map<String, Object?>> events = [];
+  IntegratedWorldState? integrated;
   SocietyWorldState society = const SocietyWorldState(
     people: [
       SocietyPerson(id: 'farmer_1', name: '田户·周', role: SocietyRole.farmer, skill: 2),
@@ -31,6 +33,7 @@ class _FakeValleyRepository extends CoreGameRepository {
     required String tickId,
     required ValleyActionType action,
     required SocietyWorldState initialSocietyState,
+    IntegratedWorldState? initialIntegratedState,
     String? actorId,
     String worldId = 'hegu_zhou',
   }) async {
@@ -43,7 +46,28 @@ class _FakeValleyRepository extends CoreGameRepository {
       actorId: actorId,
     );
     final preparedSociety = coupler.applyValleyToSociety(society, actionResult.state, action: action);
-    final societyResult = const SocietySimulationEngine().settleDay(preparedSociety);
+    integrated ??= initialIntegratedState ?? IntegratedWorldState(society: society);
+    final integratedBefore = IntegratedWorldState(
+      society: preparedSociety,
+      land: integrated!.land,
+      buildings: integrated!.buildings,
+      projects: integrated!.projects,
+      stocks: integrated!.stocks,
+      health: integrated!.health,
+      contractors: integrated!.contractors,
+      events: integrated!.events,
+    );
+    final integratedResult = const WorldTransactionEngine().execute(
+      initial: integratedBefore,
+      transactionId: tickId,
+      intents: const [],
+      advanceDay: true,
+    );
+    integrated = integratedResult.state;
+    final societyResult = SocietySettlement(
+      integratedResult.state.society,
+      integratedResult.summaries,
+    );
     final finalValley = coupler.projectSocietyToValley(actionResult.state, societyResult.state);
     final valleyResult = ValleyActionResult(
       state: finalValley,
@@ -76,6 +100,7 @@ class _FakeValleyRepository extends CoreGameRepository {
       society: societyResult,
       ledger: List.unmodifiable(ledger),
       events: List.unmodifiable(events),
+      integrated: integrated,
     );
   }
 
@@ -83,7 +108,46 @@ class _FakeValleyRepository extends CoreGameRepository {
   Future<SocietyWorldState> loadSocietyWorldState({String worldId = 'hegu_zhou'}) async => society;
 
   @override
-  Future<void> saveSocietyWorldState(SocietyWorldState state, {String worldId = 'hegu_zhou'}) async { society = state; }
+  Future<void> saveSocietyWorldState(SocietyWorldState state, {String worldId = 'hegu_zhou'}) async {
+    society = state;
+    final current = integrated;
+    if (current != null) {
+      integrated = IntegratedWorldState(
+        society: state, land: current.land, buildings: current.buildings,
+        projects: current.projects, stocks: current.stocks, health: current.health,
+        contractors: current.contractors, events: current.events,
+      );
+    }
+  }
+
+  @override
+  Future<IntegratedWorldState> loadIntegratedWorldState({String worldId = 'hegu_zhou'}) async =>
+      integrated ?? IntegratedWorldState(society: society);
+
+  @override
+  Future<void> saveIntegratedWorldState(IntegratedWorldState state, {String worldId = 'hegu_zhou'}) async {
+    integrated = state;
+    society = state.society;
+  }
+
+  @override
+  Future<WorldTransactionResult> executeIntegratedWorldTick({
+    required String tickId,
+    required IntegratedWorldState initialState,
+    required List<WorldIntent> intents,
+    String worldId = 'hegu_zhou',
+    bool advanceDay = true,
+  }) async {
+    final result = const WorldTransactionEngine().execute(
+      initial: integrated ?? initialState,
+      transactionId: tickId,
+      intents: intents,
+      advanceDay: advanceDay,
+    );
+    integrated = result.state;
+    society = result.state.society;
+    return result;
+  }
 
   @override
   Future<SocietySettlement> settleSocietyDay({required String settlementId, required SocietyWorldState initialState, String worldId = 'hegu_zhou'}) async {
