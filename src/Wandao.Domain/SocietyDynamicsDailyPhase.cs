@@ -235,49 +235,78 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
 
         foreach (var region in snapshot.Society.Regions.OrderBy(item => item.Id, StringComparer.Ordinal))
         {
-            var demand = snapshot.LandItems.Where(parcel => parcel.RegionId == region.Id &&
-                    parcel.Use == LandUse.Farmland && parcel.ReservedByProjectId is null)
-                .Sum(parcel => (long)parcel.Area) * 2L +
-                snapshot.BuildingItems.Where(building => building.RegionId == region.Id &&
-                    building.Type is BuildingType.Workshop or BuildingType.Academy)
-                    .Sum(building => (long)building.Level * 2) +
+            var farmerDemand = (int)Math.Clamp(snapshot.LandItems.Where(parcel =>
+                    parcel.RegionId == region.Id && parcel.Use == LandUse.Farmland &&
+                    parcel.ReservedByProjectId is null).Sum(parcel => (long)parcel.Area) * 2L,
+                0L, 100000L);
+            var merchantDemand = (int)Math.Clamp(snapshot.BuildingItems.Where(building =>
+                    building.RegionId == region.Id && building.Type == BuildingType.Workshop)
+                .Sum(building => (long)building.Level * 2), 0L, 100000L);
+            var carrierDemand = snapshot.Society.Tasks.Count(task => task.RegionId == region.Id &&
+                task.Action == SocietyAction.Transport && !snapshot.Society.CompletedTaskIds.Contains(task.Id));
+            var officialDemand = (int)Math.Clamp(snapshot.BuildingItems.Where(building =>
+                    building.RegionId == region.Id &&
+                    building.Type is BuildingType.Academy or BuildingType.Infirmary)
+                .Sum(building => (long)building.Level) +
                 snapshot.ProjectItems.Count(project => project.RegionId == region.Id &&
-                    !project.Defaulted && project.Progress < 100);
+                    !project.Defaulted && project.Progress < 100), 0L, 100000L);
+            var demand = (long)farmerDemand + merchantDemand + carrierDemand + officialDemand;
             var supply = profiles.Values.Count(profile =>
                 profile.DeathDay is null && (day - profile.BirthDay) / 360 is >= 16 and < 65 &&
                 people.TryGetValue(profile.PersonId, out var person) && person.Active &&
                 person.RegionId == region.Id && profile.Health >= 20);
+
             if (region.TreasuryAccountId is not null &&
                 accounts.Any(account => account.Id == region.TreasuryAccountId && account.Active))
             {
-                var alreadyEmployed = contracts.Where(contract => contract.Active &&
-                    contract.RegionId == region.Id).Select(contract => contract.PersonId)
-                    .ToHashSet(StringComparer.Ordinal);
-                var vacanciesBeforeHiring = Math.Max(0, (int)Math.Min(100000L, demand) - alreadyEmployed.Count);
-                var candidates = profiles.Values.Where(profile =>
-                        profile.DeathDay is null && profile.Employment != EmploymentStatus.Retired &&
-                        (day - profile.BirthDay) / 360 is >= 16 and < 65 && profile.Health >= 20 &&
-                        !alreadyEmployed.Contains(profile.PersonId) &&
-                        people.TryGetValue(profile.PersonId, out var person) && person.Active &&
-                        person.RegionId == region.Id && person.Energy > 0 &&
-                        person.EconomicAccountId is not null &&
-                        person.EconomicAccountId != region.TreasuryAccountId)
-                    .OrderByDescending(profile => BestSkill(people[profile.PersonId]))
-                    .ThenByDescending(profile => profile.Health)
-                    .ThenByDescending(profile => people[profile.PersonId].Energy)
-                    .ThenBy(profile => people[profile.PersonId].Workload)
-                    .ThenBy(profile => profile.PersonId, StringComparer.Ordinal)
-                    .Take(vacanciesBeforeHiring).ToArray();
-                foreach (var candidate in candidates)
+                var alreadyEmployed = contracts.Where(contract => contract.Active)
+                    .Select(contract => contract.PersonId).ToHashSet(StringComparer.Ordinal);
+                var roleDemand = new Dictionary<SocietyRole, int>
                 {
-                    var worker = people[candidate.PersonId];
-                    var skill = PrimarySkill(worker);
-                    var contractId = $"employment:{worker.Id}:{day}";
-                    if (contracts.Any(contract => contract.Id == contractId)) continue;
-                    contracts.Add(new EmploymentContract(
-                        contractId, worker.Id, region.Id, region.TreasuryAccountId,
-                        Math.Max(1, region.WageIndex / 10), skill, day));
-                    profiles[worker.Id] = candidate with { Employment = EmploymentStatus.Employed };
+                    [SocietyRole.Farmer] = farmerDemand,
+                    [SocietyRole.Merchant] = merchantDemand,
+                    [SocietyRole.Carrier] = carrierDemand,
+                    [SocietyRole.Official] = officialDemand
+                };
+                foreach (var role in new[]
+                {
+                    SocietyRole.Farmer, SocietyRole.Merchant,
+                    SocietyRole.Carrier, SocietyRole.Official
+                })
+                {
+                    var employedInRole = contracts.Where(contract => contract.Active &&
+                            contract.RegionId == region.Id && RoleForSkill(contract.PrimarySkill) == role)
+                        .Select(contract => contract.PersonId).Distinct(StringComparer.Ordinal).Count();
+                    var vacanciesForRole = Math.Max(0, roleDemand[role] - employedInRole);
+                    if (vacanciesForRole == 0) continue;
+                    var candidates = profiles.Values.Where(profile =>
+                            profile.DeathDay is null && profile.Employment != EmploymentStatus.Retired &&
+                            (day - profile.BirthDay) / 360 is >= 16 and < 65 && profile.Health >= 20 &&
+                            !alreadyEmployed.Contains(profile.PersonId) &&
+                            people.TryGetValue(profile.PersonId, out var person) && person.Active &&
+                            person.RegionId == region.Id && person.Energy > 0 &&
+                            person.EconomicAccountId is not null &&
+                            person.EconomicAccountId != region.TreasuryAccountId &&
+                            RoleForSkill(PrimarySkill(person)) == role)
+                        .OrderByDescending(profile => BestSkill(people[profile.PersonId]))
+                        .ThenByDescending(profile => profile.Health)
+                        .ThenByDescending(profile => people[profile.PersonId].Energy)
+                        .ThenBy(profile => people[profile.PersonId].Workload)
+                        .ThenBy(profile => profile.PersonId, StringComparer.Ordinal)
+                        .Take(vacanciesForRole).ToArray();
+                    foreach (var candidate in candidates)
+                    {
+                        var worker = people[candidate.PersonId];
+                        var skill = PrimarySkill(worker);
+                        var contractId = $"employment:{worker.Id}:{day}";
+                        if (contracts.Any(contract => contract.Id == contractId)) continue;
+                        contracts.Add(new EmploymentContract(
+                            contractId, worker.Id, region.Id, region.TreasuryAccountId,
+                            Math.Max(1, region.WageIndex / 10), skill, day));
+                        profiles[worker.Id] = candidate with { Employment = EmploymentStatus.Employed };
+                        people[worker.Id] = worker with { Role = role };
+                        alreadyEmployed.Add(worker.Id);
+                    }
                 }
             }
 
@@ -322,9 +351,25 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
             var activeContracts = contracts.Where(contract => contract.Active &&
                 contract.RegionId == region.Id &&
                 regionalPeople.Any(person => person.Id == contract.PersonId)).ToArray();
+            var farmerEmployed = activeContracts.Where(contract =>
+                RoleForSkill(contract.PrimarySkill) == SocietyRole.Farmer)
+                .Select(contract => contract.PersonId).Distinct(StringComparer.Ordinal).Count();
+            var merchantEmployed = activeContracts.Where(contract =>
+                RoleForSkill(contract.PrimarySkill) == SocietyRole.Merchant)
+                .Select(contract => contract.PersonId).Distinct(StringComparer.Ordinal).Count();
+            var carrierEmployed = activeContracts.Where(contract =>
+                RoleForSkill(contract.PrimarySkill) == SocietyRole.Carrier)
+                .Select(contract => contract.PersonId).Distinct(StringComparer.Ordinal).Count();
+            var officialEmployed = activeContracts.Where(contract =>
+                RoleForSkill(contract.PrimarySkill) == SocietyRole.Official)
+                .Select(contract => contract.PersonId).Distinct(StringComparer.Ordinal).Count();
+            var farmerVacancies = Math.Max(0, farmerDemand - farmerEmployed);
+            var merchantVacancies = Math.Max(0, merchantDemand - merchantEmployed);
+            var carrierVacancies = Math.Max(0, carrierDemand - carrierEmployed);
+            var officialVacancies = Math.Max(0, officialDemand - officialEmployed);
+            var vacancies = farmerVacancies + merchantVacancies + carrierVacancies + officialVacancies;
             var employed = activeContracts.Select(contract => contract.PersonId)
                 .Distinct(StringComparer.Ordinal).Count();
-            var vacancies = (int)Math.Clamp(demand - employed, 0, 100000);
             var recentIn = migration.Where(item => item.DestinationRegionId == region.Id &&
                 item.Day > day - 30).Sum(item => item.Population);
             var recentOut = migration.Where(item => item.OriginRegionId == region.Id &&
@@ -336,7 +381,8 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
             markets.Add(new RegionalLaborMarket(
                 region.Id, supply, Math.Min(supply, employed), vacancies,
                 Math.Max(0, supply - Math.Min(supply, employed)), averageWage,
-                housingDemand, pressure, day));
+                housingDemand, pressure, day,
+                farmerVacancies, merchantVacancies, carrierVacancies, officialVacancies));
         }
 
         var marketByRegion = markets.ToDictionary(item => item.RegionId, StringComparer.Ordinal);
@@ -368,15 +414,9 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 LandPriceIndex = landPriceIndex,
                 WageIndex = Math.Clamp(region.WageIndex + wagePressure, 25, 500),
                 LaborSupply = market.LaborSupply,
-                LaborDemand = (int)Math.Clamp(
-                    snapshot.LandItems.Where(parcel => parcel.RegionId == region.Id &&
-                        parcel.Use == LandUse.Farmland && parcel.ReservedByProjectId is null)
-                        .Sum(parcel => (long)parcel.Area) * 2L +
-                    snapshot.BuildingItems.Where(building => building.RegionId == region.Id &&
-                        building.Type is BuildingType.Workshop or BuildingType.Academy)
-                        .Sum(building => (long)building.Level * 2) +
-                    snapshot.ProjectItems.Count(project => project.RegionId == region.Id &&
-                        !project.Defaulted && project.Progress < 100), 0L, 100000L),
+                LaborDemand = (int)Math.Clamp((long)market.FarmerVacancies + market.MerchantVacancies +
+                    market.CarrierVacancies + market.OfficialVacancies +
+                    (market.LaborSupply - market.Unemployment), 0L, 100000L),
                 MigrationInflow = inflow,
                 MigrationOutflow = outflow,
                 Order = Math.Clamp(region.Order + orderDelta, 0, 100),
