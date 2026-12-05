@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'domain/game_inventory.dart';
 import 'domain/game_inventory_repository.dart';
+import 'cultivation_page.dart';
+import 'technique_workshop_page.dart';
 import 'domain/game_item.dart';
 
 class InventoryPage extends StatefulWidget {
@@ -76,6 +78,34 @@ class _InventoryPageState extends State<InventoryPage> {
     }
   }
 
+  Future<void> _useItem(InventoryEntry entry) async {
+    switch (entry.item.id) {
+      case 'spirit_stone':
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const CultivationPage()),
+        );
+        break;
+      case 'research_material':
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const TechniqueWorkshopPage()),
+        );
+        break;
+      default:
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('该物品需要在对应的世界系统中使用。')),
+        );
+    }
+    if (mounted) await _refresh();
+  }
+
+  String _usageHint(String itemId) => switch (itemId) {
+    'spirit_stone' => '修炼聚灵阵与境界突破材料',
+    'research_material' => '自创功法与推演材料',
+    'seed_bundle' => '农业种植材料',
+    'legacy_relic' => '秘境传承遗物',
+    _ => '可在对应系统中使用',
+  };
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('万界行囊 · 统一物品库')),
@@ -117,6 +147,11 @@ class _InventoryPageState extends State<InventoryPage> {
                           tooltip: '开启礼包',
                           onPressed: _busy ? null : () => _openBundle(entry),
                           icon: const Icon(Icons.card_giftcard_outlined),
+                        )
+                      else if (entry.item.id == 'spirit_stone' || entry.item.id == 'research_material')
+                        TextButton(
+                          onPressed: _busy ? null : () => _useItem(entry),
+                          child: Text(entry.item.id == 'spirit_stone' ? '修行使用' : '功法使用'),
                         ),
                     ],
                   ),
