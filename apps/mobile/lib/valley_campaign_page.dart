@@ -148,6 +148,14 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
           .allocateSkills({SocietySkill.commerce.name: 3}),
       SocietyPerson(id: 'fisher_1', name: '渔户·苏', role: SocietyRole.carrier, regionId: 'lakeland')
           .allocateSkills({SocietySkill.logistics.name: 2, SocietySkill.medicine.name: 1}),
+      SocietyPerson(id: 'steward_capital', name: '王畿吏·陆', role: SocietyRole.official, regionId: 'capital')
+          .allocateSkills({SocietySkill.governance.name: 3, SocietySkill.commerce.name: 2}),
+      SocietyPerson(id: 'rider_north', name: '牧骑·拓', role: SocietyRole.carrier, regionId: 'northgrassland')
+          .allocateSkills({SocietySkill.logistics.name: 2, SocietySkill.tactics.name: 2}),
+      SocietyPerson(id: 'farmer_marsh', name: '泽民·沈', role: SocietyRole.farmer, regionId: 'southmarsh')
+          .allocateSkills({SocietySkill.agriculture.name: 2, SocietySkill.publicHealth.name: 1}),
+      SocietyPerson(id: 'frontier_guard', name: '屯守·戚', role: SocietyRole.official, regionId: 'frontier')
+          .allocateSkills({SocietySkill.fortification.name: 2, SocietySkill.tactics.name: 3}),
     ],
     households: [
       SocietyHousehold(id: 'house_a', regionId: 'river', population: 60, grain: 240, farmland: 3, taxRate: 10, lastHarvestDay: valley.lastHarvestDay, lastTaxDay: valley.lastTaxDay, ownerId: 'house_a', childCount: 18, adultCount: 36, elderCount: 6),
@@ -159,6 +167,10 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       const SocietyHousehold(id: 'house_westpass', regionId: 'westpass', population: 12, grain: 42, ownerId: 'house_westpass', childCount: 2, adultCount: 8, elderCount: 2),
       const SocietyHousehold(id: 'house_eastmarket', regionId: 'eastmarket', population: 25, grain: 90, farmland: 1, ownerId: 'house_eastmarket', childCount: 6, adultCount: 16, elderCount: 3),
       const SocietyHousehold(id: 'house_lakeland', regionId: 'lakeland', population: 20, grain: 78, farmland: 2, ownerId: 'house_lakeland', childCount: 5, adultCount: 13, elderCount: 2),
+      const SocietyHousehold(id: 'house_capital', regionId: 'capital', population: 40, grain: 120, farmland: 1, ownerId: 'house_capital', childCount: 8, adultCount: 25, elderCount: 7),
+      const SocietyHousehold(id: 'house_northgrassland', regionId: 'northgrassland', population: 30, grain: 100, farmland: 2, ownerId: 'house_northgrassland', childCount: 6, adultCount: 20, elderCount: 4),
+      const SocietyHousehold(id: 'house_southmarsh', regionId: 'southmarsh', population: 24, grain: 96, farmland: 2, ownerId: 'house_southmarsh', childCount: 5, adultCount: 16, elderCount: 3),
+      const SocietyHousehold(id: 'house_frontier', regionId: 'frontier', population: 18, grain: 55, farmland: 1, ownerId: 'house_frontier', childCount: 4, adultCount: 12, elderCount: 2),
     ],
     regions: [
       SocietyRegion(id: 'river', name: '河谷州', warehouse: valley.grain, capacity: valley.granaryCapacity, market: valley.marketGrain, fieldGrain: valley.fieldGrain, basePrice: valley.grainPrice, price: valley.grainPrice, treasury: valley.treasury, order: valley.order, demandBonus: 8),
@@ -169,6 +181,10 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       const SocietyRegion(id: 'westpass', name: '西陉关', warehouse: 20, capacity: 120, basePrice: 15, price: 15, treasury: 70, demandBonus: 3),
       const SocietyRegion(id: 'eastmarket', name: '东市郡', warehouse: 50, capacity: 180, market: 12, basePrice: 11, price: 11, treasury: 65, demandBonus: 12),
       const SocietyRegion(id: 'lakeland', name: '泽湖郡', warehouse: 45, capacity: 200, market: 6, basePrice: 10, price: 10, treasury: 40, demandBonus: 5),
+      const SocietyRegion(id: 'capital', name: '中州王畿', warehouse: 100, capacity: 300, market: 20, basePrice: 12, price: 12, treasury: 200, order: 82, demandBonus: 20),
+      const SocietyRegion(id: 'northgrassland', name: '北原草原', warehouse: 40, capacity: 160, basePrice: 13, price: 13, treasury: 60, order: 48, demandBonus: 5),
+      const SocietyRegion(id: 'southmarsh', name: '南泽水网', warehouse: 55, capacity: 210, market: 3, basePrice: 10, price: 10, treasury: 50, order: 56, demandBonus: 8),
+      const SocietyRegion(id: 'frontier', name: '边疆屯垦', warehouse: 30, capacity: 150, basePrice: 15, price: 15, treasury: 40, order: 38, demandBonus: 4),
     ],
   );
 
