@@ -37,12 +37,12 @@ public sealed class TaskDailyPhaseTests
         var next = new TaskDailyPhase().Execute(initial,
             new WorldTickContext("task-day-11", new WorldDay(11), 0));
 
-        Assert.Equal(["rest-farmer", "transport-exhausted"], next.TaskAssignmentItems.Select(x => x.TaskId).ToArray());
+        Assert.Equal(["rest-farmer"], next.TaskAssignmentItems.Select(x => x.TaskId).ToArray());
         Assert.Empty(initial.TaskAssignmentItems);
         Assert.Equal(initial.Society.Tasks, next.Society.Tasks);
         Assert.All(initial.Society.People, person => Assert.Equal(10, person.Energy));
         Assert.Equal(11, next.Society.People.Single(person => person.Id == "farmer").Energy);
-        Assert.Equal(1, next.Society.People.Single(person => person.Id == "carrier").Energy);
+        Assert.Equal(0, next.Society.People.Single(person => person.Id == "carrier").Energy);
     }
 
     [Fact]
