@@ -65,7 +65,7 @@ jobs:
 
       - name: Verify APK exists
         run: |
-          test -f build/Android/WandaoChangsheng.apk
+          test -f Unity/Unity/build/Android/WandaoChangsheng.apk
           ls -lh build/Android/WandaoChangsheng.apk
           sha256sum build/Android/WandaoChangsheng.apk
 
