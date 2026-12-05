@@ -10,7 +10,7 @@ public sealed class IntegratedWorldKernel
     public static IReadOnlyList<string> RequiredTickPhaseIds { get; } = Array.AsReadOnly(new[]
     {
         "environment", "population", "agriculture", "economy",
-        "construction", "governance", "cultivation", "tasks"
+        "construction", "governance", "cultivation", "society", "tasks"
     });
     private readonly WorldTransactionCoordinator<IntegratedWorldState> _coordinator;
     private readonly WorldTransactionEngine _commands;
