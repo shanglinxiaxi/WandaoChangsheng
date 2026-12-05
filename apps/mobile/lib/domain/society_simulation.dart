@@ -220,7 +220,7 @@ class SocietyValleyCoupler {
       throw StateError('旧存档缺少河谷主地区，无法安全迁移');
     }
     final oldRegion = society.regions[regionIndex];
-    var households = society.households.toList(growable: true);
+    final households = society.households.toList(growable: true);
     final localIndices = <int>[];
     for (var i = 0; i < households.length; i++) {
       if (households[i].regionId == primaryRegionId) localIndices.add(i);
