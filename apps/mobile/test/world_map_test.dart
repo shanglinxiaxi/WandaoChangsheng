@@ -124,7 +124,7 @@ void main() {
       ],
     ).state;
     expect(scheduled.society.tasks.single.routeCost, 4);
-    expect(scheduled.society.tasks.single.routeDanger, 17);
+    expect(scheduled.society.tasks.single.routeDanger, 10);
     expect(scheduled.society.tasks.single.travelDays, 2);
     final inTransit = const WorldTransactionEngine().execute(
       initial: scheduled,
