@@ -57,7 +57,7 @@ public static class CultivationRebuildEngine
     private static CultivationProfile RequireCurrentProfile(
         IntegratedWorldState source, string personId, WorldDay day)
     {
-        ArgumentNullException.ThrowIfNull(source);
+        if (source is null) throw new ArgumentNullException(nameof(source));
         if (string.IsNullOrWhiteSpace(personId)) throw new ArgumentException("人物编号不能为空", nameof(personId));
         if (day.Value < source.Society.Day)
             throw new InvalidOperationException("世界纪年不可回溯");
