@@ -5,6 +5,7 @@ import 'domain/valley_world_engine.dart';
 import 'domain/society_simulation.dart';
 import 'domain/society_construction.dart';
 import 'domain/world_transaction_engine.dart';
+import 'domain/world_map.dart';
 
 class ValleyCampaignPage extends StatefulWidget {
   const ValleyCampaignPage({super.key, this.repository});
@@ -170,6 +171,41 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
           title: WorldLandTitle.crown,
         ),
     ],
+    map: const WorldMapState(
+      width: 100,
+      height: 100,
+      nodes: [
+        WorldMapNode(id: 'node-river', regionId: 'river', name: '河谷州', x: 48, y: 52,
+          terrain: WorldTerrain.plains, strategicValue: 70, resourceTags: ['grain', 'timber']),
+        WorldMapNode(id: 'node-harbor', regionId: 'harbor', name: '东港', x: 78, y: 70,
+          terrain: WorldTerrain.coast, strategicValue: 85, resourceTags: ['trade', 'salt', 'fish']),
+        WorldMapNode(id: 'node-northwood', regionId: 'northwood', name: '北林郡', x: 42, y: 20,
+          terrain: WorldTerrain.forest, elevation: 25, strategicValue: 45, resourceTags: ['timber', 'herbs']),
+        WorldMapNode(id: 'node-ironridge', regionId: 'ironridge', name: '铁岭郡', x: 18, y: 28,
+          terrain: WorldTerrain.mountain, elevation: 82, strategicValue: 80, resourceTags: ['iron', 'stone']),
+        WorldMapNode(id: 'node-southplain', regionId: 'southplain', name: '南原郡', x: 48, y: 82,
+          terrain: WorldTerrain.plains, strategicValue: 55, resourceTags: ['grain', 'livestock']),
+        WorldMapNode(id: 'node-westpass', regionId: 'westpass', name: '西陉关', x: 12, y: 58,
+          terrain: WorldTerrain.hills, elevation: 55, strategicValue: 95, resourceTags: ['stone', 'defense']),
+        WorldMapNode(id: 'node-eastmarket', regionId: 'eastmarket', name: '东市郡', x: 82, y: 38,
+          terrain: WorldTerrain.plains, strategicValue: 75, resourceTags: ['trade', 'craft']),
+        WorldMapNode(id: 'node-lakeland', regionId: 'lakeland', name: '泽湖郡', x: 68, y: 56,
+          terrain: WorldTerrain.marsh, elevation: 8, strategicValue: 50, resourceTags: ['fish', 'herbs']),
+      ],
+      routes: [
+        WorldMapRoute(id: 'road-river-north', fromRegionId: 'river', toRegionId: 'northwood', distance: 3, terrain: WorldTerrain.forest, roadLevel: 1, danger: 12),
+        WorldMapRoute(id: 'road-river-south', fromRegionId: 'river', toRegionId: 'southplain', distance: 2, terrain: WorldTerrain.plains, roadLevel: 2, danger: 5),
+        WorldMapRoute(id: 'road-river-west', fromRegionId: 'river', toRegionId: 'westpass', distance: 4, terrain: WorldTerrain.hills, roadLevel: 0, danger: 25),
+        WorldMapRoute(id: 'road-river-harbor', fromRegionId: 'river', toRegionId: 'harbor', distance: 5, terrain: WorldTerrain.river, roadLevel: 1, danger: 10, toll: 1),
+        WorldMapRoute(id: 'road-north-iron', fromRegionId: 'northwood', toRegionId: 'ironridge', distance: 4, terrain: WorldTerrain.mountain, roadLevel: 0, danger: 35),
+        WorldMapRoute(id: 'road-iron-west', fromRegionId: 'ironridge', toRegionId: 'westpass', distance: 3, terrain: WorldTerrain.mountain, roadLevel: 1, danger: 22),
+        WorldMapRoute(id: 'road-west-east', fromRegionId: 'westpass', toRegionId: 'eastmarket', distance: 6, terrain: WorldTerrain.hills, roadLevel: 1, danger: 18),
+        WorldMapRoute(id: 'road-harbor-east', fromRegionId: 'harbor', toRegionId: 'eastmarket', distance: 2, terrain: WorldTerrain.coast, roadLevel: 2, danger: 8),
+        WorldMapRoute(id: 'road-east-lake', fromRegionId: 'eastmarket', toRegionId: 'lakeland', distance: 3, terrain: WorldTerrain.marsh, roadLevel: 1, danger: 15),
+        WorldMapRoute(id: 'road-lake-south', fromRegionId: 'lakeland', toRegionId: 'southplain', distance: 3, terrain: WorldTerrain.plains, roadLevel: 1, danger: 7),
+        WorldMapRoute(id: 'road-south-harbor', fromRegionId: 'southplain', toRegionId: 'harbor', distance: 4, terrain: WorldTerrain.river, roadLevel: 0, danger: 20),
+      ],
+    ),
     stocks: const [
       WorldResourceStock(
         regionId: 'river',
