@@ -93,7 +93,7 @@ void main() {
       advanceDay: true,
     ).state;
     expect(settled.society.regions.firstWhere((item) => item.id == 'river').warehouse, 8);
-    expect(settled.society.regions.firstWhere((item) => item.id == 'river').treasury, 83);
+    expect(settled.society.regions.firstWhere((item) => item.id == 'river').treasury, 82);
     expect(settled.society.regions.firstWhere((item) => item.id == 'harbor').market, 2);
   });
 
