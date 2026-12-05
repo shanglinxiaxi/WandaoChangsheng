@@ -35,7 +35,9 @@ class SocietyHousehold {
     this.population=5,this.grain=20,this.farmland=2,this.taxRate=10,
     this.lastHarvestDay=0,this.ownerId='household',this.ageYears=30,this.migrationTargetId});
   final String id, regionId;
-  final int population, grain, farmland, taxRate, lastHarvestDay, ageYears;\n  final String ownerId;\n  final String? migrationTargetId;
+  final int population, grain, farmland, taxRate, lastHarvestDay, ageYears;
+  final String ownerId;
+  final String? migrationTargetId;
   SocietyHousehold copyWith({int? population,int? grain,int? lastHarvestDay,String? regionId,String? ownerId,int? farmland,int? ageYears})=>
     SocietyHousehold(id:id,regionId:regionId,population:population??this.population,
       grain:grain??this.grain,farmland:farmland,taxRate:taxRate,
@@ -77,7 +79,9 @@ class SocietyTask {
   final SocietyAction action;
   final List<String> actorIds;
   final String? householdId,targetRegionId;
-  final int amount,priority;\n  final List<String> dependsOn;\n  final SocietyRole? skillTag;
+  final int amount,priority;
+  final List<String> dependsOn;
+  final SocietyRole? skillTag;
   Map<String,Object?> toJson()=>{'id':id,'action':action.name,'actorIds':actorIds,
     'regionId':regionId,'householdId':householdId,'targetRegionId':targetRegionId,'amount':amount,'priority':priority,'dependsOn':dependsOn,'skillTag':skillTag?.name};
   factory SocietyTask.fromJson(Map<String,dynamic> j)=>SocietyTask(
@@ -177,7 +181,8 @@ class SocietySimulationEngine {
     final regions={for(final r in state.regions)r.id:r};
     final notes=<String>[];
     final deferred=<SocietyTask>[];
-    final completed=<String>{};\n    final tasks=[...state.tasks]..sort((a,b){final p=b.priority.compareTo(a.priority);return p!=0?p:a.id.compareTo(b.id);});
+    final completed=<String>{};
+    final tasks=[...state.tasks]..sort((a,b){final p=b.priority.compareTo(a.priority);return p!=0?p:a.id.compareTo(b.id);});
     for(final task in tasks) {
       final actors=task.actorIds.map((id)=>people[id]).toList();
       if(actors.isEmpty||actors.any((p)=>p==null||!p.active||p.energy<1)) {
@@ -223,7 +228,9 @@ class SocietySimulationEngine {
           if(!roles.contains(SocietyRole.merchant)){note='贸易需商人';break;}
           final sold=region.market<task.amount?region.market:task.amount;
           if(sold<=0){note='市场无可售粮食';break;}
-          final unitPrice=(region.price*(100+crew.where((p)=>p.role==SocietyRole.merchant).fold<int>(0,(v,p)=>v+p.skill*2))~/100).clamp(1,999);\n          final income=sold*unitPrice;\n          final pricePressure=(sold*region.competition).clamp(0,region.price);
+          final unitPrice=(region.price*(100+crew.where((p)=>p.role==SocietyRole.merchant).fold<int>(0,(v,p)=>v+p.skill*2))~/100).clamp(1,999);
+          final income=sold*unitPrice;
+          final pricePressure=(sold*region.competition).clamp(0,region.price);
           regions[region.id]=region.copyWith(market:region.market-sold,
             treasury:region.treasury+income,price:(region.price-pricePressure~/10).clamp(1,999).toInt());
           note='售粮 '+sold.toString()+' 石，收入 '+income.toString()+' 两';ok=true;break;
@@ -244,9 +251,26 @@ class SocietySimulationEngine {
           regions[region.id]=region.copyWith(warehouse:region.warehouse-issued);
           note='发放赈粮 '+issued.toString()+' 石';ok=true;break;
         case SocietyAction.rest:
-          note='参与者休整';ok=true;break;\n        case SocietyAction.migrate:\n          if(home==null||task.targetRegionId==null||!regions.containsKey(task.targetRegionId)){note='迁徙目标地区无效';break;}\n          homes[home.id]=home.copyWith(regionId:task.targetRegionId);\n          note=home.id+'迁往 '+task.targetRegionId;ok=true;break;\n        case SocietyAction.splitHousehold:\n          if(home==null||task.amount<=0||task.amount>=home.population||homes.containsKey(task.id)){note='家庭分化人数或新家庭编号无效';break;}\n          homes[home.id]=home.copyWith(population:home.population-task.amount,grain:home.grain-(home.grain*task.amount~/home.population));\n          homes[task.id]=SocietyHousehold(id:task.id,regionId:home.regionId,population:task.amount,grain:home.grain*task.amount~/home.population,farmland:0,taxRate:home.taxRate,ownerId:home.ownerId);\n          note=home.id+'分化出新家庭 '+task.id;ok=true;break;\n        case SocietyAction.transferLand:\n          if(home==null||task.targetRegionId==null||task.amount<=0||task.amount>home.farmland){note='土地转让面积或受让人无效';break;}\n          final recipient=homes[task.targetRegionId];\n          if(recipient==null){note='受让家庭不存在';break;}\n          homes[home.id]=home.copyWith(farmland:home.farmland-task.amount);\n          homes[recipient.id]=recipient.copyWith(farmland:recipient.farmland+task.amount);\n          note=home.id+'向 '+recipient.id+' 转让 '+task.amount+' 亩';ok=true;break;
+          note='参与者休整';ok=true;break;
+        case SocietyAction.migrate:
+          if(home==null||task.targetRegionId==null||!regions.containsKey(task.targetRegionId)){note='迁徙目标地区无效';break;}
+          homes[home.id]=home.copyWith(regionId:task.targetRegionId);
+          note=home.id+'迁往 '+task.targetRegionId;ok=true;break;
+        case SocietyAction.splitHousehold:
+          if(home==null||task.amount<=0||task.amount>=home.population||homes.containsKey(task.id)){note='家庭分化人数或新家庭编号无效';break;}
+          homes[home.id]=home.copyWith(population:home.population-task.amount,grain:home.grain-(home.grain*task.amount~/home.population));
+          homes[task.id]=SocietyHousehold(id:task.id,regionId:home.regionId,population:task.amount,grain:home.grain*task.amount~/home.population,farmland:0,taxRate:home.taxRate,ownerId:home.ownerId);
+          note=home.id+'分化出新家庭 '+task.id;ok=true;break;
+        case SocietyAction.transferLand:
+          if(home==null||task.targetRegionId==null||task.amount<=0||task.amount>home.farmland){note='土地转让面积或受让人无效';break;}
+          final recipient=homes[task.targetRegionId];
+          if(recipient==null){note='受让家庭不存在';break;}
+          homes[home.id]=home.copyWith(farmland:home.farmland-task.amount);
+          homes[recipient.id]=recipient.copyWith(farmland:recipient.farmland+task.amount);
+          note=home.id+'向 '+recipient.id+' 转让 '+task.amount+' 亩';ok=true;break;
       }
-      if(ok) { completed.add(task.id); }\n      if(ok) for(final actor in crew) {
+      if(ok) { completed.add(task.id); }
+      if(ok) for(final actor in crew) {
         final exp=actor.experience+1;
         final level=1+exp~/10;
         people[actor.id]=actor.copyWith(energy:task.action==SocietyAction.rest?
@@ -261,7 +285,8 @@ class SocietySimulationEngine {
       final eaten=h.grain<h.population?h.grain:h.population;
       final shortage=h.population-eaten;
       var pop=h.population;
-      if(shortage>0) pop=(pop-(shortage+2)~/3).clamp(0,pop).toInt();\n      final aged=h.ageYears+1;
+      if(shortage>0) pop=(pop-(shortage+2)~/3).clamp(0,pop).toInt();
+      final aged=h.ageYears+1;
       else if(h.grain-eaten>=h.population*3&&state.day%90==0) pop+=h.population~/20;
       homes[h.id]=h.copyWith(grain:h.grain-eaten,population:pop,ageYears:aged);
       if(shortage>0)notes.add(h.id+':口粮短缺 '+shortage.toString());
