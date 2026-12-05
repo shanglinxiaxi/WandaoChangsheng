@@ -129,7 +129,9 @@ public sealed class SocietyTaskExecutionTests
 
         Assert.Equal(-80, parent.Balance);
         Assert.Equal(-20, child.Balance);
-        Assert.Equal(20, child.CreditLimit);
+        Assert.Equal(40, child.CreditLimit);
+        Assert.Equal(160, parent.CreditLimit);
+        Assert.Equal(200, parent.CreditLimit + child.CreditLimit);
         Assert.Equal(-100, next.EconomicAccountItems.Sum(item => item.Balance));
         Assert.Single(next.EconomicLedgerItems);
         Assert.Equal("household_split_liability", next.EconomicLedgerItems.Single().EntryType);
