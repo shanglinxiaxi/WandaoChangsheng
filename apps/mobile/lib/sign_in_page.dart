@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'domain/sign_in_calendar.dart';
 import 'domain/sign_in_local_store.dart';
 import 'domain/sign_in_reward_catalog.dart';
-import 'domain/sign_in_state.dart';
 import 'domain/sign_in_service.dart';
 
 class SignInPage extends StatefulWidget {
