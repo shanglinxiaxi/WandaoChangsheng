@@ -24,6 +24,7 @@ class _TechniqueWorkshopPageState extends State<TechniqueWorkshopPage> {
   CultivationState? _state;
   TechniqueDirection _direction = TechniqueDirection.qi;
   int _materials = 0;
+  int _relics = 0;
   bool _loading = true;
   bool _busy = false;
   String _message = '自创功法需要感悟积累与研究材料。初稿可能存在缺陷，必须经过长期修炼验证。';
@@ -68,11 +69,13 @@ class _TechniqueWorkshopPageState extends State<TechniqueWorkshopPage> {
         state = state.copyWith(techniques: [state.technique!]);
       }
       final materials = await _inventory.quantity('research_material');
+      final relics = await _inventory.quantity('legacy_relic');
       if (!mounted) return;
       setState(() {
         _player = player;
         _state = state;
         _materials = materials;
+        _relics = relics;
         _loading = false;
       });
     } catch (error) {
@@ -133,6 +136,54 @@ class _TechniqueWorkshopPageState extends State<TechniqueWorkshopPage> {
     }
   }
 
+  Future<void> _refine() async {
+    final player = _player;
+    final state = _state;
+    final active = state?.technique;
+    if (player == null || state == null || active == null || _busy) return;
+    if (_relics < 1 || state.insightCount < 1) {
+      setState(() => _message = '完善功法需要 1 件传承遗物与 1 点感悟。');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final sourceId = 'refine:${active.id}:${active.tier}:${active.proficiency}';
+      final refined = active.improve(
+        proficiencyGain: 600,
+        tier: active.tier < 9 ? active.tier + 1 : 9,
+        resolveDefect: true,
+      );
+      await _inventory.apply(InventoryChange(
+        itemId: 'legacy_relic',
+        delta: -1,
+        sourceType: 'technique_refinement',
+        sourceId: sourceId,
+        note: '完善功法：${active.name}',
+      ));
+      final updated = state.copyWith(
+        insightCount: state.insightCount - 1,
+        technique: refined,
+        techniques: [
+          ...state.techniques.where((item) => item.id != refined.id),
+          refined,
+        ],
+      );
+      await _cultivation.save(player.id, updated);
+      if (!mounted) return;
+      setState(() {
+        _state = updated;
+        _relics -= 1;
+        _message = refined.defects.length < active.defects.length
+            ? '功法层次提升，已修复一项缺陷。'
+            : '功法层次与熟练度提升，但现有缺陷尚未满足修复条件。';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _message = '功法完善失败：$error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _activate(CultivationTechnique technique) async {
     final player = _player;
     final state = _state;
@@ -172,6 +223,7 @@ class _TechniqueWorkshopPageState extends State<TechniqueWorkshopPage> {
                     _panel(Column(children: [
                       _row('顿悟积累', state.insightCount.toString()),
                       _row('研究材料', _materials.toString()),
+                      _row('传承遗物', _relics.toString()),
                       _row('悟性', player.effectiveAttributes.comprehension.toString()),
                       _row('根骨', player.effectiveAttributes.constitution.toString()),
                     ])),
@@ -211,6 +263,12 @@ class _TechniqueWorkshopPageState extends State<TechniqueWorkshopPage> {
                         ),
                       ),
                     ])),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _refine,
+                      icon: const Icon(Icons.auto_fix_high),
+                      label: const Text('传承遗物 · 完善当前功法'),
+                    ),
                     const SizedBox(height: 14),
                     const Text('已掌握功法', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     _panel(state.techniques.isEmpty
