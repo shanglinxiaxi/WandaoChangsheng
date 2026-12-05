@@ -597,7 +597,7 @@ class SocietySimulationEngine {
           if(home==null||!roles.contains(SocietyRole.farmer)||(home.lastHarvestDay>0&&state.day-home.lastHarvestDay<90)) {
             note='缺少农户/家庭或本季已收获';break;
           }
-          final skill=crew.where((p)=>p.role==SocietyRole.farmer).fold<int>(0,(s,p)=>s+p.skill);
+          final skill=crew.where((p)=>p.role==SocietyRole.farmer).fold<int>(0,(sum,p)=>sum+p.skill+p.skillRank(SocietySkill.agriculture));
           final weather=state.weather==ValleyWeather.drought?1:
             state.weather==ValleyWeather.storm?2:state.weather==ValleyWeather.rain?4:5;
           final season=state.season==ValleySeason.winter?1:2;
@@ -616,7 +616,9 @@ class SocietySimulationEngine {
           final target=regions[task.targetRegionId];
           if(target==null||target.id==region.id){note='目的地无效';break;}
           final moved=region.warehouse<task.amount?region.warehouse:task.amount;
-          final cost=moved*region.transportCost;
+          final logisticsSkill=crew.fold<int>(0,(sum,p)=>sum+p.skillRank(SocietySkill.logistics));
+          final unitCost=(region.transportCost-logisticsSkill~/10).clamp(1,region.transportCost);
+          final cost=moved*unitCost;
           if(moved<=0||region.treasury<cost||target.capacity-target.warehouse<moved){note='库存、运费或目的仓容不足';break;}
           regions[region.id]=region.copyWith(warehouse:region.warehouse-moved,treasury:region.treasury-cost);
           regions[target.id]=target.copyWith(market:target.market+moved);
@@ -625,7 +627,7 @@ class SocietySimulationEngine {
           if(!roles.contains(SocietyRole.merchant)){note='贸易需商人';break;}
           final sold=region.market<task.amount?region.market:task.amount;
           if(sold<=0){note='市场无可售粮食';break;}
-          final merchantSkill=crew.where((p)=>p.role==SocietyRole.merchant).fold<int>(0,(v,p)=>v+p.skill*2);
+          final merchantSkill=crew.where((p)=>p.role==SocietyRole.merchant).fold<int>(0,(v,p)=>v+(p.skill+p.skillRank(SocietySkill.commerce))*2);
           final competitorCount=people.values.where((p)=>p.active&&p.role==SocietyRole.merchant&&p.regionId==region.id).length;
           final competitionDiscount=((competitorCount-1).clamp(0,10))*5;
           final unitPrice=(region.price*(100+merchantSkill-competitionDiscount)~/100).clamp(1,999);
@@ -637,7 +639,8 @@ class SocietySimulationEngine {
         case SocietyAction.assessTax:
           if(!roles.contains(SocietyRole.official)||home==null||(home.lastTaxDay>0&&state.day-home.lastTaxDay<90)){note='征税需官吏、土地税册且未在本期征收';break;}
           final gross=home.farmland*home.taxRate~/10;
-          final cost=state.taxCost+gross~/5;
+          final governanceSkill=crew.fold<int>(0,(sum,p)=>sum+p.skillRank(SocietySkill.governance));
+          final cost=(state.taxCost+gross~/5-governanceSkill~/10).clamp(1,state.taxCost+gross~/5);
           final net=gross>cost?gross-cost:0;
           if(gross<=0||home.grain<gross||region.capacity-region.warehouse<net||region.treasury<cost){note='税册、纳税能力或仓容不足';break;}
           homes[home.id]=home.copyWith(grain:home.grain-gross,lastTaxDay:state.day);
