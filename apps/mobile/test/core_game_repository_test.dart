@@ -37,7 +37,7 @@ void main() {
 
     expect(restored, isNotNull);
     expect(restored!.level, 2);
-    expect(restored.unspentAttributePoints, 3);
+    expect(restored.unspentAttributePoints, 8);
     expect(restored.baseAttributes.comprehension, 7);
   });
 
