@@ -117,26 +117,26 @@ class SocietyTask {
   const SocietyTask({required this.id,required this.action,required this.actorIds,
     required this.regionId,this.householdId,this.targetRegionId,this.amount=1,
     this.priority=0,this.dependsOn=const [],this.skillTag,this.trainingSkill,
-    this.routeDistance=0,this.routeToll=0,this.routeDanger=0});
+    this.routeCost=0,this.routeToll=0,this.routeDanger=0});
   final String id,regionId;
   final SocietyAction action;
   final List<String> actorIds;
   final String? householdId,targetRegionId;
-  final int amount,priority,routeDistance,routeToll,routeDanger;
+  final int amount,priority,routeCost,routeToll,routeDanger;
   final List<String> dependsOn;
   final SocietyRole? skillTag;
   final SocietySkill? trainingSkill;
-  SocietyTask copyWith({int? routeDistance,int? routeToll,int? routeDanger}) => SocietyTask(
+  SocietyTask copyWith({int? routeCost,int? routeToll,int? routeDanger}) => SocietyTask(
     id:id,action:action,actorIds:actorIds,regionId:regionId,householdId:householdId,
     targetRegionId:targetRegionId,amount:amount,priority:priority,dependsOn:dependsOn,
     skillTag:skillTag,trainingSkill:trainingSkill,
-    routeDistance:routeDistance??this.routeDistance,routeToll:routeToll??this.routeToll,
+    routeCost:routeCost??this.routeCost,routeToll:routeToll??this.routeToll,
     routeDanger:routeDanger??this.routeDanger);
   Map<String,Object?> toJson()=>{'id':id,'action':action.name,'actorIds':actorIds,
     'regionId':regionId,'householdId':householdId,'targetRegionId':targetRegionId,
     'amount':amount,'priority':priority,'dependsOn':dependsOn,
     'skillTag':skillTag?.name,'trainingSkill':trainingSkill?.name,
-    'routeDistance':routeDistance,'routeToll':routeToll,'routeDanger':routeDanger};
+    'routeCost':routeCost,'routeToll':routeToll,'routeDanger':routeDanger};
   factory SocietyTask.fromJson(Map<String,dynamic> j)=>SocietyTask(
     id:j['id'] as String,action:SocietyAction.values.byName(j['action'] as String),
     actorIds:(j['actorIds'] as List).cast<String>(),regionId:j['regionId'] as String,
@@ -145,7 +145,7 @@ class SocietyTask {
     dependsOn:(j['dependsOn'] as List? ?? const []).cast<String>(),
     skillTag:j['skillTag']==null?null:SocietyRole.values.byName(j['skillTag'] as String),
     trainingSkill:j['trainingSkill']==null?null:SocietySkill.values.byName(j['trainingSkill'] as String),
-    routeDistance:j['routeDistance'] as int? ?? 0,routeToll:j['routeToll'] as int? ?? 0,
+    routeCost:j['routeCost'] as int? ?? j['routeDistance'] as int? ?? 0,routeToll:j['routeToll'] as int? ?? 0,
     routeDanger:j['routeDanger'] as int? ?? 0);
 }
 
@@ -646,7 +646,7 @@ class SocietySimulationEngine {
           regions[region.id]=region.copyWith(warehouse:region.warehouse+moved);
           note='家庭入仓 '+moved.toString()+' 石';ok=true;break;
         case SocietyAction.transport:
-          if(!roles.contains(SocietyRole.carrier)||task.targetRegionId==null||task.routeDistance<=0){note='运输需运输队、有效目的地与地图路线';break;}
+          if(!roles.contains(SocietyRole.carrier)||task.targetRegionId==null||task.routeCost<=0){note='运输需运输队、有效目的地与地图路线';break;}
           final target=regions[task.targetRegionId];
           if(target==null||target.id==region.id){note='目的地无效';break;}
           final moved=region.warehouse<task.amount?region.warehouse:task.amount;
