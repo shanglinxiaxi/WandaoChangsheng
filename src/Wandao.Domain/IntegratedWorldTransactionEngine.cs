@@ -339,7 +339,7 @@ public sealed class WorldTransactionEngine
         var state = new IntegratedWorldState(
             initial.Society with { People = people.AsReadOnly(), Regions = regions.AsReadOnly(), Tasks = tasks.AsReadOnly() },
             land.AsReadOnly(), buildings.AsReadOnly(), projects.AsReadOnly(), stocks.AsReadOnly(),
-            initial.HealthItems, contractors.AsReadOnly(), events.AsReadOnly(), initial.SchemaVersion, initial.Map);
+            initial.HealthItems, contractors.AsReadOnly(), events.AsReadOnly(), initial.SchemaVersion, initial.Map, initial.Environment);
         state = SyncLand(state);
         Validate(state);
         return new WorldTransactionResult(state, summaries.AsReadOnly());
