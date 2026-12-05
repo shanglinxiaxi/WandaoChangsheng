@@ -158,7 +158,7 @@ public sealed class IntegratedWorldKernelTests
         Assert.True(result.Committed, result.RejectionReason);
         Assert.Equal(91, kernel.State.Society.Day);
         Assert.Equal(1, kernel.Revision);
-        Assert.Equal(10, kernel.EventLog.Count);
+        Assert.Equal(12, kernel.EventLog.Count);
         Assert.NotNull(kernel.State.Environment);
         Assert.Equal(91, kernel.State.Environment!.Day);
     }
