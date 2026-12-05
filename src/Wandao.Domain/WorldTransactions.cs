@@ -1,11 +1,14 @@
 namespace Wandao.Domain;
 
-public readonly record struct WorldDay(int Value)
+public readonly record struct WorldDay
 {
-    public WorldDay
+    public WorldDay(int value)
     {
-        if (Value < 1) throw new ArgumentOutOfRangeException(nameof(Value));
+        if (value < 1) throw new ArgumentOutOfRangeException(nameof(value));
+        Value = value;
     }
+
+    public int Value { get; }
 }
 
 public sealed record WorldEvent(
