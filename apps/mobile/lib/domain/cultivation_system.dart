@@ -213,6 +213,13 @@ class CultivationEngine {
     }
     final dailyUsed = input.day == current.lastPracticeDay
         ? current.dailyExperience : 0;
+    if (dailyUsed >= input.realmDailyCap) {
+      return CultivationResult(
+        state: current, gainedExperience: 0, energySpent: 0,
+        spiritStonesSpent: 0, insight: false, insightChance: 0,
+        technique: current.technique, message: '今日修为已达当前境界的修炼上限。',
+      );
+    }
     final energyCost = input.hours * input.energyCostPerHour;
     final stoneCost = input.spiritStoneCostPerSession;
     if (current.energy < energyCost) throw StateError('精力不足，无法完成本次修炼');
