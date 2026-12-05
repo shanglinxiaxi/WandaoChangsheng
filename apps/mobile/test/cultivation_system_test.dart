@@ -73,4 +73,51 @@ void main() {
         spiritStoneCostPerSession: 0),
     ), throwsStateError);
   });
+  test('breakthrough requires accumulated progress and consumes resources', () {
+    const state = CultivationState(
+      realmProgress: 100,
+      energy: 100,
+      spiritStones: 3,
+    );
+    final result = engine.attemptBreakthrough(
+      current: state,
+      day: 1,
+      comprehension: 100,
+      constitution: 100,
+      roll: 0,
+    );
+    expect(result.success, isTrue);
+    expect(result.state.realmStage, 1);
+    expect(result.state.realmProgress, 0);
+    expect(result.state.energy, 60);
+    expect(result.state.spiritStones, 0);
+  });
+
+  test('failed breakthrough costs resources but does not grant a realm stage', () {
+    const state = CultivationState(
+      realmProgress: 100,
+      energy: 100,
+      spiritStones: 3,
+    );
+    final result = engine.attemptBreakthrough(
+      current: state,
+      day: 1,
+      comprehension: 0,
+      constitution: 0,
+      roll: 99,
+    );
+    expect(result.success, isFalse);
+    expect(result.state.realmStage, 0);
+    expect(result.state.energy, 60);
+    expect(result.state.spiritStones, 0);
+    expect(result.state.realmProgress, lessThan(100));
+  });
+
+  test('breakthrough cannot bypass progress or resource requirements', () {
+    expect(() => engine.attemptBreakthrough(
+      current: const CultivationState(energy: 100, spiritStones: 3),
+      day: 1, comprehension: 50, constitution: 50, roll: 0,
+    ), throwsStateError);
+  });
+
 }
