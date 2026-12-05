@@ -195,7 +195,8 @@ public sealed class WorldTransactionCoordinator<TState>
                         current = proposals.TryGetValue(phase.PhaseId, out var proposal)
                             ? proposal.Apply(current)
                             : phase.Execute(current, context);
-                        current ??= throw new InvalidOperationException("WorldTick 阶段返回了空状态：" + phase.PhaseId);
+                        if (current is null)
+                            throw new InvalidOperationException("WorldTick 阶段返回了空状态：" + phase.PhaseId);
                         var violations = current.ValidateInvariants();
                         if (violations.Count > 0)
                             throw new InvalidOperationException(
