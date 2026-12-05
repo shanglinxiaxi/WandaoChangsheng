@@ -61,6 +61,29 @@ void main() {
     expect(result.summaries.length, greaterThanOrEqualTo(4));
   });
 
+  test('granary protection reduces seasonal warehouse spoilage', () {
+    const engine = SocietySimulationEngine();
+    const unprotected = SocietyWorldState(
+      day: 1,
+      regions: [
+        SocietyRegion(id: 'plain', name: '平原', warehouse: 100, capacity: 200),
+      ],
+    );
+    const protectedState = SocietyWorldState(
+      day: 1,
+      regions: [
+        SocietyRegion(
+          id: 'plain', name: '平原', warehouse: 100, capacity: 200,
+          storageProtection: 1,
+        ),
+      ],
+    );
+    final plainGrain = engine.settleDay(unprotected).state.regions.single.warehouse;
+    final protectedGrain = engine.settleDay(protectedState).state.regions.single.warehouse;
+    expect(protectedGrain, 100);
+    expect(plainGrain, 99);
+  });
+
   test('household rations reduce stocks and persistent shortage harms population', () {
     const state=SocietyWorldState(day:10,
       households:[SocietyHousehold(id:'poor',regionId:'r',population:9,grain:0)],
