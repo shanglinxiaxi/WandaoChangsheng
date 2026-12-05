@@ -456,6 +456,7 @@ public sealed class WorldTransactionEngine
                 !state.Society.Households.Any(home => home.Id == health.HouseholdId) ||
                 health.DiseaseBurden is < 0 or > 100 || health.Sanitation is < 0 or > 100 ||
                 health.Nutrition is < 0 or > 100 || health.LastOutbreakDay < 0 ||
+                health.LastOutbreakDay > state.Society.Day + 1 ||
                 health.LastUpdatedDay < 0 || health.LastUpdatedDay > state.Society.Day + 1)
                 throw new InvalidOperationException($"家庭健康档案无效：{health.HouseholdId}");
         ids.Clear();
