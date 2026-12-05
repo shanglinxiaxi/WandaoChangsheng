@@ -672,6 +672,57 @@ void main() {
     expect(next.households.single.population, 5);
   });
 
+  test('manual skill allocation is bounded by earned character growth points', () {
+    const person = SocietyPerson(id: 'p', name: '学徒', role: SocietyRole.farmer);
+    final configured = person.allocateSkills({
+      SocietySkill.agriculture.name: 3,
+      SocietySkill.construction.name: 2,
+    });
+    expect(configured.allocatedSkillPoints, 5);
+    expect(configured.skillRank(SocietySkill.agriculture), 3);
+    expect(
+      () => person.allocateSkills({
+        SocietySkill.agriculture.name: 4,
+        SocietySkill.construction.name: 2,
+      }),
+      throwsA(isA<StateError>()),
+    );
+    expect(
+      () => person.allocateSkills({'alchemy': 1}),
+      throwsA(isA<StateError>()),
+    );
+  });
+
+  test('mentor training improves a chosen skill and consumes treasury and energy', () {
+    final mentor = const SocietyPerson(
+      id: 'mentor', name: '师傅', role: SocietyRole.official,
+    ).allocateSkills({SocietySkill.agriculture.name: 5});
+    const learner = SocietyPerson(id: 'learner', name: '学徒', role: SocietyRole.farmer);
+    const state = SocietyWorldState(
+      people: [],
+      regions: [SocietyRegion(id: 'river', name: '河谷', treasury: 20)],
+    );
+    final trainingState = SocietyWorldState(
+      people: [mentor, learner],
+      regions: state.regions,
+      tasks: [
+        SocietyTask(
+          id: 'training-1',
+          action: SocietyAction.trainSkill,
+          actorIds: ['mentor', 'learner'],
+          regionId: 'river',
+          trainingSkill: SocietySkill.agriculture,
+        ),
+      ],
+    );
+    final result = const SocietySimulationEngine().settleDay(trainingState).state;
+    final trained = result.people.firstWhere((person) => person.id == 'learner');
+    expect(trained.skillRank(SocietySkill.agriculture), 1);
+    expect(trained.energy, 8);
+    expect(result.regions.single.treasury, 15);
+    expect(result.completedTaskIds, contains('training-1'));
+  });
+
   test('state JSON round trip preserves actors, land books, regions and tasks', () {
     const state=SocietyWorldState(
       people:[SocietyPerson(id:'m',name:'商人',role:SocietyRole.merchant)],
@@ -680,5 +731,8 @@ void main() {
       tasks:[SocietyTask(id:'t',action:SocietyAction.trade,actorIds:['m'],regionId:'r')]);
     final decoded=SocietyWorldState.fromJson(state.toJson());
     expect(decoded.toJson(),state.toJson());
+    final skilled = SocietyPerson(id: 'skilled', name: '匠人', role: SocietyRole.farmer)
+        .allocateSkills({SocietySkill.construction.name: 4});
+    expect(SocietyPerson.fromJson(skilled.toJson()).toJson(), skilled.toJson());
   });
 }
