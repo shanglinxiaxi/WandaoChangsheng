@@ -30,7 +30,7 @@ class WorldCalendar {
   }
 
   int ageInYears({required int birthDay, required int currentDay}) {
-    if (birthDay < 1 || currentDay < birthDay) throw ArgumentError('出生日期或当前纪年无效');
+    if (currentDay < 1 || currentDay < birthDay) throw ArgumentError('出生日期或当前纪年无效');
     return (currentDay - birthDay) ~/ daysPerYear;
   }
 
