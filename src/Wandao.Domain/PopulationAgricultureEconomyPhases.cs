@@ -24,6 +24,8 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
         {
             var eaten = Math.Min(home.Grain, home.Population);
             var shortage = home.Population - eaten;
+            var priorHealth = candidate.HealthItems.FirstOrDefault(item => item.HouseholdId == home.Id)
+                ?? new HealthRecord(home.Id);
             var population = home.Population;
             var children = Math.Clamp(home.ChildCount, 0, population);
             var elders = Math.Clamp(home.ElderCount, 0, population - children);
@@ -48,6 +50,7 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
                 elders = removed.Elders;
             }
             else if ((long)home.Grain - eaten >= (long)home.Population * 3 &&
+                     priorHealth.DiseaseBurden < 50 && priorHealth.Sanitation >= 30 &&
                      context.Day.Value % 90 == 0)
             {
                 var births = home.Population / 20;
@@ -55,8 +58,6 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
                 children = checked(children + births);
             }
 
-            var priorHealth = candidate.HealthItems.FirstOrDefault(item => item.HouseholdId == home.Id)
-                ?? new HealthRecord(home.Id);
             var nutrition = home.Population == 0 ? 0 :
                 (int)Math.Clamp((long)Math.Max(0, home.Grain - eaten) * 100 /
                     Math.Max(1L, (long)home.Population * 3), 0L, 100L);
