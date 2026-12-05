@@ -62,7 +62,8 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 var healthDelta = health is null ? 0 :
                     health.DiseaseBurden >= 85 ? -2 :
                     health.DiseaseBurden >= 60 ? -1 :
-                    health.Nutrition >= 60 ? 1 : 0;
+                    health.Sanitation < 30 ? -1 :
+                    health.Nutrition >= 60 && health.Sanitation >= 60 ? 1 : 0;
                 profile = profile with
                 {
                     Health = Math.Clamp(profile.Health + healthDelta, 0, 100),
@@ -74,7 +75,10 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
             profile = profile with
             {
                 Stage = profile.DeathDay is not null ? LifeStage.Deceased :
-                    ageYears < 16 ? LifeStage.Child : ageYears < 65 ? LifeStage.Adult : LifeStage.Elder
+                    ageYears < 16 ? LifeStage.Child : ageYears < 65 ? LifeStage.Adult : LifeStage.Elder,
+                Fertility = ageYears >= 50 ? 0 :
+                    ageYears >= 40 ? Math.Min(profile.Fertility, 20) :
+                    ageYears < 16 ? 0 : profile.Fertility
             };
             var shouldDie = profile.DeathDay is null &&
                 (ageYears >= 95 || profile.Health == 0 &&
