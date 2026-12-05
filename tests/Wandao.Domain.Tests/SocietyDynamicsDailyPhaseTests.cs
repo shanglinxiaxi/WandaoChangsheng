@@ -230,6 +230,36 @@ public sealed class SocietyDynamicsDailyPhaseTests
     }
 
     [Fact]
+    public void Strongest_skill_can_change_occupation_when_a_matching_regional_vacancy_exists()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(7199,
+                [new Person("artisan", "多能工", SocietyRole.Farmer, "river",
+                    EconomicAccountId: "artisan-cash",
+                    Skills: new Dictionary<SocietySkill, int> { [SocietySkill.Commerce] = 9 })],
+                [new Household("home", "river", Population: 5, AgeYears: 25)],
+                [new Region("river", "河谷", TreasuryAccountId: "treasury")], [], []),
+            Buildings: [new Building("workshop", "river", BuildingType.Workshop, Level: 1)],
+            EconomicAccounts:
+            [
+                new EconomicAccount("treasury", "river", EconomicAccountKind.Government, "CNY", 100),
+                new EconomicAccount("artisan-cash", "artisan", EconomicAccountKind.Household, "CNY", 0)
+            ],
+            PersonProfiles: [new PersonLifeProfile("artisan", PersonSex.Male, 1)]);
+
+        var next = new SocietyDynamicsDailyPhase().Execute(initial,
+            new WorldTickContext("occupation-change", new WorldDay(7200), 0));
+
+        var contract = Assert.Single(next.EmploymentContractItems.Where(item => item.Active));
+        Assert.Equal(SocietySkill.Commerce, contract.PrimarySkill);
+        Assert.Equal(SocietyRole.Merchant,
+            next.Society.People.Single(person => person.Id == "artisan").Role);
+        Assert.Equal(2, next.LaborMarketItems.Single().MerchantVacancies);
+        Assert.Equal(EmploymentStatus.Employed,
+            next.PersonProfileItems.Single(profile => profile.PersonId == "artisan").Employment);
+    }
+
+    [Fact]
     public void Existing_employment_contract_pays_wages_and_updates_labor_market()
     {
         var initial = new IntegratedWorldState(
