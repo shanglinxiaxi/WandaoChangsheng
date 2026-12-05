@@ -1,0 +1,115 @@
+using Wandao.Domain;
+using Xunit;
+
+namespace Wandao.Domain.Tests;
+
+public sealed class PopulationAgricultureEconomyPhaseTests
+{
+    private static IntegratedWorldState State(
+        int day = 89, int grain = 100, int population = 10, int farmland = 2,
+        int warehouse = 100, int market = 10, int price = 10) => new(
+        new SocietyState(day,
+            [new Person("farmer-1", "农户", SocietyRole.Farmer, "river",
+                HouseholdId: "home", Skill: 2,
+                Skills: new Dictionary<SocietySkill, int> { [SocietySkill.Agriculture] = 3 })],
+            [new Household("home", "river", population, grain, farmland,
+                ChildCount: 2, AdultCount: population - 2, ElderCount: 0,
+                LandQuality: 80, CultivatedArea: farmland)],
+            [new Region("river", "河谷", Warehouse: warehouse, Capacity: 500,
+                Market: market, BasePrice: 10, Price: price, StorageProtection: 0)],
+            [], [], WeatherSeed: 17),
+        Land: [new LandParcel("field", "river", Math.Max(1, farmland), 80, "home")]);
+
+    private sealed class NoOpPhase(string id, int order) : IWorldTickPhase<IntegratedWorldState>
+    {
+        public string PhaseId => id;
+        public int Order => order;
+        public IReadOnlyList<string> DependsOn => order == 0 ? [] : [IntegratedWorldKernel.RequiredTickPhaseIds[order - 1]];
+        public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) => candidate;
+        public IReadOnlyList<WorldEvent> Events(WorldTickContext context) => [];
+    }
+
+    [Fact]
+    public void Population_phase_consumes_daily_rations_without_creating_grain()
+    {
+        var initial = State(grain: 100);
+        var next = new PopulationDailyPhase().Execute(initial, new WorldTickContext("t", new WorldDay(90), 0));
+
+        Assert.Equal(90, next.Society.Households.Single().Grain);
+        Assert.Equal(10, next.Society.Households.Single().Population);
+        Assert.Equal(100, initial.Society.Households.Single().Grain);
+        Assert.Equal(10, initial.Society.Households.Single().ChildCount +
+            initial.Society.Households.Single().AdultCount);
+    }
+
+    [Fact]
+    public void Population_phase_models_famine_and_preserves_cohort_population_identity()
+    {
+        var initial = State(grain: 0, population: 10);
+        var next = new PopulationDailyPhase().Execute(initial, new WorldTickContext("t", new WorldDay(90), 0));
+        var home = next.Society.Households.Single();
+
+        Assert.Equal(6, home.Population);
+        Assert.Equal(home.Population, home.ChildCount + home.AdultCount + home.ElderCount);
+        Assert.Equal(0, home.Grain);
+    }
+
+    [Fact]
+    public void Agriculture_phase_produces_grain_only_at_season_boundary_and_from_farmer_households()
+    {
+        var initial = State(day: 89, grain: 0);
+        var next = new AgricultureDailyPhase().Execute(initial, new WorldTickContext("t", new WorldDay(90), 0));
+
+        Assert.True(next.Society.Households.Single().Grain > 0);
+        Assert.Equal(0, initial.Society.Households.Single().Grain);
+        var ordinaryDay = new AgricultureDailyPhase().Execute(initial,
+            new WorldTickContext("t2", new WorldDay(91), 0));
+        Assert.Equal(0, ordinaryDay.Society.Households.Single().Grain);
+    }
+
+    [Fact]
+    public void Economy_phase_applies_storage_loss_and_moves_price_toward_supply_demand_target()
+    {
+        var initial = State(day: 90, warehouse: 100, market: 0, price: 40);
+        var next = new EconomyDailyPhase().Execute(initial, new WorldTickContext("t", new WorldDay(91), 0));
+        var region = next.Society.Regions.Single();
+
+        Assert.InRange(region.Warehouse, 97, 99);
+        Assert.InRange(region.Price, 1, 39);
+        Assert.Equal(100, initial.Society.Regions.Single().Warehouse);
+        Assert.Equal(40, initial.Society.Regions.Single().Price);
+    }
+
+    [Fact]
+    public void Integrated_tick_rolls_back_population_agriculture_and_economy_together()
+    {
+        var phases = IntegratedWorldKernel.RequiredTickPhaseIds.Select((id, index) =>
+            (IWorldTickPhase<IntegratedWorldState>)(id switch
+            {
+                "population" => new PopulationDailyPhase(),
+                "agriculture" => new AgricultureDailyPhase(),
+                "economy" => new EconomyDailyPhase(),
+                _ => new NoOpPhase(id, index)
+            })).ToArray();
+        var kernel = new IntegratedWorldKernel(State(), phases.Take(7).Append(
+            new FailingPhase()).ToArray());
+        var before = kernel.ReadSnapshot();
+
+        var result = kernel.RunWorldTick("atomic-failure", 0, new WorldDay(90));
+
+        Assert.False(result.Committed);
+        Assert.Equal(before.State, kernel.State);
+        Assert.Equal(before.Revision, kernel.Revision);
+        Assert.Empty(kernel.EventLog);
+    }
+
+    private sealed class FailingPhase : IWorldTickPhase<IntegratedWorldState>
+    {
+        public string PhaseId => "tasks";
+        public int Order => 7;
+        public IReadOnlyList<string> DependsOn => ["cultivation"];
+        public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
+            throw new InvalidOperationException("deliberate phase failure");
+        public IReadOnlyList<WorldEvent> Events(WorldTickContext context) => [];
+    }
+}
