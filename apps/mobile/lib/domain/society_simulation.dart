@@ -268,9 +268,6 @@ class SocietySimulationEngine {
           final adultShare=home.adultCount*task.amount~/home.population;
           final elderShare=home.elderCount*task.amount~/home.population;
           homes[home.id]=home.copyWith(population:home.population-task.amount,grain:home.grain-(home.grain*task.amount~/home.population),childCount:home.childCount-childShare,adultCount:home.adultCount-adultShare,elderCount:home.elderCount-elderShare);
-          final childShare=home.childCount*task.amount~/home.population;
-          final adultShare=home.adultCount*task.amount~/home.population;
-          final elderShare=home.elderCount*task.amount~/home.population;
           homes[task.id]=SocietyHousehold(id:task.id,regionId:home.regionId,population:task.amount,grain:home.grain*task.amount~/home.population,farmland:0,taxRate:home.taxRate,ownerId:home.ownerId,ageYears:home.ageYears,childCount:childShare,adultCount:adultShare,elderCount:elderShare);
           note=home.id+'分化出新家庭 '+task.id;ok=true;break;
         case SocietyAction.transferLand:
