@@ -220,9 +220,9 @@ void main() {
     expect(await repository.loadValleyEvents(), isEmpty);
   });
 
-  test('schema v5 preserves legacy tables and adds actor attribution', () async {
+  test('schema v6 preserves legacy tables and adds actor attribution', () async {
     final db = await database.database;
-    expect(await db.getVersion(), 5);
+    expect(await db.getVersion(), 6);
     final rows = await db.rawQuery(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
     );
@@ -238,6 +238,8 @@ void main() {
       'world_action_receipts',
       'world_resource_ledger',
       'world_events',
+      'society_world_state',
+      'society_day_receipts',
     ]));
     final columns = await db.rawQuery('PRAGMA table_info(world_resource_ledger)');
     expect(columns.map((row) => row['name']), contains('actor_id'));
