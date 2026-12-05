@@ -4,14 +4,21 @@ namespace Wandao.Domain;
 /// Cross-cutting society settlement. Each concern owns its own records; this phase only
 /// produces local deltas for life history, family unions, employment, healthcare and regional feedback.
 /// </summary>
-public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldState>
+public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<IntegratedWorldState>
 {
     public string PhaseId => "society";
     public int Order => 7;
     public IReadOnlyList<string> DependsOn => ["cultivation"];
 
     public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
-        Propose(candidate, context).Apply(candidate);
+        ExecuteWithEvents(candidate, context).State;
+
+    public (IntegratedWorldState State, IReadOnlyList<WorldEvent> Events) ExecuteWithEvents(
+        IntegratedWorldState candidate, WorldTickContext context)
+    {
+        var proposal = Propose(candidate, context);
+        return (proposal.Apply(candidate), proposal.Events);
+    }
 
     public IWorldTickProposal<IntegratedWorldState> Propose(
         IntegratedWorldState snapshot, WorldTickContext context)
