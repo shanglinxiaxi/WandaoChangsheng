@@ -33,8 +33,8 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
   Future<void> _load() async {
     try {
       final state = await _repository.loadValleyWorldState();
-      final ledger = await _repository.loadValleyLedger();
-      final events = await _repository.loadValleyEvents();
+      final ledger = result.ledger;
+      final events = result.events;
       SocietyWorldState society;
       try {
         society = await _repository.loadSocietyWorldState();
@@ -76,8 +76,8 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         actorId: state.actorId,
         initialSocietyState: society,
       );
-      final ledger = await _repository.loadValleyLedger();
-      final events = await _repository.loadValleyEvents();
+      final ledger = result.ledger;
+      final events = result.events;
       if (!mounted) return;
       setState(() {
         _state = result.valley.state;
@@ -149,8 +149,8 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         actorId: state.actorId,
         initialSocietyState: society,
       );
-      final ledger = await _repository.loadValleyLedger();
-      final events = await _repository.loadValleyEvents();
+      final ledger = result.ledger;
+      final events = result.events;
       if (!mounted) return;
       setState(() {
         _state = result.valley.state;
