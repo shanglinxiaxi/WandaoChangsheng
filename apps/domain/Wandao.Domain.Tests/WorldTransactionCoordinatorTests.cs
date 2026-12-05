@@ -56,7 +56,7 @@ public sealed class WorldTransactionCoordinatorTests
     {
         var before = new WorldState(1, 0, new Dictionary<string, long> { ["grain"] = long.MaxValue }, new HashSet<string>());
         var result = _coordinator.Commit(before, new("tx-5", "market", 0,
-            [new("grain", 1), new("grain", -1)], []));
+            [new("grain", long.MaxValue), new("grain", 1)], []));
         Assert.Equal("resource_delta_overflow", result.Error);
         Assert.Same(before, result.State);
     }
