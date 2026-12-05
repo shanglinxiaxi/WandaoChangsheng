@@ -242,9 +242,13 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                         var debtShare = parentAccount.Balance < 0
                             ? (long)(Math.Abs((decimal)parentAccount.Balance) * actors.Length / home.Population)
                             : 0L;
-                        accounts = accounts.Append(new EconomicAccount(
-                            newEconomicAccountId, newHouseholdId, EconomicAccountKind.Household,
-                            parentAccount.CurrencyCode, 0, CreditLimit: debtShare)).ToArray();
+                        var creditShare = (long)((decimal)parentAccount.CreditLimit *
+                            actors.Length / home.Population);
+                        accounts = accounts.Select(account => account.Id == parentAccount.Id
+                            ? account with { CreditLimit = parentAccount.CreditLimit - creditShare }
+                            : account).Append(new EconomicAccount(
+                                newEconomicAccountId, newHouseholdId, EconomicAccountKind.Household,
+                                parentAccount.CurrencyCode, 0, CreditLimit: creditShare)).ToArray();
                         if (positiveShare > 0)
                         {
                             var splitTransfer = EconomicLedgerEngine.Transfer(
