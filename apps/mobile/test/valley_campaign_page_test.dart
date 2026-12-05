@@ -223,7 +223,7 @@ void main() {
     expect(repository.state.grain, 119);
     expect(repository.ledger.any((row) => row['resource'] == 'grain' && row['delta'] == 21), isTrue);
 
-    await tester.scrollUntilVisible(find.text('河谷州社会运行面板'), 250, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('河谷诸郡社会运行面板'), 250, scrollable: find.byType(Scrollable).first);
     expect(find.text('河谷州社会运行面板'), findsOneWidget);
     expect(find.textContaining('田户·周'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('推进社会运行一日'), 300, scrollable: find.byType(Scrollable).first);
