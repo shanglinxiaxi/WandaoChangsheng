@@ -570,10 +570,10 @@ class WorldTransactionEngine {
           final requiredLabor = _construction.quote(intent.buildingType!).minimumLabor;
           if (intent.delegated) {
             final reserved = projects.where((project) =>
-                project.delegated && project.contractorId == contractor.id)
+                project.delegated && project.contractorId == contractor!.id)
                 .fold<int>(0, (sum, project) =>
                     sum + _construction.quote(project.type).minimumLabor);
-            if (contractor.availableLabor - reserved < requiredLabor) {
+            if (contractor!.availableLabor - reserved < requiredLabor) {
               throw StateError('承包方可用劳动力已被其他工程占用');
             }
           } else {
@@ -643,7 +643,7 @@ class WorldTransactionEngine {
               people.firstWhere((person) => person.id == id,
                   orElse: () => throw StateError('施工人员不存在：$id'))).toList();
           final workerSkills = project.delegated
-              ? {for (final skill in SocietySkill.values) skill: contractor.skills[skill.name] ?? 0}
+              ? {for (final skill in SocietySkill.values) skill: contractor!.skills[skill.name] ?? 0}
               : _skillTotals(people, assignedWorkerIds);
           final reservedContractorLabor = project.delegated
               ? projects.where((item) => item.id != project.id &&
@@ -652,7 +652,7 @@ class WorldTransactionEngine {
                     sum + _construction.quote(item.type).minimumLabor)
               : 0;
           final labor = project.delegated
-              ? contractor.availableLabor - reservedContractorLabor
+              ? contractor!.availableLabor - reservedContractorLabor
               : assignedWorkers.where((person) => person.active && person.energy >= 2).length;
           final advanced = _construction.advance(
             project,
@@ -1161,7 +1161,9 @@ class WorldAutoPlanner {
         rationale = '人口、治理和既有防御体系达到城堡建设条件';
       }
       if (suggested == null || state.projects.any((project) =>
-          project.regionId == region.id && project.type == suggested)) continue;
+          project.regionId == region.id && project.type == suggested)) {
+        continue;
+      }
       final quote = const SocietyConstructionEngine().quote(suggested);
       final delegated = contractor != null &&
           contractor.availableLabor >= quote.minimumLabor &&
@@ -1217,8 +1219,8 @@ class WorldAutoPlanner {
           buildingType: suggested,
           delegated: delegated,
           contractorId: delegated ? contractor.id : null,
-          contractorSkills: delegated ? contractor!.skills : const {},
-          contractorLabor: delegated ? contractor!.availableLabor : 0,
+          contractorSkills: delegated ? contractor.skills : const {},
+          contractorLabor: delegated ? contractor.availableLabor : 0,
           authorized: true,
           actorIds: selectedCrew.map((person) => person.id).toList(),
         ),
