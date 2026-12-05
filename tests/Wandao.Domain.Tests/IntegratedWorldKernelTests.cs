@@ -45,8 +45,8 @@ public sealed class IntegratedWorldKernelTests
         : IWorldSequentialTickPhase<IntegratedWorldState>
     {
         public string PhaseId => "tasks";
-        public int Order => 7;
-        public IReadOnlyList<string> DependsOn => ["cultivation"];
+        public int Order => 9;
+        public IReadOnlyList<string> DependsOn => ["society"];
         public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
             ExecuteWithEvents(candidate, context).State;
         public (IntegratedWorldState State, IReadOnlyList<WorldEvent> Events) ExecuteWithEvents(
