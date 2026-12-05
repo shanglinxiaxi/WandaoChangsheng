@@ -33,7 +33,7 @@ class SignInLocalStore {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! Map<String, dynamic>) {
-        return const SignInSnapshot(state: SignInState(), inventory: {});
+        throw const FormatException('Invalid sign-in snapshot root');
       }
       final stateJson = decoded['state'];
       final inventoryJson = decoded['inventory'];
@@ -46,14 +46,16 @@ class SignInLocalStore {
           }
         }
       }
+      if (stateJson is! Map<String, dynamic>) {
+        throw const FormatException('Invalid sign-in state');
+      }
       return SignInSnapshot(
-        state: stateJson is Map<String, dynamic>
-            ? SignInState.fromJson(stateJson)
-            : const SignInState(),
+        state: SignInState.fromJson(stateJson),
         inventory: inventory,
       );
-    } on FormatException {
-      return const SignInSnapshot(state: SignInState(), inventory: {});
+    } on FormatException catch (error) {
+      // Never silently replace a damaged save with a fresh zero-day profile.
+      throw StateError('Sign-in save is unreadable: $error');
     }
   }
 
