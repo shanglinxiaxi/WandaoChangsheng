@@ -79,10 +79,12 @@ class _TechniqueWorkshopPageState extends State<TechniqueWorkshopPage> {
         _loading = false;
       });
     } catch (error) {
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _loading = false;
         _message = '功法资料读取失败：$error';
-      });
+        });
+      }
     }
   }
 
