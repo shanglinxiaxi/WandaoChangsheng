@@ -1129,7 +1129,7 @@ class WorldTransactionEngine {
                         building.condition ~/ 100);
             final requiredTravelDays = ((route.travelCost + 1) ~/ 2)
                 .clamp(1, 999).toInt();
-            final remainingTravelDays = task.travelDays > requiredTravelDays
+            final remainingTravelDays = task.travelDays > 0
                 ? task.travelDays
                 : requiredTravelDays;
             final routedTask = task.copyWith(
