@@ -96,8 +96,8 @@ class SocietyTask {
 
 class SocietyWorldState {
   const SocietyWorldState({this.day=1,this.people=const [],this.households=const [],
-    this.regions=const [],this.tasks=const [],this.completedTaskIds=const [],this.weatherSeed=17,this.taxCost=2,this.version=1});
-  final int day,weatherSeed,taxCost,version;
+    this.regions=const [],this.tasks=const [],this.completedTaskIds=const [],this.weatherSeed=17,this.taxCost=2,this.version=1,this.couplingVersion=0});
+  final int day,weatherSeed,taxCost,version,couplingVersion;
   final List<SocietyPerson> people;
   final List<SocietyHousehold> households;
   final List<SocietyRegion> regions;
@@ -115,7 +115,7 @@ class SocietyWorldState {
     'households':households.map((x)=>x.toJson()).toList(),
     'regions':regions.map((x)=>x.toJson()).toList(),
     'tasks':tasks.map((x)=>x.toJson()).toList(),'completedTaskIds':completedTaskIds,'weatherSeed':weatherSeed,
-    'taxCost':taxCost,'version':version};
+    'taxCost':taxCost,'version':version,'couplingVersion':couplingVersion};
   factory SocietyWorldState.fromJson(Map<String,dynamic> j)=>SocietyWorldState(
     day:j['day'] as int? ?? 1,
     people:(j['people'] as List? ?? const []).map((x)=>SocietyPerson.fromJson(x as Map<String,dynamic>)).toList(),
@@ -124,7 +124,7 @@ class SocietyWorldState {
     tasks:(j['tasks'] as List? ?? const []).map((x)=>SocietyTask.fromJson(x as Map<String,dynamic>)).toList(),
     completedTaskIds:(j['completedTaskIds'] as List? ?? const []).cast<String>(),
     weatherSeed:j['weatherSeed'] as int? ?? 17,taxCost:j['taxCost'] as int? ?? 2,
-    version:j['version'] as int? ?? 1);
+    version:j['version'] as int? ?? 1,couplingVersion:j['couplingVersion'] as int? ?? 0);
 }
 
 
