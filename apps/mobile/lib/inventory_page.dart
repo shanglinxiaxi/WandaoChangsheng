@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'domain/game_inventory.dart';
 import 'domain/game_inventory_repository.dart';
+import 'domain/game_item.dart';
 
 class InventoryPage extends StatefulWidget {
   const InventoryPage({super.key});
