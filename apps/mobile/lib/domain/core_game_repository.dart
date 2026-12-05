@@ -166,6 +166,62 @@ class CoreGameRepository {
     );
   }
 
+  Future<PlayerCharacter?> preserveDungeonAndReward(
+    Dungeon dungeon, {
+    String? characterId,
+    int experienceReward = 30,
+  }) async {
+    if (dungeon.disposition != DungeonDisposition.preserved) {
+      throw ArgumentError('只能保存已保留的秘境');
+    }
+    if (experienceReward < 0) {
+      throw ArgumentError.value(experienceReward, 'experienceReward');
+    }
+    final db = await _database.database;
+    return db.transaction((txn) async {
+      final existing = await txn.query(
+        'world_archives',
+        where: 'id = ?',
+        whereArgs: [dungeon.id],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) {
+        throw StateError('该秘境已经保存，不能重复领取探索奖励');
+      }
+      PlayerCharacter? updatedCharacter;
+      if (characterId != null) {
+        final rows = await txn.query(
+          'characters',
+          where: 'id = ?',
+          whereArgs: [characterId],
+          limit: 1,
+        );
+        if (rows.isEmpty) throw StateError('主角存档不存在，无法结算探索奖励');
+        final decoded = jsonDecode(rows.single['payload'] as String);
+        if (decoded is! Map<String, dynamic>) {
+          throw StateError('主角存档损坏，无法结算探索奖励');
+        }
+        updatedCharacter = PlayerCharacter.fromJson(decoded)
+            .gainExperience(experienceReward);
+        await txn.update(
+          'characters',
+          {
+            'payload': jsonEncode(updatedCharacter.toJson()),
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          },
+          where: 'id = ?',
+          whereArgs: [characterId],
+        );
+      }
+      await txn.insert('world_archives', {
+        'id': dungeon.id,
+        'payload': jsonEncode(dungeon.toJson()),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      return updatedCharacter;
+    });
+  }
+
   Future<List<Dungeon>> loadDungeons() async {
     final db = await _database.database;
     final rows = await db.query('world_archives', orderBy: 'updated_at DESC');
