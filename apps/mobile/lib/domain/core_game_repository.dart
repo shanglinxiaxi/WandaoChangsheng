@@ -385,12 +385,7 @@ class CoreGameRepository {
         }
       }
       while (valley.day < society.day) {
-        valley = const ValleyWorldEngine().apply(
-          valley,
-          actionId: '$tickId-reconcile-${valley.day}',
-          action: ValleyActionType.rest,
-          actorId: actorId,
-        ).state;
+        valley = const ValleyWorldEngine().advanceDateForReconciliation(valley);
         reconciliationDay++;
         if (reconciliationDay > 10000) {
           throw StateError('河谷日期差距过大，拒绝自动追赶');
