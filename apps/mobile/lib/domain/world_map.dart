@@ -131,6 +131,7 @@ class WorldRouteQuote {
     required this.travelCost,
     required this.toll,
     required this.routeIds,
+    required this.regionIds,
     required this.danger,
   });
 
@@ -138,6 +139,7 @@ class WorldRouteQuote {
   final int travelCost;
   final int toll;
   final List<String> routeIds;
+  final List<String> regionIds;
   final int danger;
 }
 
@@ -164,7 +166,7 @@ class WorldMapState {
   WorldRouteQuote? shortestRoute(String fromRegionId, String toRegionId) {
     if (fromRegionId == toRegionId) {
       return const WorldRouteQuote(
-        distance: 0, travelCost: 0, toll: 0, routeIds: [], danger: 0,
+        distance: 0, travelCost: 0, toll: 0, routeIds: [], regionIds: [fromRegionId], danger: 0,
       );
     }
     if (nodeForRegion(fromRegionId) == null || nodeForRegion(toRegionId) == null) {
@@ -215,12 +217,14 @@ class WorldMapState {
 
     if (!distances.containsKey(toRegionId)) return null;
     final routeIds = <String>[];
+    final regionIds = <String>[toRegionId];
     var cursor = toRegionId;
     while (cursor != fromRegionId) {
       final route = previousRoute[cursor];
       final previous = previousRegion[cursor];
       if (route == null || previous == null) return null;
       routeIds.add(route.id);
+      regionIds.add(previous);
       cursor = previous;
     }
     return WorldRouteQuote(
@@ -228,6 +232,7 @@ class WorldMapState {
       travelCost: costs[toRegionId]!,
       toll: tolls[toRegionId]!,
       routeIds: routeIds.reversed.toList(),
+      regionIds: regionIds.reversed.toList(),
       danger: dangers[toRegionId]!,
     );
   }
