@@ -32,18 +32,37 @@ class _CharacterPageState extends State<CharacterPage> {
     c.dispose();
     if (name == null || name.isEmpty) return;
     final p = PlayerCharacter(id: 'player-' + DateTime.now().microsecondsSinceEpoch.toString(), name: name);
-    await repo.createCharacterIfEmpty(p);
-    if (mounted) setState(() { player = p; message = '角色已创建并保存。'; });
+    try {
+      await repo.createCharacterIfEmpty(p);
+      if (mounted) setState(() { player = p; message = '角色已创建并保存。'; });
+    } catch (error) {
+      if (mounted) setState(() => message = '角色创建失败，未覆盖已有存档：$error');
+    }
   }
   Future<void> _train() async {
     final p = player; if (p == null) return;
-    final next = p.gainExperience(25); await repo.saveCharacter(next);
-    if (mounted) setState(() { player = next; message = next.level > p.level ? '突破成功，获得 5 点属性点。' : '修行完成，获得 25 点修为。'; });
+    final next = p.gainExperience(25);
+    try {
+      await repo.saveCharacter(next);
+      if (mounted) setState(() {
+        player = next;
+        message = next.level > p.level
+            ? '突破成功，获得 5 点属性点。'
+            : '修行完成，获得 25 点修为。';
+      });
+    } catch (error) {
+      if (mounted) setState(() => message = '修行结果未能保存，角色数据未更新：$error');
+    }
   }
   Future<void> _allocate(String key, String label) async {
     final p = player; if (p == null || p.unspentAttributePoints < 1) return;
-    final next = p.allocateAttribute(key); await repo.saveCharacter(next);
-    if (mounted) setState(() { player = next; message = '已将 1 点分配给' + label; });
+    final next = p.allocateAttribute(key);
+    try {
+      await repo.saveCharacter(next);
+      if (mounted) setState(() { player = next; message = '已将 1 点分配给' + label; });
+    } catch (error) {
+      if (mounted) setState(() => message = '属性分配未能保存，原属性保持不变：$error');
+    }
   }
   @override
   Widget build(BuildContext context) {
@@ -104,8 +123,16 @@ class _FactionPageState extends State<FactionPage> {
     final id = 'faction-' + DateTime.now().microsecondsSinceEpoch.toString();
     final f = Faction(id: id, name: name, type: FactionType.sect, members: {p.id: FactionMember(characterId: p.id, rank: FactionRank.leader)});
     final updated = p.copyWith(factionId: id);
-    await repo.createFactionForCharacter(f, p);
-    if (mounted) setState(() { faction = f; player = updated; message = '势力建立成功，你已成为首任领袖。'; });
+    try {
+      await repo.createFactionForCharacter(f, p);
+      if (mounted) setState(() {
+        faction = f;
+        player = updated;
+        message = '势力建立成功，你已成为首任领袖。';
+      });
+    } catch (error) {
+      if (mounted) setState(() => message = '势力未建立，人物归属未改变：$error');
+    }
   }
 
   @override
@@ -113,7 +140,16 @@ class _FactionPageState extends State<FactionPage> {
     final f = faction;
     return Scaffold(appBar: AppBar(title: const Text('势力 · 万道同盟')), body: loading ? const Center(child: CircularProgressIndicator()) : ListView(padding: const EdgeInsets.all(16), children: [
       if (player == null) const Card(child: ListTile(title: Text('尚无人物'), subtitle: Text('先创建人物，再建立势力。')))
-      else if (f == null) ...[const Card(child: ListTile(title: Text('独行阶段'), subtitle: Text('不加入势力也可以继续修行与探索。'))), FilledButton(onPressed: _found, child: const Text('建立自己的势力'))]
+      else if (f == null && player!.factionId != null)
+        const Card(child: ListTile(
+          leading: Icon(Icons.warning_amber_rounded),
+          title: Text('势力存档不完整'),
+          subtitle: Text('人物记录了势力归属，但对应势力档案不存在。为避免重复建派或覆盖数据，已暂时锁定建派操作。'),
+        ))
+      else if (f == null) ...[
+        const Card(child: ListTile(title: Text('独行阶段'), subtitle: Text('不加入势力也可以继续修行与探索。'))),
+        FilledButton(onPressed: _found, child: const Text('建立自己的势力'))
+      ]
       else ...[
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(f.name, style: Theme.of(context).textTheme.headlineSmall), Text('等级 ' + f.level.toString() + ' · 声望 ' + f.reputation.toString()),
