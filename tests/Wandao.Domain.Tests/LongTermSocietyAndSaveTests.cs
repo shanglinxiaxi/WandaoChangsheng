@@ -44,7 +44,7 @@ public sealed class LongTermSocietyAndSaveTests
             Land: [new LandParcel("field", "river", 2, 80, "home")],
             EconomicAccounts:
             [
-                new EconomicAccount("treasury", "地区财政", EconomicAccountKind.Treasury, "CNY", 10000),
+                new EconomicAccount("treasury", "地区财政", EconomicAccountKind.Government, "CNY", 10000),
                 new EconomicAccount("worker-cash", "农户账户", EconomicAccountKind.Household, "CNY", 0)
             ]);
 
@@ -66,7 +66,7 @@ public sealed class LongTermSocietyAndSaveTests
         Assert.Equal(3, state.Society.Households.Single().Population);
         Assert.Equal(910, state.Society.Households.Single().Grain);
         Assert.Equal(10000, state.EconomicAccountItems.Sum(account => account.Balance));
-        Assert.Single(state.EmploymentContractItems.Where(contract => contract.Active));
+        Assert.Single(state.EmploymentContractItems, contract => contract.Active);
         Assert.Equal(3, state.LaborMarketItems.Single().LaborSupply);
         Assert.Equal(1, state.LaborMarketItems.Single().Employed);
         Assert.Equal(30, state.EconomicLedgerItems.Count(entry => entry.EntryType == "daily_wage"));
