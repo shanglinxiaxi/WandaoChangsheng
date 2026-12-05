@@ -1,0 +1,240 @@
+import 'dart:convert';
+
+enum SocietyRole { farmer, merchant, carrier, official }
+enum SocietyAction { harvest, store, transport, trade, assessTax, relief, rest }
+enum ValleySeason { spring, summer, autumn, winter }
+enum ValleyWeather { clear, rain, drought, storm }
+
+class SocietyPerson {
+  const SocietyPerson({required this.id, required this.name, required this.role,
+    this.skill = 1, this.energy = 10, this.experience = 0, this.level = 1,
+    this.regionId = 'river', this.active = true});
+  final String id, name, regionId;
+  final SocietyRole role;
+  final int skill, energy, experience, level;
+  final bool active;
+  SocietyPerson copyWith({int? skill, int? energy, int? experience, int? level}) =>
+      SocietyPerson(id:id,name:name,role:role,regionId:regionId,active:active,
+        skill:skill??this.skill,energy:energy??this.energy,
+        experience:experience??this.experience,level:level??this.level);
+  Map<String,Object?> toJson()=>{'id':id,'name':name,'role':role.name,
+    'regionId':regionId,'skill':skill,'energy':energy,'experience':experience,
+    'level':level,'active':active};
+  factory SocietyPerson.fromJson(Map<String,dynamic> j)=>SocietyPerson(
+    id:j['id'] as String,name:j['name'] as String,
+    role:SocietyRole.values.byName(j['role'] as String),
+    regionId:j['regionId'] as String? ?? 'river',skill:j['skill'] as int? ?? 1,
+    energy:j['energy'] as int? ?? 10,experience:j['experience'] as int? ?? 0,
+    level:j['level'] as int? ?? 1,active:j['active'] as bool? ?? true);
+}
+
+class SocietyHousehold {
+  const SocietyHousehold({required this.id,required this.regionId,
+    this.population=5,this.grain=20,this.farmland=2,this.taxRate=10,
+    this.lastHarvestDay=0});
+  final String id, regionId;
+  final int population, grain, farmland, taxRate, lastHarvestDay;
+  SocietyHousehold copyWith({int? population,int? grain,int? lastHarvestDay})=>
+    SocietyHousehold(id:id,regionId:regionId,population:population??this.population,
+      grain:grain??this.grain,farmland:farmland,taxRate:taxRate,
+      lastHarvestDay:lastHarvestDay??this.lastHarvestDay);
+  Map<String,Object?> toJson()=>{'id':id,'regionId':regionId,'population':population,
+    'grain':grain,'farmland':farmland,'taxRate':taxRate,'lastHarvestDay':lastHarvestDay};
+  factory SocietyHousehold.fromJson(Map<String,dynamic> j)=>SocietyHousehold(
+    id:j['id'] as String,regionId:j['regionId'] as String,
+    population:j['population'] as int? ?? 5,grain:j['grain'] as int? ?? 20,
+    farmland:j['farmland'] as int? ?? 2,taxRate:j['taxRate'] as int? ?? 10,
+    lastHarvestDay:j['lastHarvestDay'] as int? ?? 0);
+}
+
+class SocietyRegion {
+  const SocietyRegion({required this.id,required this.name,this.warehouse=100,
+    this.capacity=200,this.market=0,this.basePrice=10,this.price=10,
+    this.transportCost=2,this.treasury=100});
+  final String id,name;
+  final int warehouse,capacity,market,basePrice,price,transportCost,treasury;
+  SocietyRegion copyWith({int? warehouse,int? market,int? price,int? treasury})=>
+    SocietyRegion(id:id,name:name,warehouse:warehouse??this.warehouse,
+      capacity:capacity,market:market??this.market,basePrice:basePrice,
+      price:price??this.price,transportCost:transportCost,treasury:treasury??this.treasury);
+  Map<String,Object?> toJson()=>{'id':id,'name':name,'warehouse':warehouse,
+    'capacity':capacity,'market':market,'basePrice':basePrice,'price':price,
+    'transportCost':transportCost,'treasury':treasury};
+  factory SocietyRegion.fromJson(Map<String,dynamic> j)=>SocietyRegion(
+    id:j['id'] as String,name:j['name'] as String,
+    warehouse:j['warehouse'] as int? ?? 100,capacity:j['capacity'] as int? ?? 200,
+    market:j['market'] as int? ?? 0,basePrice:j['basePrice'] as int? ?? 10,
+    price:j['price'] as int? ?? 10,transportCost:j['transportCost'] as int? ?? 2,
+    treasury:j['treasury'] as int? ?? 100);
+}
+
+class SocietyTask {
+  const SocietyTask({required this.id,required this.action,required this.actorIds,
+    required this.regionId,this.householdId,this.targetRegionId,this.amount=1});
+  final String id,regionId;
+  final SocietyAction action;
+  final List<String> actorIds;
+  final String? householdId,targetRegionId;
+  final int amount;
+  Map<String,Object?> toJson()=>{'id':id,'action':action.name,'actorIds':actorIds,
+    'regionId':regionId,'householdId':householdId,'targetRegionId':targetRegionId,'amount':amount};
+  factory SocietyTask.fromJson(Map<String,dynamic> j)=>SocietyTask(
+    id:j['id'] as String,action:SocietyAction.values.byName(j['action'] as String),
+    actorIds:(j['actorIds'] as List).cast<String>(),regionId:j['regionId'] as String,
+    householdId:j['householdId'] as String?,targetRegionId:j['targetRegionId'] as String?,
+    amount:j['amount'] as int? ?? 1);
+}
+
+class SocietyWorldState {
+  const SocietyWorldState({this.day=1,this.people=const [],this.households=const [],
+    this.regions=const [],this.tasks=const [],this.weatherSeed=17,this.taxCost=2,this.version=1});
+  final int day,weatherSeed,taxCost,version;
+  final List<SocietyPerson> people;
+  final List<SocietyHousehold> households;
+  final List<SocietyRegion> regions;
+  final List<SocietyTask> tasks;
+  ValleySeason get season=>ValleySeason.values[((day-1)~/90)%4];
+  ValleyWeather get weather {
+    final n=(weatherSeed+day*17)%20;
+    if(n<2)return ValleyWeather.drought;
+    if(n<5)return ValleyWeather.storm;
+    if(n<10)return ValleyWeather.rain;
+    return ValleyWeather.clear;
+  }
+  Map<String,Object?> toJson()=>{'day':day,'people':people.map((x)=>x.toJson()).toList(),
+    'households':households.map((x)=>x.toJson()).toList(),
+    'regions':regions.map((x)=>x.toJson()).toList(),
+    'tasks':tasks.map((x)=>x.toJson()).toList(),'weatherSeed':weatherSeed,
+    'taxCost':taxCost,'version':version};
+  factory SocietyWorldState.fromJson(Map<String,dynamic> j)=>SocietyWorldState(
+    day:j['day'] as int? ?? 1,
+    people:(j['people'] as List? ?? const []).map((x)=>SocietyPerson.fromJson(x as Map<String,dynamic>)).toList(),
+    households:(j['households'] as List? ?? const []).map((x)=>SocietyHousehold.fromJson(x as Map<String,dynamic>)).toList(),
+    regions:(j['regions'] as List? ?? const []).map((x)=>SocietyRegion.fromJson(x as Map<String,dynamic>)).toList(),
+    tasks:(j['tasks'] as List? ?? const []).map((x)=>SocietyTask.fromJson(x as Map<String,dynamic>)).toList(),
+    weatherSeed:j['weatherSeed'] as int? ?? 17,taxCost:j['taxCost'] as int? ?? 2,
+    version:j['version'] as int? ?? 1);
+}
+
+class SocietySettlement {
+  const SocietySettlement(this.state,this.summaries);
+  final SocietyWorldState state;
+  final List<String> summaries;
+}
+
+class SocietySimulationEngine {
+  const SocietySimulationEngine();
+  SocietySettlement settleDay(SocietyWorldState state) {
+    final people={for(final p in state.people)p.id:p};
+    final homes={for(final h in state.households)h.id:h};
+    final regions={for(final r in state.regions)r.id:r};
+    final notes=<String>[];
+    final tasks=[...state.tasks]..sort((a,b)=>a.id.compareTo(b.id));
+    for(final task in tasks) {
+      final actors=task.actorIds.map((id)=>people[id]).toList();
+      if(actors.isEmpty||actors.any((p)=>p==null||!p.active||p.energy<1)) {
+        notes.add(task.id+':行动者不可用，任务延期'); continue;
+      }
+      final crew=actors.cast<SocietyPerson>();
+      final roles=crew.map((p)=>p.role).toSet();
+      final home=task.householdId==null?null:homes[task.householdId];
+      final region=regions[task.regionId];
+      if(region==null){notes.add(task.id+':地区不存在');continue;}
+      var ok=false;
+      var note='';
+      switch(task.action) {
+        case SocietyAction.harvest:
+          if(home==null||!roles.contains(SocietyRole.farmer)||state.day-home.lastHarvestDay<90) {
+            note='缺少农户/家庭或本季已收获';break;
+          }
+          final skill=crew.where((p)=>p.role==SocietyRole.farmer).fold<int>(0,(s,p)=>s+p.skill);
+          final weather=state.weather==ValleyWeather.drought?1:
+            state.weather==ValleyWeather.storm?2:state.weather==ValleyWeather.rain?4:5;
+          final season=state.season==ValleySeason.winter?1:2;
+          final yield=home.farmland*(weather+skill)*season;
+          homes[home.id]=home.copyWith(grain:home.grain+yield,lastHarvestDay:state.day);
+          note=home.id+'收获 '+yield.toString()+' 石';ok=true;break;
+        case SocietyAction.store:
+          if(home==null||!roles.contains(SocietyRole.farmer)){note='入仓需要农户与家庭';break;}
+          final moved=home.grain<region.capacity-region.warehouse?home.grain:region.capacity-region.warehouse;
+          if(moved<=0){note='仓容不足或家庭无余粮';break;}
+          homes[home.id]=home.copyWith(grain:home.grain-moved);
+          regions[region.id]=region.copyWith(warehouse:region.warehouse+moved);
+          note='家庭入仓 '+moved.toString()+' 石';ok=true;break;
+        case SocietyAction.transport:
+          if(!roles.contains(SocietyRole.carrier)||task.targetRegionId==null){note='运输需运输队与目的地';break;}
+          final target=regions[task.targetRegionId];
+          if(target==null||target.id==region.id){note='目的地无效';break;}
+          final moved=region.warehouse<task.amount?region.warehouse:task.amount;
+          final cost=moved*region.transportCost;
+          if(moved<=0||region.treasury<cost||target.capacity-target.warehouse<moved){note='库存、运费或目的仓容不足';break;}
+          regions[region.id]=region.copyWith(warehouse:region.warehouse-moved,treasury:region.treasury-cost);
+          regions[target.id]=target.copyWith(warehouse:target.warehouse+moved);
+          note='运输 '+moved.toString()+' 石至 '+target.name;ok=true;break;
+        case SocietyAction.trade:
+          if(!roles.contains(SocietyRole.merchant)){note='贸易需商人';break;}
+          final sold=region.market<task.amount?region.market:task.amount;
+          if(sold<=0){note='市场无可售粮食';break;}
+          final income=sold*region.price;
+          regions[region.id]=region.copyWith(market:region.market-sold,
+            treasury:region.treasury+income,price:(region.price-sold~/10).clamp(1,999).toInt());
+          note='售粮 '+sold.toString()+' 石，收入 '+income.toString()+' 两';ok=true;break;
+        case SocietyAction.assessTax:
+          if(!roles.contains(SocietyRole.official)||home==null){note='征税需官吏与土地税册';break;}
+          final gross=home.farmland*home.taxRate~/10;
+          final cost=state.taxCost+gross~/5;
+          final net=gross>cost?gross-cost:0;
+          if(gross<=0||home.grain<gross||region.capacity-region.warehouse<net){note='税册、纳税能力或仓容不足';break;}
+          homes[home.id]=home.copyWith(grain:home.grain-gross);
+          regions[region.id]=region.copyWith(warehouse:region.warehouse+net,treasury:region.treasury+cost);
+          note='核征 '+gross.toString()+' 石，执行成本 '+cost.toString()+'，净入仓 '+net.toString();ok=true;break;
+        case SocietyAction.relief:
+          if(!roles.contains(SocietyRole.official)||home==null){note='赈济需官吏与家庭';break;}
+          final issued=region.warehouse<home.population?region.warehouse:home.population;
+          if(issued<=0){note='仓廪无粮';break;}
+          homes[home.id]=home.copyWith(grain:home.grain+issued);
+          regions[region.id]=region.copyWith(warehouse:region.warehouse-issued);
+          note='发放赈粮 '+issued.toString()+' 石';ok=true;break;
+        case SocietyAction.rest:
+          note='参与者休整';ok=true;break;
+      }
+      if(ok) for(final actor in crew) {
+        final exp=actor.experience+1;
+        final level=1+exp~/10;
+        people[actor.id]=actor.copyWith(energy:task.action==SocietyAction.rest?
+          (actor.energy+5).clamp(0,10).toInt():actor.energy-1,
+          experience:exp,level:level,skill:level>actor.level&&actor.skill<10?actor.skill+1:actor.skill);
+      }
+      notes.add(task.id+':'+note);
+    }
+    // Households consume daily rations; persistent shortage reduces population.
+    for(final h in homes.values.toList()) {
+      final eaten=h.grain<h.population?h.grain:h.population;
+      final shortage=h.population-eaten;
+      var pop=h.population;
+      if(shortage>0) pop=(pop-(shortage+2)~/3).clamp(0,pop).toInt();
+      else if(h.grain-eaten>=h.population*3&&state.day%90==0) pop+=h.population~/20;
+      homes[h.id]=h.copyWith(grain:h.grain-eaten,population:pop);
+      if(shortage>0)notes.add(h.id+':口粮短缺 '+shortage.toString());
+    }
+    // Seasonal/weather spoilage and regional supply-demand price convergence.
+    final lossRate=state.season==ValleySeason.summer||state.weather==ValleyWeather.rain?3:1;
+    for(final r in regions.values.toList()) {
+      final loss=r.warehouse*lossRate~/100;
+      final supply=r.warehouse+r.market;
+      final demand=homes.values.where((h)=>h.regionId==r.id).fold<int>(0,(s,h)=>s+h.population);
+      final target=(r.basePrice*(demand+1)~/ (supply+1)).clamp(1,r.basePrice*4).toInt();
+      regions[r.id]=r.copyWith(warehouse:r.warehouse-loss,
+        price:(r.price*3+target)~/4);
+      if(loss>0)notes.add(r.name+':仓储损耗 '+loss.toString()+' 石');
+    }
+    final next=SocietyWorldState(day:state.day+1,
+      people:people.values.toList()..sort((a,b)=>a.id.compareTo(b.id)),
+      households:homes.values.toList()..sort((a,b)=>a.id.compareTo(b.id)),
+      regions:regions.values.toList()..sort((a,b)=>a.id.compareTo(b.id)),
+      tasks:const [],weatherSeed:state.weatherSeed,taxCost:state.taxCost,version:state.version);
+    return SocietySettlement(next,List.unmodifiable(notes));
+  }
+  String encode(SocietyWorldState state)=>jsonEncode(state.toJson());
+  SocietyWorldState decode(String payload)=>SocietyWorldState.fromJson(jsonDecode(payload) as Map<String,dynamic>);
+}
