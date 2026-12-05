@@ -740,6 +740,7 @@ class WorldTransactionEngine {
                 routeCost: route.travelCost,
                 routeToll: route.toll,
                 routeDanger: (route.danger - routeDefense).clamp(0, 100).toInt(),
+                travelDays: ((route.travelCost + 1) ~/ 2).clamp(1, 999).toInt(),
               );
             }
           }
@@ -1095,11 +1096,24 @@ class WorldTransactionEngine {
                         (building.type == SocietyBuildingType.wall ? 3 :
                             building.type == SocietyBuildingType.fortress ? 6 : 8) *
                         building.condition ~/ 100);
-            eligibleTasks.add(task.copyWith(
+            final requiredTravelDays = ((route.travelCost + 1) ~/ 2)
+                .clamp(1, 999).toInt();
+            final remainingTravelDays = task.travelDays > requiredTravelDays
+                ? task.travelDays
+                : requiredTravelDays;
+            final routedTask = task.copyWith(
               routeCost: route.travelCost,
               routeToll: route.toll,
               routeDanger: (route.danger - routeDefense).clamp(0, 100).toInt(),
-            ));
+            );
+            if (remainingTravelDays > 1) {
+              blockedTasks.add(routedTask.copyWith(
+                travelDays: remainingTravelDays - 1,
+              ));
+              summaries.add('${task.id}:沿路行进中，尚需 ${remainingTravelDays - 1} 日');
+              continue;
+            }
+            eligibleTasks.add(routedTask.copyWith(travelDays: 0));
             continue;
           }
         }
