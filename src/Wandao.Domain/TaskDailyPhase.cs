@@ -558,28 +558,20 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
             if (!ResourcesAvailable(task, households, regions, inventories, accounts))
                 continue;
             var actorCount = task.ActorIds.Count;
-            var preferred = task.ActorIds.Select(id => people.FirstOrDefault(person =>
-                person.Id == id && IsEligible(person, task, candidate.PersonProfileItems, occupied)))
-                .Where(person => person is not null).Cast<Person>().ToList();
             var requiredRole = RequiredRole(task.Action);
             var requiredSkill = RequiredSkill(task.Action);
-            var alternatives = people.Where(person =>
+            var selected = people.Where(person =>
                     IsEligible(person, task, candidate.PersonProfileItems, occupied) &&
                     (requiredRole is null || person.Role == requiredRole))
                 .OrderByDescending(person => requiredSkill is null ? 0 : person.SkillRank(requiredSkill.Value))
+                .ThenByDescending(person => task.ActorIds.Contains(person.Id, StringComparer.Ordinal))
                 .ThenByDescending(person => candidate.PersonProfileItems
                     .FirstOrDefault(profile => profile.PersonId == person.Id)?.Health ?? 100)
                 .ThenByDescending(person => person.Energy)
                 .ThenBy(person => person.Workload)
                 .ThenBy(person => person.Id, StringComparer.Ordinal)
-                .ToArray();
-            var selected = preferred.DistinctBy(person => person.Id, StringComparer.Ordinal).ToList();
-            foreach (var person in alternatives)
-            {
-                if (selected.Count >= actorCount) break;
-                if (selected.All(existing => existing.Id != person.Id)) selected.Add(person);
-            }
-            if (selected.Count != actorCount || !RolesSatisfy(task.Action, selected))
+                .Take(actorCount).ToArray();
+            if (selected.Length != actorCount || !RolesSatisfy(task.Action, selected))
                 continue;
             var assignedTask = task with { ActorIds = selected.Select(person => person.Id).ToArray() };
             tasks[task.Id] = assignedTask;
