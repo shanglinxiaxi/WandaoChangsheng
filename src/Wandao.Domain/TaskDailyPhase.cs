@@ -8,7 +8,7 @@ namespace Wandao.Domain;
 public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldState>
 {
     public string PhaseId => "tasks";
-    public int Order => 9;
+    public int Order => 8;
     public IReadOnlyList<string> DependsOn => ["society"];
 
     public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
