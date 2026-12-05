@@ -129,9 +129,6 @@ void main() {
   });
 
   test('failed construction leaves the original state untouched', () {
-    final builder = const SocietyPerson(
-      id: 'builder', name: '工匠', role: SocietyRole.official,
-    ).allocateSkills({SocietySkill.construction.name: 3});
     final initial = IntegratedWorldState(
       society: SocietyWorldState(
         people: [
