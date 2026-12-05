@@ -544,8 +544,7 @@ public sealed class WorldTransactionEngine
         foreach (var profile in state.PersonProfileItems)
             if (string.IsNullOrWhiteSpace(profile.PersonId) || !ids.Add(profile.PersonId) ||
                 !state.Society.People.Any(person => person.Id == profile.PersonId) ||
-                !Enum.IsDefined(profile.Sex) || profile.BirthDay < 1 ||
-                profile.BirthDay > state.Society.Day + 1 ||
+                !Enum.IsDefined(profile.Sex) || profile.BirthDay > state.Society.Day + 1 ||
                 profile.DeathDay is not null && (profile.DeathDay < profile.BirthDay ||
                     profile.DeathDay > state.Society.Day + 1) ||
                 profile.DeathDay is null && profile.DeathCause is not null ||
