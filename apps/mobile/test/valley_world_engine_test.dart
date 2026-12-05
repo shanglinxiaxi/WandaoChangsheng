@@ -233,9 +233,9 @@ void main() {
     expect(await repository.loadValleyEvents(), isEmpty);
   });
 
-  test('schema v7 preserves legacy tables and adds world tick receipts', () async {
+  test('schema v8 preserves legacy tables and adds integrated world transactions', () async {
     final db = await database.database;
-    expect(await db.getVersion(), 7);
+    expect(await db.getVersion(), 8);
     final rows = await db.rawQuery(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
     );
