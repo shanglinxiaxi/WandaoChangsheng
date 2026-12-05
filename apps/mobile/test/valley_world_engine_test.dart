@@ -158,6 +158,19 @@ void main() {
     );
   });
 
+  test('neutral advance-day action progresses time at full energy without tutorial reward', () {
+    const state = ValleyWorldState(actorEnergy: 10, tutorialStep: 2);
+    final result = const ValleyWorldEngine().apply(
+      state,
+      actionId: 'neutral-day',
+      action: ValleyActionType.advanceDay,
+    );
+    expect(result.state.day, 2);
+    expect(result.state.actorEnergy, 10);
+    expect(result.state.tutorialStep, 2);
+    expect(result.deltas, isEmpty);
+  });
+
   test('failed action does not consume energy or advance time', () {
     const engine = ValleyWorldEngine();
     const initial = ValleyWorldState();
