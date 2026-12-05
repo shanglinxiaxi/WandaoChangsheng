@@ -551,6 +551,203 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     );
   }
 
+  Future<void> _runIntegratedIntents(
+    List<WorldIntent> intents, {
+    required String message,
+  }) async {
+    final world = _integratedWorld;
+    if (_busy || world == null) return;
+    setState(() => _busy = true);
+    try {
+      final tickId = 'construction-${world.society.day}-${DateTime.now().toUtc().microsecondsSinceEpoch}';
+      final result = await _repository.executeIntegratedWorldTick(
+        tickId: tickId,
+        initialState: world,
+        intents: intents,
+        advanceDay: false,
+      );
+      final ledger = await _repository.loadValleyLedger();
+      final events = await _repository.loadValleyEvents();
+      if (!mounted) return;
+      setState(() {
+        _integratedWorld = result.state;
+        _society = result.state.society;
+        _ledger = ledger;
+        _events = events;
+        _societyMessage = result.summaries.isEmpty
+            ? message
+            : result.summaries.join('；');
+      });
+    } catch (error) {
+      if (mounted) setState(() => _societyMessage = '世界建设事务回滚：$error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _approveWorldPlan(WorldPlanProposal proposal) async {
+    await _runIntegratedIntents(
+      [proposal.intent],
+      message: '已批准规划：${proposal.rationale}',
+    );
+  }
+
+  Future<void> _advanceConstructionProject(
+    SocietyConstructionProject project,
+  ) async {
+    await _runIntegratedIntents(
+      [
+        WorldIntent(
+          id: 'advance:${project.id}:${project.progress}',
+          type: WorldIntentType.advanceConstruction,
+          regionId: project.regionId,
+          projectId: project.id,
+          actorIds: project.workerIds,
+        ),
+      ],
+      message: '工程已推进',
+    );
+  }
+
+  Future<void> _commissionConstructionProject(
+    SocietyConstructionProject project,
+  ) async {
+    final world = _integratedWorld;
+    if (world == null) return;
+    final candidates = world.society.people.where((person) =>
+        person.regionId == project.regionId &&
+        person.active &&
+        (person.skillRank(SocietySkill.engineering) > 0 ||
+            person.skillRank(SocietySkill.governance) > 0)).toList()
+      ..sort((a, b) => (b.skillRank(SocietySkill.engineering) +
+          b.skillRank(SocietySkill.governance)).compareTo(
+          a.skillRank(SocietySkill.engineering) +
+          a.skillRank(SocietySkill.governance)));
+    final inspectors = <String>[];
+    var engineering = 0;
+    var governance = 0;
+    for (final person in candidates) {
+      inspectors.add(person.id);
+      engineering += person.skillRank(SocietySkill.engineering);
+      governance += person.skillRank(SocietySkill.governance);
+      if (engineering >= 3 && governance >= 2) break;
+    }
+    if (engineering < 3 || governance < 2) {
+      setState(() => _societyMessage = '缺少工程与治理资质，暂不能验收');
+      return;
+    }
+    await _runIntegratedIntents(
+      [
+        WorldIntent(
+          id: 'commission:${project.id}',
+          type: WorldIntentType.commissionConstruction,
+          regionId: project.regionId,
+          projectId: project.id,
+          actorIds: inspectors,
+        ),
+      ],
+      message: '建筑已验收',
+    );
+  }
+
+  Widget _buildIntegratedWorldPanel() {
+    final world = _integratedWorld;
+    if (world == null) return const SizedBox.shrink();
+    final proposals = const WorldAutoPlanner().propose(
+      world,
+      requesterId: 'player',
+    );
+    final labor = const WorldTransactionEngine().laborByRegion(world);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('统一世界事务 · 土地 / 建筑 / 人口 / 教育 / 医疗',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text('世界版本：${world.schemaVersion} · 交叉结算版本：${world.society.couplingVersion}'),
+            Text('地块：${world.land.length} · 建筑：${world.buildings.length} · 在建工程：${world.projects.length} · 承包方：${world.contractors.length}'),
+            const Divider(),
+            const Text('地区劳动力', style: TextStyle(fontWeight: FontWeight.bold)),
+            ...labor.map((item) => Text(
+              '${item.regionId}：成年人口 ${item.totalAdults} · 可用劳动力 ${item.availableLabor} · 建筑占用 ${item.buildingDemand} · 疾病损失 ${item.diseaseLoss}',
+            )),
+            const Divider(),
+            const Text('现有建筑', style: TextStyle(fontWeight: FontWeight.bold)),
+            if (world.buildings.isEmpty)
+              const Text('尚无正式建筑。')
+            else
+              ...world.buildings.map((building) => ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text('${building.type.name} · ${building.id}'),
+                subtitle: Text('等级 ${building.level} · 完好度 ${building.condition}% · 地区 ${building.regionId}'),
+              )),
+            const Divider(),
+            const Text('建设项目', style: TextStyle(fontWeight: FontWeight.bold)),
+            if (world.projects.isEmpty)
+              const Text('当前没有在建项目。')
+            else
+              ...world.projects.map((project) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${project.type.name} · ${project.id} · ${project.delegated ? '委托施工' : '自建施工'}'),
+                    const SizedBox(height: 4),
+                    LinearProgressIndicator(value: project.progress / 100),
+                    Text('工程进度 ${project.progress}%'),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        TextButton(
+                          onPressed: _busy ? null : () => _advanceConstructionProject(project),
+                          child: const Text('推进工程'),
+                        ),
+                        if (project.progress >= 100)
+                          TextButton(
+                            onPressed: _busy ? null : () => _commissionConstructionProject(project),
+                            child: const Text('竣工验收'),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              )),
+            const Divider(),
+            const Text('自动规划建议 · 必须人工批准', style: TextStyle(fontWeight: FontWeight.bold)),
+            if (proposals.isEmpty)
+              const Text('当前没有满足条件且有可用地块的建设建议。')
+            else
+              ...proposals.map((proposal) => ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text('${proposal.intent.buildingType!.name}'),
+                subtitle: Text(proposal.rationale +
+                    (proposal.intent.delegated ? ' · 委托：${proposal.intent.contractorId}' : ' · 自建')),
+                trailing: TextButton(
+                  onPressed: _busy ? null : () => _approveWorldPlan(proposal),
+                  child: const Text('批准'),
+                ),
+              )),
+            const Divider(),
+            const Text('土地与地力', style: TextStyle(fontWeight: FontWeight.bold)),
+            ...world.land.take(8).map((parcel) => Text(
+              '${parcel.id} · ${parcel.use.name} · 面积 ${parcel.area} · 地力 ${parcel.quality} · 权利人 ${parcel.ownerId}',
+            )),
+            const Divider(),
+            const Text('健康与疾病负担', style: TextStyle(fontWeight: FontWeight.bold)),
+            ...world.health.map((record) => Text(
+              '${record.householdId} · 疾病负担 ${record.diseaseBurden} · 卫生 ${record.sanitation} · 营养 ${record.nutrition}',
+            )),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSocietyPanel() {
     final state = _society;
     if (state == null) return const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('社会模拟载入中')));
