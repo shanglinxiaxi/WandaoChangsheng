@@ -41,7 +41,7 @@ class SocietyHousehold {
   SocietyHousehold copyWith({int? population,int? grain,int? lastHarvestDay,String? regionId,String? ownerId,int? farmland,int? ageYears})=>
     SocietyHousehold(id:id,regionId:regionId,population:population??this.population,
       grain:grain??this.grain,farmland:farmland,taxRate:taxRate,
-      lastHarvestDay:lastHarvestDay??this.lastHarvestDay);
+      lastHarvestDay:lastHarvestDay??this.lastHarvestDay,ownerId:ownerId??this.ownerId,ageYears:ageYears??this.ageYears,migrationTargetId:migrationTargetId);
   Map<String,Object?> toJson()=>{'id':id,'regionId':regionId,'population':population,
     'grain':grain,'farmland':farmland,'taxRate':taxRate,'lastHarvestDay':lastHarvestDay,'ownerId':ownerId,'ageYears':ageYears,'migrationTargetId':migrationTargetId};
   factory SocietyHousehold.fromJson(Map<String,dynamic> j)=>SocietyHousehold(
@@ -93,12 +93,12 @@ class SocietyTask {
 
 class SocietyWorldState {
   const SocietyWorldState({this.day=1,this.people=const [],this.households=const [],
-    this.regions=const [],this.tasks=const [],this.weatherSeed=17,this.taxCost=2,this.version=1});
+    this.regions=const [],this.tasks=const [],this.completedTaskIds=const [],this.weatherSeed=17,this.taxCost=2,this.version=1});
   final int day,weatherSeed,taxCost,version;
   final List<SocietyPerson> people;
   final List<SocietyHousehold> households;
   final List<SocietyRegion> regions;
-  final List<SocietyTask> tasks;
+  final List<SocietyTask> tasks;\n  final List<String> completedTaskIds;
   ValleySeason get season=>ValleySeason.values[((day-1)~/90)%4];
   ValleyWeather get weather {
     final n=(weatherSeed+day*17)%20;
@@ -110,14 +110,14 @@ class SocietyWorldState {
   Map<String,Object?> toJson()=>{'day':day,'people':people.map((x)=>x.toJson()).toList(),
     'households':households.map((x)=>x.toJson()).toList(),
     'regions':regions.map((x)=>x.toJson()).toList(),
-    'tasks':tasks.map((x)=>x.toJson()).toList(),'weatherSeed':weatherSeed,
+    'tasks':tasks.map((x)=>x.toJson()).toList(),'completedTaskIds':completedTaskIds,'weatherSeed':weatherSeed,
     'taxCost':taxCost,'version':version};
   factory SocietyWorldState.fromJson(Map<String,dynamic> j)=>SocietyWorldState(
     day:j['day'] as int? ?? 1,
     people:(j['people'] as List? ?? const []).map((x)=>SocietyPerson.fromJson(x as Map<String,dynamic>)).toList(),
     households:(j['households'] as List? ?? const []).map((x)=>SocietyHousehold.fromJson(x as Map<String,dynamic>)).toList(),
     regions:(j['regions'] as List? ?? const []).map((x)=>SocietyRegion.fromJson(x as Map<String,dynamic>)).toList(),
-    tasks:(j['tasks'] as List? ?? const []).map((x)=>SocietyTask.fromJson(x as Map<String,dynamic>)).toList(),
+    tasks:(j['tasks'] as List? ?? const []).map((x)=>SocietyTask.fromJson(x as Map<String,dynamic>)).toList(),\n    completedTaskIds:(j['completedTaskIds'] as List? ?? const []).cast<String>(),
     weatherSeed:j['weatherSeed'] as int? ?? 17,taxCost:j['taxCost'] as int? ?? 2,
     version:j['version'] as int? ?? 1);
 }
@@ -181,7 +181,7 @@ class SocietySimulationEngine {
     final regions={for(final r in state.regions)r.id:r};
     final notes=<String>[];
     final deferred=<SocietyTask>[];
-    final completed=<String>{};
+    final completed=<String>{...state.completedTaskIds};
     final tasks=[...state.tasks]..sort((a,b){final p=b.priority.compareTo(a.priority);return p!=0?p:a.id.compareTo(b.id);});
     for(final task in tasks) {
       final actors=task.actorIds.map((id)=>people[id]).toList();
@@ -306,7 +306,7 @@ class SocietySimulationEngine {
       people:people.values.toList()..sort((a,b)=>a.id.compareTo(b.id)),
       households:homes.values.toList()..sort((a,b)=>a.id.compareTo(b.id)),
       regions:regions.values.toList()..sort((a,b)=>a.id.compareTo(b.id)),
-      tasks:List.unmodifiable(deferred),weatherSeed:state.weatherSeed,taxCost:state.taxCost,version:state.version);
+      tasks:List.unmodifiable(deferred),completedTaskIds:List.unmodifiable(completed),weatherSeed:state.weatherSeed,taxCost:state.taxCost,version:state.version);
     return SocietySettlement(next,List.unmodifiable(notes));
   }
   String encode(SocietyWorldState state)=>jsonEncode(state.toJson());
