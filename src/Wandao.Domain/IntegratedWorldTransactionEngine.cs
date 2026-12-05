@@ -434,6 +434,24 @@ public sealed class WorldTransactionEngine
                 home.ChildCount < 0 || home.AdultCount < 0 || home.ElderCount < 0 ||
                 home.ChildCount + home.AdultCount + home.ElderCount > home.Population)
                 throw new InvalidOperationException($"家庭编号、人口结构或地区无效：{home.Id}");
+        foreach (var person in state.Society.People)
+            if (person.HouseholdId is not null &&
+                !state.Society.Households.Any(home => home.Id == person.HouseholdId) ||
+                person.EconomicAccountId is not null &&
+                !state.EconomicAccountItems.Any(account => account.Id == person.EconomicAccountId))
+                throw new InvalidOperationException($"人物家庭或经济账户引用无效：{person.Id}");
+        foreach (var home in state.Society.Households)
+            if (home.EconomicAccountId is not null &&
+                !state.EconomicAccountItems.Any(account => account.Id == home.EconomicAccountId))
+                throw new InvalidOperationException($"家庭经济账户引用无效：{home.Id}");
+        ids.Clear();
+        foreach (var health in state.HealthItems)
+            if (string.IsNullOrWhiteSpace(health.HouseholdId) || !ids.Add(health.HouseholdId) ||
+                !state.Society.Households.Any(home => home.Id == health.HouseholdId) ||
+                health.DiseaseBurden is < 0 or > 100 || health.Sanitation is < 0 or > 100 ||
+                health.Nutrition is < 0 or > 100 || health.LastOutbreakDay < 0 ||
+                health.LastUpdatedDay < 0 || health.LastUpdatedDay > state.Society.Day + 1)
+                throw new InvalidOperationException($"家庭健康档案无效：{health.HouseholdId}");
         ids.Clear();
         foreach (var parcel in state.LandItems)
             if (string.IsNullOrWhiteSpace(parcel.Id) || !ids.Add(parcel.Id) ||
@@ -501,7 +519,24 @@ public sealed class WorldTransactionEngine
                 task.DependsOn?.Distinct(StringComparer.Ordinal).Count() != task.DependsOn?.Count ||
                 task.DependsOn?.Contains(task.Id, StringComparer.Ordinal) == true ||
                 task.RouteCost < 0 || task.RouteToll < 0 || task.RouteDanger is < 0 or > 100 ||
-                task.TravelDays < 0)
+                task.TravelDays < 0 || task.UnitPrice < 0 ||
+                task.TargetRegionId is not null && !regions.Contains(task.TargetRegionId) ||
+                task.ParcelId is not null && !state.LandItems.Any(parcel => parcel.Id == task.ParcelId) ||
+                task.TargetOwnerId is not null && !state.Society.Households.Any(home => home.Id == task.TargetOwnerId) ||
+                task.Action == SocietyAction.Trade &&
+                    (string.IsNullOrWhiteSpace(task.CommodityId) ||
+                     string.IsNullOrWhiteSpace(task.BuyerAccountId) ||
+                     string.IsNullOrWhiteSpace(task.SellerAccountId) || task.UnitPrice <= 0 ||
+                     !state.EconomicAccountItems.Any(account => account.Id == task.BuyerAccountId) ||
+                     !state.EconomicAccountItems.Any(account => account.Id == task.SellerAccountId)) ||
+                task.Action == SocietyAction.AssessTax &&
+                    (task.HouseholdId is null ||
+                     state.Society.Households.FirstOrDefault(home => home.Id == task.HouseholdId)?.EconomicAccountId is null ||
+                     !state.Society.Regions.Any(region => region.Id == task.RegionId && region.TreasuryAccountId is not null)) ||
+                task.Action == SocietyAction.Relief &&
+                    (task.HouseholdId is null ||
+                     state.Society.Households.FirstOrDefault(home => home.Id == task.HouseholdId)?.EconomicAccountId is null ||
+                     !state.Society.Regions.Any(region => region.Id == task.RegionId && region.TreasuryAccountId is not null)))
                 throw new InvalidOperationException($"社会任务数据无效：{task.Id}");
         if (state.Society.CompletedTaskIds.Distinct(StringComparer.Ordinal).Count() !=
             state.Society.CompletedTaskIds.Count)
@@ -596,6 +631,7 @@ public sealed class WorldTransactionEngine
                 assignment.ActorIds.Count == 0 ||
                 assignment.ActorIds.Distinct(StringComparer.Ordinal).Count() != assignment.ActorIds.Count ||
                 assignment.ActorIds.Any(actorId => !state.Society.People.Any(person => person.Id == actorId)) ||
+                assignment.RemainingTravelDays < 0 || assignment.AttemptCount < 0 ||
                 !Enum.IsDefined(assignment.Status))
                 throw new InvalidOperationException($"任务分派记录无效：{assignment.TaskId}");
         ids.Clear();
