@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'domain/core_game_repository.dart';
 import 'domain/valley_world_engine.dart';
+import 'domain/society_simulation.dart';
 
 class ValleyCampaignPage extends StatefulWidget {
   const ValleyCampaignPage({super.key, this.repository});
@@ -18,6 +19,8 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
   List<Map<String, Object?>> _events = [];
   bool _loading = true;
   bool _busy = false;
+  SocietyWorldState? _society;
+  String _societyMessage = '社会模拟尚未载入';
   String _message = '河谷州等待主事人物作出第一项决策。';
 
   @override
@@ -32,6 +35,16 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       final state = await _repository.loadValleyWorldState();
       final ledger = await _repository.loadValleyLedger();
       final events = await _repository.loadValleyEvents();
+      SocietyWorldState society;
+      try {
+        society = await _repository.loadSocietyWorldState();
+        if (society.people.isEmpty) {
+          society = _initialSociety();
+          await _repository.saveSocietyWorldState(society);
+        }
+      } catch (_) {
+        society = _initialSociety();
+      }
       if (!mounted) return;
       setState(() {
         _state = state;
@@ -76,7 +89,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     }
   }
 
-  String get _lesson {
+  SocietyWorldState _initialSociety() => const SocietyWorldState(\n    people: [\n      SocietyPerson(id: 'farmer_1', name: '田户·周', role: SocietyRole.farmer, skill: 2),\n      SocietyPerson(id: 'merchant_1', name: '行商·沈', role: SocietyRole.merchant, skill: 2),\n      SocietyPerson(id: 'carrier_1', name: '运夫·赵', role: SocietyRole.carrier),\n      SocietyPerson(id: 'official_1', name: '书吏·顾', role: SocietyRole.official),\n    ],\n    households: [\n      SocietyHousehold(id: 'house_a', regionId: 'river', population: 8, grain: 40, farmland: 6, taxRate: 10, ownerId: 'house_a'),\n      SocietyHousehold(id: 'house_b', regionId: 'river', population: 5, grain: 24, farmland: 3, taxRate: 15, ownerId: 'house_b'),\n    ],\n    regions: [\n      SocietyRegion(id: 'river', name: '河谷州', warehouse: 40, capacity: 180, market: 12, basePrice: 10, price: 10, demandBonus: 8),\n      SocietyRegion(id: 'harbor', name: '东港', warehouse: 20, capacity: 160, market: 5, basePrice: 14, price: 14, transportCost: 3, demandBonus: 16),\n    ],\n  );\n\n  Future<void> _scheduleSocietyTask(SocietyAction action, SocietyRole role, {String? householdId, String? targetRegionId, int amount = 5, int priority = 0, List<String> dependsOn = const []}) async {\n    final state = _society;\n    if (_busy || state == null) return;\n    final task = const SocietyTaskPlanner().assign(state: state, taskId: 'task-\u0024{state.day}-\u0024{action.name}-\u0024{state.tasks.length}', action: action, regionId: 'river', crew: {role: 1}, householdId: householdId, targetRegionId: targetRegionId, amount: amount);\n    if (task == null) { setState(() => _societyMessage = '没有符合岗位、精力要求的可用人物'); return; }\n    final queued = SocietyTask(id: task.id, action: task.action, actorIds: task.actorIds, regionId: task.regionId, householdId: task.householdId, targetRegionId: task.targetRegionId, amount: task.amount, priority: priority, dependsOn: dependsOn);\n    final updated = SocietyWorldState(day: state.day, people: state.people, households: state.households, regions: state.regions, tasks: [...state.tasks, queued], weatherSeed: state.weatherSeed, taxCost: state.taxCost, version: state.version);\n    try { await _repository.saveSocietyWorldState(updated); } catch (_) {}\n    if (mounted) setState(() { _society = updated; _societyMessage = '已排入任务：\u0024{queued.id}'; });\n  }\n\n  Future<void> _advanceSocietyDay() async {\n    final state = _society;\n    if (_busy || state == null) return;\n    setState(() => _busy = true);\n    try {\n      final result = await _repository.settleSocietyDay(settlementId: 'society-\u0024{state.day}-\u0024{DateTime.now().toUtc().microsecondsSinceEpoch}', initialState: state);\n      if (!mounted) return;\n      setState(() { _society = result.state; _societyMessage = result.summaries.isEmpty ? '本日无任务结算' : result.summaries.join('；'); });\n    } catch (error) {\n      if (mounted) setState(() => _societyMessage = '社会结算失败：\u0024error');\n    } finally { if (mounted) setState(() => _busy = false); }\n  }\n\n  String get _lesson {
     switch (_state?.tutorialStep ?? 0) {
       case 0:
         return '第一课：观察田间、仓廪、市场、官库与主事人物。';
@@ -201,7 +214,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     );
   }
 
-  Widget _metric(String label, String value) => Padding(
+  Widget _buildSocietyPanel() {\n    final state = _society;\n    if (state == null) return const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('社会模拟载入中')));\n    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [\n      const Text('河谷州社会运行面板', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),\n      Text('社会日 ${state.day} · ${state.season.name} · ${state.weather.name} · 人口 ${state.households.fold<int>(0, (sum, h) => sum + h.population)}'),\n      const Divider(),\n      const Text('独立人物'),\n      ...state.people.map((p) => ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('\u0024{p.name} · \u0024{p.role.name}'), subtitle: Text('技能 \u0024{p.skill} · 精力 \u0024{p.energy}/10 · 等级 \u0024{p.level} · 经验 \u0024{p.experience}'))),\n      const Divider(),\n      const Text('家庭与土地税册'),\n      ...state.households.map((h) => ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('\u0024{h.id} · \u0024{h.regionId} · 人口 \u0024{h.population}'), subtitle: Text('口粮 \u0024{h.grain} 石 · 耕地 \u0024{h.farmland} 亩 · 税率 \u0024{h.taxRate}% · 土地权属 \u0024{h.ownerId}'))),\n      const Divider(),\n      const Text('地区市场与财政'),\n      ...state.regions.map((r) => ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('\u0024{r.name} · 粮价 \u0024{r.price} 两/石'), subtitle: Text('仓廪 \u0024{r.warehouse}/\u0024{r.capacity} · 市场 \u0024{r.market} · 财政 \u0024{r.treasury} · 需求系数 \u0024{r.demandBonus}'))),\n      const Divider(),\n      const Text('任务队列'),\n      if (state.tasks.isEmpty) const Text('暂无待执行任务') else ...state.tasks.map((t) => Text('\u0024{t.id} · \u0024{t.action.name} · 人员 \u0024{t.actorIds.join(\",\")} · 优先级 \u0024{t.priority} · 前置 \u0024{t.dependsOn.join(\",\")}')) ,\n      Wrap(spacing: 8, runSpacing: 4, children: [\n        OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.harvest, SocietyRole.farmer, householdId: 'house_a', priority: 5), child: const Text('排入收获')),\n        OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.store, SocietyRole.farmer, householdId: 'house_a', priority: 4), child: const Text('排入入仓')),\n        OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.transport, SocietyRole.carrier, targetRegionId: 'harbor', amount: 10, priority: 3), child: const Text('排入运输')),\n        OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.trade, SocietyRole.merchant, amount: 8, priority: 2), child: const Text('排入贸易')),\n        OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.assessTax, SocietyRole.official, householdId: 'house_b', priority: 1), child: const Text('排入征税')),\n        OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.migrate, SocietyRole.official, householdId: 'house_b', targetRegionId: 'harbor', priority: 1), child: const Text('排入迁徙')),\n      ]),\n      const SizedBox(height: 8),\n      SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _advanceSocietyDay, child: const Text('推进社会运行一日'))),\n      Text(_societyMessage, style: const TextStyle(color: Colors.white70)),\n      const Text('说明：这是可操作的模拟面板；人口迁徙、家庭分化和土地转让规则已进入内核，具体政策与完整人口年龄结构仍在扩展。', style: TextStyle(color: Colors.white54, fontSize: 12)),\n    ])));\n  }\n\n  Widget _metric(String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
