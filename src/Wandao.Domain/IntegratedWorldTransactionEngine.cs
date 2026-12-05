@@ -309,7 +309,7 @@ public sealed class WorldTransactionEngine
         IReadOnlyList<DomainWorldIntent> intents,
         bool advanceDay = true)
     {
-        ArgumentNullException.ThrowIfNull(initial);
+        if (initial is null) throw new ArgumentNullException(nameof(initial));
         if (string.IsNullOrWhiteSpace(transactionId))
             throw new ArgumentException("世界事务编号不能为空", nameof(transactionId));
 
