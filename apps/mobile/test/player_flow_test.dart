@@ -7,6 +7,10 @@ void main() {
     await tester.pumpWidget(const WandaoApp());
 
     expect(find.text('万道长生'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('探索随机秘境'), 300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('探索随机秘境'), findsOneWidget);
 
     await tester.ensureVisible(find.text('探索随机秘境'));
