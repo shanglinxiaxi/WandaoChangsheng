@@ -638,7 +638,7 @@ class WorldTransactionEngine {
           }
           final personIndex = people.indexWhere((person) => person.id == intent.personId);
           if (personIndex < 0) throw StateError('技能配置人物不存在：${intent.personId}');
-          people[personIndex] = people[personIndex].allocateSkills(intent.skillAllocation);
+          people[personIndex] = people[personIndex].allocateSkills(intent.skillAllocation!);
           addEvent(intent, 'person_skills_allocated', '${people[personIndex].name} 的专项技能配置已更新');
           break;
 
