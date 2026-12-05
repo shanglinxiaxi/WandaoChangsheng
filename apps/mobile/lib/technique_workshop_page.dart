@@ -50,7 +50,7 @@ class _TechniqueWorkshopPageState extends State<TechniqueWorkshopPage> {
         return;
       }
       final player = characters.first;
-      final state = await _cultivation.load(player.id) ?? CultivationState(
+      var state = await _cultivation.load(player.id) ?? CultivationState(
         experience: player.experience,
         technique: const CultivationTechnique(
           id: 'starter-breathing-art',
@@ -65,6 +65,9 @@ class _TechniqueWorkshopPageState extends State<TechniqueWorkshopPage> {
           proficiency: 100,
         )],
       );
+      if (state.techniques.isEmpty && state.technique != null) {
+        state = state.copyWith(techniques: [state.technique!]);
+      }
       final materials = await _inventory.quantity('research_material');
       if (!mounted) return;
       setState(() {
