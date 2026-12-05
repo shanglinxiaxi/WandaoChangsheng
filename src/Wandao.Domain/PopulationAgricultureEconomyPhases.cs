@@ -170,7 +170,7 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
                 .Concat(healthUpdates.Values.Where(updated =>
                     !current.HealthItems.Any(record => record.HouseholdId == updated.HouseholdId)))
                 .ToArray()
-        });
+        }, healthEvents.AsReadOnly());
     }
 
     public IReadOnlyList<WorldEvent> Events(WorldTickContext context) =>
