@@ -399,6 +399,10 @@ void main() {
       () => const SocietySimulationEngine().settleDay(cyclic),
       throwsA(isA<StateError>()),
     );
+    expectLater(
+      repository.saveSocietyWorldState(cyclic),
+      throwsA(isA<StateError>()),
+    );
   });
 
   test('migration, household division and land transfer alter ownership and population distribution', () {
