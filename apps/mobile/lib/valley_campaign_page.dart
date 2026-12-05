@@ -116,15 +116,24 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
 
   SocietyWorldState _initialSociety(ValleyWorldState valley) => SocietyWorldState(day: valley.day, couplingVersion: SocietyValleyCoupler.currentCouplingVersion,
     people: [
-      SocietyPerson(id: 'farmer_1', name: '田户·周', role: SocietyRole.farmer, skill: 2),
-      SocietyPerson(id: 'merchant_1', name: '行商·沈', role: SocietyRole.merchant, skill: 2),
+      SocietyPerson(id: 'farmer_1', name: '田户·周', role: SocietyRole.farmer, skill: 2)
+          .allocateSkills({SocietySkill.agriculture.name: 3}),
+      SocietyPerson(id: 'merchant_1', name: '行商·沈', role: SocietyRole.merchant, skill: 2)
+          .allocateSkills({SocietySkill.commerce.name: 3}),
       SocietyPerson(id: 'merchant_2', name: '行商·陆', role: SocietyRole.merchant, skill: 3, regionId: 'harbor'),
       SocietyPerson(id: 'merchant_3', name: '行商·许', role: SocietyRole.merchant, skill: 1, regionId: 'harbor'),
-      SocietyPerson(id: 'carrier_1', name: '运夫·赵', role: SocietyRole.carrier),
+      SocietyPerson(id: 'carrier_1', name: '运夫·赵', role: SocietyRole.carrier)
+          .allocateSkills({SocietySkill.logistics.name: 3}),
       SocietyPerson(id: 'official_1', name: '书吏·顾', role: SocietyRole.official)
           .allocateSkills({SocietySkill.construction.name: 3, SocietySkill.governance.name: 2}),
       SocietyPerson(id: 'engineer_1', name: '工程吏·韩', role: SocietyRole.official)
           .allocateSkills({SocietySkill.engineering.name: 3, SocietySkill.governance.name: 2}),
+      SocietyPerson(id: 'doctor_1', name: '医者·白', role: SocietyRole.official)
+          .allocateSkills({SocietySkill.medicine.name: 3, SocietySkill.governance.name: 2}),
+      SocietyPerson(id: 'artisan_1', name: '匠人·梁', role: SocietyRole.official)
+          .allocateSkills({SocietySkill.craftsmanship.name: 3, SocietySkill.construction.name: 2}),
+      SocietyPerson(id: 'guard_1', name: '守备·陆', role: SocietyRole.official)
+          .allocateSkills({SocietySkill.fortification.name: 3, SocietySkill.tactics.name: 2}),
     ],
     households: [
       SocietyHousehold(id: 'house_a', regionId: 'river', population: 60, grain: 240, farmland: 3, taxRate: 10, lastHarvestDay: valley.lastHarvestDay, lastTaxDay: valley.lastTaxDay, ownerId: 'house_a', childCount: 18, adultCount: 36, elderCount: 6),
@@ -214,16 +223,40 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     if (_busy || state == null) return;
     setState(() => _busy = true);
     try {
-      final task = const SocietyTaskPlanner().assign(
-        state: state,
-        taskId: 'task-${state.day}-${action.name}-${state.tasks.length}',
-        action: action,
-        regionId: regionId,
-        crew: crewOverride ?? {role: 1},
-        householdId: householdId,
-        targetRegionId: targetRegionId,
-        amount: amount,
-      );
+      final taskId = 'task-${state.day}-${action.name}-${state.tasks.length}';
+      SocietyTask? task;
+      if (action == SocietyAction.trainSkill && trainingSkill != null) {
+        final candidates = state.people.where((person) =>
+            person.active && person.energy >= 2 && person.regionId == regionId).toList()
+          ..sort((a, b) {
+            final skillOrder = b.skillRank(trainingSkill).compareTo(a.skillRank(trainingSkill));
+            if (skillOrder != 0) return skillOrder;
+            final energyOrder = b.energy.compareTo(a.energy);
+            return energyOrder != 0 ? energyOrder : a.id.compareTo(b.id);
+          });
+        if (candidates.length >= 2) {
+          task = SocietyTask(
+            id: taskId,
+            action: action,
+            actorIds: [candidates.first.id, candidates.last.id],
+            regionId: regionId,
+            householdId: householdId,
+            targetRegionId: targetRegionId,
+            amount: amount,
+          );
+        }
+      } else {
+        task = const SocietyTaskPlanner().assign(
+          state: state,
+          taskId: taskId,
+          action: action,
+          regionId: regionId,
+          crew: crewOverride ?? {role: 1},
+          householdId: householdId,
+          targetRegionId: targetRegionId,
+          amount: amount,
+        );
+      }
       if (task == null) {
         if (mounted) setState(() => _societyMessage = '没有符合岗位、精力要求的可用人物');
         return;
@@ -790,10 +823,27 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
             SocietyAction.trainSkill,
             SocietyRole.official,
             priority: 6,
-            crewOverride: {SocietyRole.official: 1, SocietyRole.farmer: 1},
             trainingSkill: SocietySkill.agriculture,
           ),
           child: const Text('导师训练农学'),
+        ),
+        OutlinedButton(
+          onPressed: _busy ? null : () => _scheduleSocietyTask(
+            SocietyAction.trainSkill,
+            SocietyRole.official,
+            priority: 6,
+            trainingSkill: SocietySkill.construction,
+          ),
+          child: const Text('导师训练营造'),
+        ),
+        OutlinedButton(
+          onPressed: _busy ? null : () => _scheduleSocietyTask(
+            SocietyAction.trainSkill,
+            SocietyRole.official,
+            priority: 6,
+            trainingSkill: SocietySkill.medicine,
+          ),
+          child: const Text('导师训练医理'),
         ),
       ]),
       const SizedBox(height: 8),
