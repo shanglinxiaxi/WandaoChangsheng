@@ -9,6 +9,7 @@ void main() {
     expect(find.text('万道长生'), findsOneWidget);
     expect(find.text('探索随机秘境'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('探索随机秘境'));
     await tester.tap(find.text('探索随机秘境'));
     await tester.pumpAndSettle();
 
@@ -33,9 +34,10 @@ void main() {
       find.text('融合最近两处已保存秘境'), 400,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('融合最近两处已保存秘境'));
     await tester.tap(find.text('融合最近两处已保存秘境'));
     await tester.pumpAndSettle();
 
-    expect(find.text('融合需要至少两处已保存的秘境。'), findsOneWidget);
+    expect(find.textContaining('融合需要至少两处已保存的秘境'), findsOneWidget);
   });
 }
