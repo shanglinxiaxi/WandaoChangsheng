@@ -20,12 +20,16 @@ public sealed class PopulationAgricultureEconomyPhaseTests
             [], [], WeatherSeed: 17),
         Land: [new LandParcel("field", "river", Math.Max(1, farmland), 80, "home")]);
 
-    private sealed class NoOpPhase(string id, int order) : IWorldTickPhase<IntegratedWorldState>
+    private sealed class NoOpPhase(string id, int order) : IWorldSnapshotTickPhase<IntegratedWorldState>
     {
         public string PhaseId => id;
         public int Order => order;
         public IReadOnlyList<string> DependsOn => order == 0 ? [] : [IntegratedWorldKernel.RequiredTickPhaseIds[order - 1]];
-        public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) => candidate;
+        public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
+            Propose(candidate, context).Apply(candidate);
+        public IWorldTickProposal<IntegratedWorldState> Propose(
+            IntegratedWorldState snapshot, WorldTickContext context) =>
+            new WorldTickProposal<IntegratedWorldState>(current => current);
         public IReadOnlyList<WorldEvent> Events(WorldTickContext context) => [];
     }
 
@@ -199,12 +203,15 @@ public sealed class PopulationAgricultureEconomyPhaseTests
         Assert.Empty(kernel.EventLog);
     }
 
-    private sealed class FailingPhase : IWorldTickPhase<IntegratedWorldState>
+    private sealed class FailingPhase : IWorldSnapshotTickPhase<IntegratedWorldState>
     {
         public string PhaseId => "tasks";
         public int Order => 7;
         public IReadOnlyList<string> DependsOn => ["cultivation"];
         public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
+            Propose(candidate, context).Apply(candidate);
+        public IWorldTickProposal<IntegratedWorldState> Propose(
+            IntegratedWorldState snapshot, WorldTickContext context) =>
             throw new InvalidOperationException("deliberate phase failure");
         public IReadOnlyList<WorldEvent> Events(WorldTickContext context) => [];
     }
