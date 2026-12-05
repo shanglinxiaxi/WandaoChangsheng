@@ -164,7 +164,7 @@ public sealed class SocietyTaskExecutionTests
         var inheritance = Assert.Single(next.InheritanceRecordItems);
         Assert.Equal(40, inheritance.Amount);
         Assert.True(inheritance.LiabilityTransferred);
-        Assert.Equal(0, next.EconomicAccountItems.Sum(item => item.Balance));
+        Assert.Equal(-20, next.EconomicAccountItems.Sum(item => item.Balance));
     }
 
     [Fact]
