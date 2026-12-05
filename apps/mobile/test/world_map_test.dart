@@ -40,6 +40,23 @@ void main() {
     expect(quote.danger, 10);
   });
 
+  test('cross-region task route contract survives save and reload', () {
+    const task = SocietyTask(
+      id: 'shipment',
+      action: SocietyAction.transport,
+      actorIds: ['carrier'],
+      regionId: 'river',
+      targetRegionId: 'harbor',
+      amount: 12,
+      routeCost: 4,
+      routeToll: 2,
+      routeDanger: 15,
+      travelDays: 2,
+    );
+    final restored = SocietyTask.fromJson(task.toJson());
+    expect(restored.toJson(), task.toJson());
+  });
+
   test('disabled roads disconnect regions without inventing a path', () {
     const disconnected = WorldMapState(
       nodes: [
