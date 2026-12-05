@@ -38,7 +38,7 @@
 
 当前为 Android 开发原型，已具备人物/势力基础模型、SQLite 持久化、秘境规则原型和新手指南。河谷州垂直切片已接入可操作的社会运行面板，包含多人物、家庭、地区库存、市场、财政、季节天气、任务队列和跨地区运输等第一阶段规则。完整《史海长河·万朝纪元》尚未完成；订单簿与自动套利、个体人口生命周期、地块产权制度、任务自动改派/重试等仍在后续研发。当前世界时间原子事务、旧存档合并迁移和跨领域资源耦合在独立开发分支验证中，只有 CI 与测试通过并合并后才计入稳定主线。
 
-GitHub Actions：分析、测试、Android debug APK 构建与 artifact 上传通过，不代表真实设备安装验收。请查看 [Actions](https://github.com/shanglinxiaxi/WandaoChangsheng/actions) 获取最新构建状态。
+GitHub Actions 负责 Flutter 分析、测试、Android debug APK 构建与 artifact 上传；请查看 [Actions](https://github.com/shanglinxiaxi/WandaoChangsheng/actions) 获取当前结果。云端构建成功不代表真实设备安装验收。
 
 ## 主要文档
 
