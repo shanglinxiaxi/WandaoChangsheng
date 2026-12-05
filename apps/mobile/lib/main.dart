@@ -299,6 +299,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
             const SizedBox(height: 10),
             _journeyEntry(),
             const SizedBox(height: 10),
+            _historyCampaignEntry(),
+            const SizedBox(height: 10),
             _characterEntry(),
             const SizedBox(height: 10),
             _factionEntry(),
@@ -518,8 +520,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(book.title),
-                  subtitle: Text('${book.category}
-${book.gameUse}'),
+                  subtitle: Text('${book.category}\n${book.gameUse}'),
                   isThreeLine: true,
                 );
               }).toList(),
