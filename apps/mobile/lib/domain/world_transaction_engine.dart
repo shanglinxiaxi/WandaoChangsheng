@@ -1106,6 +1106,33 @@ class WorldAutoPlanner {
           contractor.availableLabor >= quote.minimumLabor &&
           quote.minimumSkills.entries.every((entry) =>
               (contractor.skills[entry.key.name] ?? 0) >= entry.value);
+      final selectedCrew = <SocietyPerson>[];
+      if (!delegated) {
+        final candidates = state.society.people.where((person) =>
+            person.regionId == region.id && person.active && person.energy >= 2).toList()
+          ..sort((a, b) {
+            final aScore = quote.minimumSkills.keys.fold<int>(
+              0, (sum, skill) => sum + a.skillRank(skill));
+            final bScore = quote.minimumSkills.keys.fold<int>(
+              0, (sum, skill) => sum + b.skillRank(skill));
+            return bScore.compareTo(aScore);
+          });
+        final remaining = <SocietySkill, int>{
+          for (final entry in quote.minimumSkills.entries) entry.key: entry.value,
+        };
+        for (final candidate in candidates) {
+          if (selectedCrew.length >= quote.minimumLabor) break;
+          selectedCrew.add(candidate);
+          for (final skill in remaining.keys.toList()) {
+            remaining[skill] = (remaining[skill]! - candidate.skillRank(skill)).clamp(0, 100);
+          }
+        }
+        final skillsSatisfied = remaining.values.every((value) => value == 0);
+        if (!skillsSatisfied || selectedCrew.length < quote.minimumLabor ||
+            (workforce != null && workforce.availableLabor < quote.minimumLabor)) {
+          continue;
+        }
+      }
       final id = 'plan:${region.id}:${suggested.name}:${state.society.day}';
       proposals.add(WorldPlanProposal(
         id: id,
@@ -1124,12 +1151,9 @@ class WorldAutoPlanner {
           contractorSkills: delegated ? contractor!.skills : const {},
           contractorLabor: delegated ? contractor!.availableLabor : 0,
           authorized: true,
-          actorIds: delegated ? const [] : const [],
+          actorIds: selectedCrew.map((person) => person.id).toList(),
         ),
       ));
-      if (workforce != null && workforce.availableLabor < quote.minimumLabor && !delegated) {
-        proposals.removeLast();
-      }
     }
     return List.unmodifiable(proposals);
   }
