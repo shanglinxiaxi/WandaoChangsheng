@@ -61,6 +61,26 @@ public interface IWorldIntentHandler<TState>
 /// A phase calculates a new candidate snapshot. It never commits or writes to the live kernel.
 /// Dependencies are phase IDs; ordering is deterministic.
 /// </summary>
+public interface IWorldTickProposal<TState>
+{
+    TState Apply(TState candidate);
+}
+
+public sealed record WorldTickProposal<TState>(Func<TState, TState> ApplyChange)
+    : IWorldTickProposal<TState>
+{
+    public TState Apply(TState candidate) => ApplyChange(candidate);
+}
+
+/// <summary>
+/// Snapshot-only phase contract: proposal calculation receives an immutable baseline snapshot;
+/// the resulting local proposal is later applied by the coordinator to the shared candidate.
+/// </summary>
+public interface IWorldSnapshotTickPhase<TState> : IWorldTickPhase<TState>
+{
+    IWorldTickProposal<TState> Propose(TState worldSnapshot, WorldTickContext context);
+}
+
 public interface IWorldTickPhase<TState>
 {
     string PhaseId { get; }
@@ -161,10 +181,21 @@ public sealed class WorldTransactionCoordinator<TState>
                 {
                     var pendingEvents = new List<WorldEvent>();
                     var current = candidate;
+                    var snapshotOnly = candidate.DeepClone();
+                    var proposals = new Dictionary<string, IWorldTickProposal<TState>>(StringComparer.Ordinal);
+                    foreach (var phase in ordered.OfType<IWorldSnapshotTickPhase<TState>>())
+                    {
+                        var proposal = phase.Propose(snapshotOnly.DeepClone(), context)
+                            ?? throw new InvalidOperationException("WorldTick 阶段返回了空提案：" + phase.PhaseId);
+                        proposals.Add(phase.PhaseId, proposal);
+                    }
+
                     foreach (var phase in ordered)
                     {
-                        current = phase.Execute(current, context)
-                            ?? throw new InvalidOperationException("WorldTick 阶段返回了空状态：" + phase.PhaseId);
+                        current = proposals.TryGetValue(phase.PhaseId, out var proposal)
+                            ? proposal.Apply(current)
+                            : phase.Execute(current, context);
+                        current ??= throw new InvalidOperationException("WorldTick 阶段返回了空状态：" + phase.PhaseId);
                         var violations = current.ValidateInvariants();
                         if (violations.Count > 0)
                             throw new InvalidOperationException(
