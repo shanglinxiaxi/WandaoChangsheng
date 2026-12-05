@@ -387,6 +387,8 @@ void main() {
     expect(state.society.regions.single.treasury, initialTreasury + fiscalDelta);
     expect(fiscalDelta, -4);
     expect(state.economy.fiscalEntries.any((entry) => entry.category == 'building_upkeep'), isTrue);
+    expect(state.society.households.single.population, greaterThan(20));
+    expect(state.society.households.single.grain, lessThan(10000));
     expect(state.society.households.single.population,
         state.society.households.single.childCount +
         state.society.households.single.adultCount +
