@@ -18,13 +18,20 @@ void main() {
     await tester.tap(find.text('保留秘境'));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('世界档案（1）'), 400,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('世界档案（1）'), findsOneWidget);
     expect(find.textContaining('秘境已纳入世界档案'), findsOneWidget);
   });
 
   testWidgets('fusion requires two archived worlds', (tester) async {
     await tester.pumpWidget(const WandaoApp());
-    await tester.ensureVisible(find.text('融合最近两处已保存秘境'));
+    await tester.scrollUntilVisible(
+      find.text('融合最近两处已保存秘境'), 400,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('融合最近两处已保存秘境'));
     await tester.pumpAndSettle();
 
