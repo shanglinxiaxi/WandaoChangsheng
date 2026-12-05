@@ -1072,8 +1072,9 @@ class WorldTransactionEngine {
           break;
 
         case WorldIntentType.commissionConstruction:
-          var project = projects.where((item) => item.id == intent.projectId).firstOrNull;
-          if (project == null) throw StateError('待验收工程不存在');
+          final foundProject = projects.where((item) => item.id == intent.projectId).firstOrNull;
+          if (foundProject == null) throw StateError('待验收工程不存在');
+          var project = foundProject;
           if (project.regionId != intent.regionId) throw StateError('验收人员不在工程所属地区');
           if (crew.isEmpty || crew.any((person) => !person.active || person.energy < 1)) {
             throw StateError('竣工验收需要精力充足的现场验收人员');
@@ -1089,17 +1090,21 @@ class WorldTransactionEngine {
               rectificationRequired: true,
             );
             replaceProject(project);
+            final defaultedContractorId = project.contractorId;
+            if (defaultedContractorId == null) {
+              throw StateError('委托工程缺少承包方编号，不能登记违约赔偿');
+            }
             if (!economy.contractPenalties.any((item) => item.projectId == project.id)) {
               economy = economy.copyWith(contractPenalties: [
                 ...economy.contractPenalties,
                 WorldContractPenalty(
                   id: 'construction-penalty:${project.id}',
-                  projectId: project.id, contractorId: project.contractorId!,
+                  projectId: project.id, contractorId: defaultedContractorId,
                   regionId: project.regionId, amount: penaltyAmount,
                   dueDay: society.day + 30,
                 ),
               ]);
-              final contractorIndex = contractors.indexWhere((item) => item.id == project.contractorId);
+              final contractorIndex = contractors.indexWhere((item) => item.id == defaultedContractorId);
               if (contractorIndex >= 0) {
                 contractors[contractorIndex] = contractors[contractorIndex].copyWith(
                   reputation: contractors[contractorIndex].reputation - 10,
@@ -1509,13 +1514,14 @@ class WorldTransactionEngine {
           penaltyAmount: penaltyAmount,
           rectificationRequired: project.qualityScore < 70,
         );
-        if (project.contractorId != null &&
+        final defaultedContractorId = project.contractorId;
+        if (defaultedContractorId != null &&
             !economy.contractPenalties.any((item) => item.projectId == project.id)) {
           economy = economy.copyWith(contractPenalties: [
             ...economy.contractPenalties,
             WorldContractPenalty(
               id: 'construction-penalty:${project.id}',
-              projectId: project.id, contractorId: project.contractorId!,
+              projectId: project.id, contractorId: defaultedContractorId,
               regionId: project.regionId, amount: penaltyAmount,
               dueDay: societyAfter.day + 30,
             ),
