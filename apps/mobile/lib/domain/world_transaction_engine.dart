@@ -1,0 +1,1158 @@
+import 'society_construction.dart';
+import 'society_simulation.dart';
+
+enum WorldLandUse {
+  farmland,
+  residential,
+  market,
+  industry,
+  education,
+  healthcare,
+  defense,
+  constructionSite,
+  wilderness,
+}
+
+enum WorldLandTitle { private, communal, crown }
+
+enum WorldIntentType {
+  startConstruction,
+  advanceConstruction,
+  commissionConstruction,
+  repairBuilding,
+  upgradeBuilding,
+  transferLand,
+  changeLandUse,
+}
+
+class WorldLandParcel {
+  const WorldLandParcel({
+    required this.id,
+    required this.regionId,
+    required this.area,
+    required this.quality,
+    required this.ownerId,
+    this.use = WorldLandUse.farmland,
+    this.title = WorldLandTitle.private,
+    this.irrigation = 0,
+    this.reservedByProjectId,
+  });
+
+  final String id;
+  final String regionId;
+  final int area;
+  final int quality;
+  final String ownerId;
+  final WorldLandUse use;
+  final WorldLandTitle title;
+  final int irrigation;
+  final String? reservedByProjectId;
+
+  WorldLandParcel copyWith({
+    String? ownerId,
+    WorldLandUse? use,
+    int? irrigation,
+    String? reservedByProjectId,
+    bool clearReservation = false,
+  }) => WorldLandParcel(
+    id: id,
+    regionId: regionId,
+    area: area,
+    quality: quality,
+    ownerId: ownerId ?? this.ownerId,
+    use: use ?? this.use,
+    title: title,
+    irrigation: irrigation ?? this.irrigation,
+    reservedByProjectId: clearReservation ? null : (reservedByProjectId ?? this.reservedByProjectId),
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id, 'regionId': regionId, 'area': area, 'quality': quality,
+    'ownerId': ownerId, 'use': use.name, 'title': title.name,
+    'irrigation': irrigation, 'reservedByProjectId': reservedByProjectId,
+  };
+
+  factory WorldLandParcel.fromJson(Map<String, dynamic> json) => WorldLandParcel(
+    id: json['id'] as String,
+    regionId: json['regionId'] as String,
+    area: json['area'] as int,
+    quality: json['quality'] as int,
+    ownerId: json['ownerId'] as String,
+    use: WorldLandUse.values.byName(json['use'] as String? ?? 'farmland'),
+    title: WorldLandTitle.values.byName(json['title'] as String? ?? 'private'),
+    irrigation: json['irrigation'] as int? ?? 0,
+    reservedByProjectId: json['reservedByProjectId'] as String?,
+  );
+}
+
+class WorldResourceStock {
+  const WorldResourceStock({
+    required this.regionId,
+    this.items = const <String, int>{},
+  });
+
+  final String regionId;
+  final Map<String, int> items;
+
+  WorldResourceStock copyWith({Map<String, int>? items}) =>
+      WorldResourceStock(regionId: regionId, items: items ?? this.items);
+
+  Map<String, Object?> toJson() => {'regionId': regionId, 'items': items};
+
+  factory WorldResourceStock.fromJson(Map<String, dynamic> json) =>
+      WorldResourceStock(
+        regionId: json['regionId'] as String,
+        items: Map<String, int>.from(json['items'] as Map? ?? const {}),
+      );
+}
+
+class WorldHealthRecord {
+  const WorldHealthRecord({
+    required this.householdId,
+    this.diseaseBurden = 10,
+    this.sanitation = 50,
+    this.nutrition = 60,
+    this.lastOutbreakDay = 0,
+  });
+
+  final String householdId;
+  final int diseaseBurden;
+  final int sanitation;
+  final int nutrition;
+  final int lastOutbreakDay;
+
+  WorldHealthRecord copyWith({
+    int? diseaseBurden,
+    int? sanitation,
+    int? nutrition,
+    int? lastOutbreakDay,
+  }) => WorldHealthRecord(
+    householdId: householdId,
+    diseaseBurden: diseaseBurden ?? this.diseaseBurden,
+    sanitation: sanitation ?? this.sanitation,
+    nutrition: nutrition ?? this.nutrition,
+    lastOutbreakDay: lastOutbreakDay ?? this.lastOutbreakDay,
+  );
+
+  Map<String, Object?> toJson() => {
+    'householdId': householdId, 'diseaseBurden': diseaseBurden,
+    'sanitation': sanitation, 'nutrition': nutrition,
+    'lastOutbreakDay': lastOutbreakDay,
+  };
+
+  factory WorldHealthRecord.fromJson(Map<String, dynamic> json) =>
+      WorldHealthRecord(
+        householdId: json['householdId'] as String,
+        diseaseBurden: json['diseaseBurden'] as int? ?? 10,
+        sanitation: json['sanitation'] as int? ?? 50,
+        nutrition: json['nutrition'] as int? ?? 60,
+        lastOutbreakDay: json['lastOutbreakDay'] as int? ?? 0,
+      );
+}
+
+class WorldContractor {
+  const WorldContractor({
+    required this.id,
+    required this.regionId,
+    required this.name,
+    required this.skills,
+    required this.availableLabor,
+    this.reputation = 50,
+    this.active = true,
+  });
+
+  final String id;
+  final String regionId;
+  final String name;
+  final Map<String, int> skills;
+  final int availableLabor;
+  final int reputation;
+  final bool active;
+
+  Map<String, Object?> toJson() => {
+    'id': id, 'regionId': regionId, 'name': name, 'skills': skills,
+    'availableLabor': availableLabor, 'reputation': reputation, 'active': active,
+  };
+
+  factory WorldContractor.fromJson(Map<String, dynamic> json) =>
+      WorldContractor(
+        id: json['id'] as String,
+        regionId: json['regionId'] as String,
+        name: json['name'] as String,
+        skills: Map<String, int>.from(json['skills'] as Map? ?? const {}),
+        availableLabor: json['availableLabor'] as int? ?? 0,
+        reputation: json['reputation'] as int? ?? 50,
+        active: json['active'] as bool? ?? true,
+      );
+}
+
+class WorldEventRecord {
+  const WorldEventRecord({
+    required this.id,
+    required this.day,
+    required this.type,
+    required this.summary,
+    this.subjectId,
+  });
+
+  final String id;
+  final int day;
+  final String type;
+  final String summary;
+  final String? subjectId;
+
+  Map<String, Object?> toJson() => {
+    'id': id, 'day': day, 'type': type, 'summary': summary, 'subjectId': subjectId,
+  };
+
+  factory WorldEventRecord.fromJson(Map<String, dynamic> json) =>
+      WorldEventRecord(
+        id: json['id'] as String,
+        day: json['day'] as int,
+        type: json['type'] as String,
+        summary: json['summary'] as String,
+        subjectId: json['subjectId'] as String?,
+      );
+}
+
+class IntegratedWorldState {
+  const IntegratedWorldState({
+    required this.society,
+    this.land = const [],
+    this.buildings = const [],
+    this.projects = const [],
+    this.stocks = const [],
+    this.health = const [],
+    this.contractors = const [],
+    this.events = const [],
+    this.schemaVersion = 1,
+  });
+
+  final SocietyWorldState society;
+  final List<WorldLandParcel> land;
+  final List<SocietyBuilding> buildings;
+  final List<SocietyConstructionProject> projects;
+  final List<WorldResourceStock> stocks;
+  final List<WorldHealthRecord> health;
+  final List<WorldContractor> contractors;
+  final List<WorldEventRecord> events;
+  final int schemaVersion;
+
+  Map<String, Object?> toJson() => {
+    'schemaVersion': schemaVersion,
+    'society': society.toJson(),
+    'land': land.map((item) => item.toJson()).toList(),
+    'buildings': buildings.map((item) => item.toJson()).toList(),
+    'projects': projects.map((item) => item.toJson()).toList(),
+    'stocks': stocks.map((item) => item.toJson()).toList(),
+    'health': health.map((item) => item.toJson()).toList(),
+    'contractors': contractors.map((item) => item.toJson()).toList(),
+    'events': events.map((item) => item.toJson()).toList(),
+  };
+
+  factory IntegratedWorldState.fromJson(Map<String, dynamic> json) =>
+      IntegratedWorldState(
+        schemaVersion: json['schemaVersion'] as int? ?? 1,
+        society: SocietyWorldState.fromJson(
+          json['society'] as Map<String, dynamic>? ?? const {},
+        ),
+        land: (json['land'] as List? ?? const [])
+            .map((item) => WorldLandParcel.fromJson(item as Map<String, dynamic>))
+            .toList(),
+        buildings: (json['buildings'] as List? ?? const [])
+            .map((item) => SocietyBuilding.fromJson(item as Map<String, dynamic>))
+            .toList(),
+        projects: (json['projects'] as List? ?? const [])
+            .map((item) => SocietyConstructionProject.fromJson(item as Map<String, dynamic>))
+            .toList(),
+        stocks: (json['stocks'] as List? ?? const [])
+            .map((item) => WorldResourceStock.fromJson(item as Map<String, dynamic>))
+            .toList(),
+        health: (json['health'] as List? ?? const [])
+            .map((item) => WorldHealthRecord.fromJson(item as Map<String, dynamic>))
+            .toList(),
+        contractors: (json['contractors'] as List? ?? const [])
+            .map((item) => WorldContractor.fromJson(item as Map<String, dynamic>))
+            .toList(),
+        events: (json['events'] as List? ?? const [])
+            .map((item) => WorldEventRecord.fromJson(item as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+class WorldIntent {
+  const WorldIntent({
+    required this.id,
+    required this.type,
+    required this.regionId,
+    this.requesterId = 'player',
+    this.actorIds = const [],
+    this.projectId,
+    this.buildingId,
+    this.parcelId,
+    this.buildingType,
+    this.targetOwnerId,
+    this.landUse,
+    this.delegated = false,
+    this.contractorId,
+    this.contractorSkills = const {},
+    this.contractorLabor = 0,
+    this.authorized = false,
+    this.amount = 1,
+  });
+
+  final String id;
+  final WorldIntentType type;
+  final String regionId;
+  final String requesterId;
+  final List<String> actorIds;
+  final String? projectId;
+  final String? buildingId;
+  final String? parcelId;
+  final SocietyBuildingType? buildingType;
+  final String? targetOwnerId;
+  final WorldLandUse? landUse;
+  final bool delegated;
+  final String? contractorId;
+  final Map<String, int> contractorSkills;
+  final int contractorLabor;
+  final bool authorized;
+  final int amount;
+}
+
+class WorldPlanProposal {
+  const WorldPlanProposal({
+    required this.id,
+    required this.intent,
+    required this.rationale,
+    required this.requiresApproval,
+  });
+
+  final String id;
+  final WorldIntent intent;
+  final String rationale;
+  final bool requiresApproval;
+}
+
+class WorldLaborSnapshot {
+  const WorldLaborSnapshot({
+    required this.regionId,
+    required this.totalAdults,
+    required this.availableLabor,
+    required this.buildingDemand,
+    required this.diseaseLoss,
+  });
+
+  final String regionId;
+  final int totalAdults;
+  final int availableLabor;
+  final int buildingDemand;
+  final int diseaseLoss;
+}
+
+class WorldTransactionResult {
+  const WorldTransactionResult({
+    required this.state,
+    required this.summaries,
+  });
+
+  final IntegratedWorldState state;
+  final List<String> summaries;
+}
+
+class WorldTransactionEngine {
+  const WorldTransactionEngine();
+
+  static const _construction = SocietyConstructionEngine();
+
+  SocietySkill? _skillByName(String name) {
+    for (final skill in SocietySkill.values) {
+      if (skill.name == name) return skill;
+    }
+    return null;
+  }
+
+  Map<SocietySkill, int> _skillTotals(
+    List<SocietyPerson> people,
+    List<String> actorIds,
+  ) {
+    final totals = <SocietySkill, int>{};
+    for (final id in actorIds) {
+      final person = people.where((item) => item.id == id).firstOrNull;
+      if (person == null || !person.active) throw StateError('建设参与者不可用：$id');
+      for (final skill in SocietySkill.values) {
+        totals[skill] = (totals[skill] ?? 0) + person.skillRank(skill);
+      }
+    }
+    return totals;
+  }
+
+  void _validate(IntegratedWorldState state) {
+    const SocietyTaskGraph().validate(state.society);
+    final ids = <String>{};
+    for (final parcel in state.land) {
+      if (!ids.add(parcel.id)) throw StateError('地块编号重复：${parcel.id}');
+      if (parcel.area <= 0 || parcel.quality < 0 || parcel.quality > 100 ||
+          parcel.irrigation < 0 || parcel.irrigation > 100) {
+        throw StateError('地块参数越界：${parcel.id}');
+      }
+    }
+    ids.clear();
+    for (final building in state.buildings) {
+      if (!ids.add(building.id)) throw StateError('建筑编号重复：${building.id}');
+      if (building.level <= 0 || building.condition < 0 || building.condition > 100) {
+        throw StateError('建筑状态越界：${building.id}');
+      }
+    }
+    ids.clear();
+    for (final project in state.projects) {
+      if (!ids.add(project.id)) throw StateError('建设项目编号重复：${project.id}');
+      if (project.progress < 0 || project.progress > 100) {
+        throw StateError('建设进度越界：${project.id}');
+      }
+    }
+    for (final stock in state.stocks) {
+      if (stock.items.values.any((amount) => amount < 0)) {
+        throw StateError('地区材料库存不能为负：${stock.regionId}');
+      }
+    }
+  }
+
+  IntegratedWorldState _syncLand(IntegratedWorldState state) {
+    if (state.land.isEmpty) return state;
+    final homes = state.society.households.map((home) {
+      final owned = state.land.where((parcel) =>
+          parcel.ownerId == home.id && parcel.regionId == home.regionId).toList();
+      if (owned.isEmpty) {
+        return home.copyWith(
+          farmland: 0,
+          cultivatedArea: 0,
+          hasLandRight: false,
+          landQuality: 50,
+        );
+      }
+      final farm = owned.where((parcel) => parcel.use == WorldLandUse.farmland).toList();
+      final farmArea = farm.fold<int>(0, (sum, parcel) => sum + parcel.area);
+      final weightedQuality = farmArea == 0
+          ? 50
+          : farm.fold<int>(0, (sum, parcel) => sum + parcel.area * parcel.quality) ~/ farmArea;
+      return home.copyWith(
+        farmland: farmArea,
+        cultivatedArea: farmArea,
+        landQuality: weightedQuality,
+        hasLandRight: true,
+      );
+    }).toList();
+    return IntegratedWorldState(
+      society: SocietyWorldState(
+        day: state.society.day,
+        people: state.society.people,
+        households: homes,
+        regions: state.society.regions,
+        tasks: state.society.tasks,
+        completedTaskIds: state.society.completedTaskIds,
+        weatherSeed: state.society.weatherSeed,
+        taxCost: state.society.taxCost,
+        version: state.society.version,
+        couplingVersion: state.society.couplingVersion,
+      ),
+      land: state.land,
+      buildings: state.buildings,
+      projects: state.projects,
+      stocks: state.stocks,
+      health: state.health,
+      contractors: state.contractors,
+      events: state.events,
+      schemaVersion: state.schemaVersion,
+    );
+  }
+
+  WorldTransactionResult execute({
+    required IntegratedWorldState initial,
+    required String transactionId,
+    required List<WorldIntent> intents,
+    bool advanceDay = true,
+  }) {
+    if (transactionId.trim().isEmpty) throw ArgumentError('世界事务编号不能为空');
+    _validate(initial);
+    final intentIds = <String>{};
+    for (final intent in intents) {
+      if (!intentIds.add(intent.id)) throw StateError('事务内意图编号重复：${intent.id}');
+    }
+
+    var working = _syncLand(initial);
+    var society = working.society;
+    final people = society.people.toList();
+    final regions = society.regions.toList();
+    final parcels = working.land.toList();
+    final buildings = working.buildings.toList();
+    final projects = working.projects.toList();
+    final stocks = working.stocks.toList();
+    final events = working.events.toList();
+    final summaries = <String>[];
+
+    SocietyRegion regionById(String id) =>
+        regions.firstWhere((region) => region.id == id, orElse: () => throw StateError('地区不存在：$id'));
+    WorldLandParcel parcelById(String? id) =>
+        parcels.firstWhere((parcel) => parcel.id == id, orElse: () => throw StateError('地块不存在：$id'));
+    WorldResourceStock stockByRegion(String id) {
+      final index = stocks.indexWhere((stock) => stock.regionId == id);
+      if (index < 0) throw StateError('地区材料库存未初始化：$id');
+      return stocks[index];
+    }
+    void replaceRegion(SocietyRegion updated) {
+      final index = regions.indexWhere((item) => item.id == updated.id);
+      regions[index] = updated;
+    }
+    void replaceParcel(WorldLandParcel updated) {
+      final index = parcels.indexWhere((item) => item.id == updated.id);
+      parcels[index] = updated;
+    }
+    void replaceStock(WorldResourceStock updated) {
+      final index = stocks.indexWhere((item) => item.regionId == updated.regionId);
+      stocks[index] = updated;
+    }
+    void replaceProject(SocietyConstructionProject updated) {
+      final index = projects.indexWhere((item) => item.id == updated.id);
+      projects[index] = updated;
+    }
+    void replaceBuilding(SocietyBuilding updated) {
+      final index = buildings.indexWhere((item) => item.id == updated.id);
+      buildings[index] = updated;
+    }
+    void addEvent(WorldIntent intent, String type, String summary) {
+      events.add(WorldEventRecord(
+        id: '$transactionId:${intent.id}',
+        day: society.day,
+        type: type,
+        summary: summary,
+        subjectId: intent.projectId ?? intent.buildingId ?? intent.parcelId,
+      ));
+      summaries.add(summary);
+    }
+
+    for (final intent in intents) {
+      final region = regionById(intent.regionId);
+      final crew = intent.actorIds.map((id) =>
+          people.firstWhere((person) => person.id == id, orElse: () => throw StateError('人物不存在：$id'))).toList();
+      final crewSkills = _skillTotals(people, intent.actorIds);
+      switch (intent.type) {
+        case WorldIntentType.startConstruction:
+          if (intent.projectId == null || intent.buildingType == null || intent.parcelId == null) {
+            throw StateError('建设申请缺少项目、建筑类型或地块编号');
+          }
+          if (projects.any((project) => project.id == intent.projectId) ||
+              buildings.any((building) => building.id == intent.projectId)) {
+            throw StateError('建设项目编号已存在：${intent.projectId}');
+          }
+          final parcel = parcelById(intent.parcelId);
+          if (parcel.regionId != intent.regionId) throw StateError('建设地块不属于目标地区');
+          final landRight = parcel.ownerId == intent.requesterId ||
+              (parcel.title != WorldLandTitle.private && intent.authorized);
+          if (!landRight) throw StateError('土地权属或授权不足');
+          if (parcel.reservedByProjectId != null ||
+              parcel.use == WorldLandUse.constructionSite ||
+              parcel.use == WorldLandUse.defense ||
+              parcel.use == WorldLandUse.education ||
+              parcel.use == WorldLandUse.healthcare) {
+            throw StateError('地块用途或占用状态不允许开工');
+          }
+          final contractor = intent.delegated
+              ? working.contractors.where((item) => item.id == intent.contractorId && item.active).firstOrNull
+              : null;
+          if (intent.delegated && contractor == null) throw StateError('委托承包方不存在或不可用');
+          if (intent.delegated && contractor!.regionId != intent.regionId) {
+            throw StateError('承包方不在目标地区，尚无跨地区施工合同');
+          }
+          if (intent.delegated && contractor!.availableLabor < _construction.quote(intent.buildingType!).minimumLabor) {
+            throw StateError('承包方可用劳动力不足');
+          }
+          final contractorSkills = <SocietySkill, int>{};
+          if (contractor != null) {
+            for (final entry in contractor.skills.entries) {
+              final skill = _skillByName(entry.key);
+              if (skill != null) contractorSkills[skill] = entry.value;
+            }
+          }
+          final stock = stockByRegion(intent.regionId);
+          final population = society.households.where((home) => home.regionId == intent.regionId)
+              .fold<int>(0, (sum, home) => sum + home.population);
+          final context = SocietyConstructionContext(
+            regionId: intent.regionId,
+            population: population,
+            availableLabor: intent.delegated ? contractor!.availableLabor : crew.where((person) => person.energy >= 2).length,
+            treasury: region.treasury,
+            materials: stock.items,
+            skills: intent.delegated ? contractorSkills : crewSkills,
+            buildings: buildings,
+            order: region.order,
+            hasLandRight: landRight,
+            officialAuthorization: intent.authorized,
+          );
+          final quote = _construction.quote(intent.buildingType!);
+          if (parcel.area < quote.minimumLabor ~/ 3) throw StateError('地块面积不足以容纳该建筑');
+          final result = _construction.start(
+            projectId: intent.projectId!,
+            type: intent.buildingType!,
+            context: context,
+            delegated: intent.delegated,
+            contractorSkills: contractorSkills,
+          );
+          replaceRegion(region.copyWith(treasury: result.treasuryAfter));
+          replaceStock(stock.copyWith(items: result.materialsAfter));
+          projects.add(result.project.copyWith(
+            landParcelId: parcel.id,
+            contractorId: contractor?.id,
+          ));
+          replaceParcel(parcel.copyWith(
+            use: WorldLandUse.constructionSite,
+            reservedByProjectId: intent.projectId,
+          ));
+          addEvent(intent, 'construction_started', result.message);
+          break;
+
+        case WorldIntentType.advanceConstruction:
+          final project = projects.where((item) => item.id == intent.projectId).firstOrNull;
+          if (project == null) throw StateError('建设项目不存在：${intent.projectId}');
+          final contractor = project.delegated
+              ? working.contractors.where((item) => item.id == project.contractorId && item.active).firstOrNull
+              : null;
+          if (project.delegated && contractor == null) throw StateError('承包方已不可用，工程暂停');
+          final workerSkills = project.delegated
+              ? {for (final skill in SocietySkill.values) skill: contractor!.skills[skill.name] ?? 0}
+              : crewSkills;
+          final labor = project.delegated ? contractor!.availableLabor : crew.where((person) => person.energy >= 2).length;
+          final advanced = _construction.advance(
+            project,
+            availableLabor: labor,
+            workerSkills: workerSkills,
+          );
+          replaceProject(advanced);
+          if (!project.delegated) {
+            for (final worker in crew) {
+              final index = people.indexWhere((person) => person.id == worker.id);
+              people[index] = worker.copyWith(
+                energy: worker.energy - 1,
+                experience: worker.experience + 1,
+                workload: worker.workload + 1,
+              );
+            }
+          }
+          addEvent(intent, 'construction_progress', '工程 ${project.id} 进度达到 ${advanced.progress}%');
+          break;
+
+        case WorldIntentType.commissionConstruction:
+          final project = projects.where((item) => item.id == intent.projectId).firstOrNull;
+          if (project == null) throw StateError('待验收工程不存在');
+          final commissioned = _construction.commission(project, inspectorSkills: crewSkills);
+          buildings.add(commissioned);
+          projects.removeWhere((item) => item.id == project.id);
+          if (project.landParcelId != null) {
+            final parcel = parcelById(project.landParcelId);
+            replaceParcel(parcel.copyWith(
+              use: _landUseFor(project.type),
+              clearReservation: true,
+            ));
+          }
+          final currentRegion = regionById(project.regionId);
+          final effect = _commissionEffect(project.type, currentRegion);
+          replaceRegion(effect);
+          addEvent(intent, 'building_commissioned', '建筑 ${commissioned.id} 已验收并投入使用');
+          break;
+
+        case WorldIntentType.repairBuilding:
+          final building = buildings.where((item) => item.id == intent.buildingId).firstOrNull;
+          if (building == null) throw StateError('待修缮建筑不存在');
+          final stock = stockByRegion(intent.regionId);
+          final result = _construction.repair(
+            building,
+            repairSkill: crewSkills[SocietySkill.construction] ?? 0,
+            materials: stock.items,
+            treasury: region.treasury,
+          );
+          replaceBuilding(result.building);
+          replaceStock(stock.copyWith(items: result.materialsAfter));
+          replaceRegion(region.copyWith(treasury: result.treasuryAfter));
+          addEvent(intent, 'building_repaired', '建筑 ${building.id} 修缮完成，状态恢复至 ${result.building.condition}%');
+          break;
+
+        case WorldIntentType.upgradeBuilding:
+          final building = buildings.where((item) => item.id == intent.buildingId).firstOrNull;
+          if (building == null) throw StateError('待升级建筑不存在');
+          final stock = stockByRegion(intent.regionId);
+          final result = _construction.upgrade(
+            building,
+            availableLabor: crew.where((person) => person.energy >= 2).length,
+            constructionSkill: crewSkills[SocietySkill.construction] ?? 0,
+            treasury: region.treasury,
+            materials: stock.items,
+          );
+          replaceBuilding(result.building);
+          replaceStock(stock.copyWith(items: result.materialsAfter));
+          replaceRegion(region.copyWith(treasury: result.treasuryAfter));
+          addEvent(intent, 'building_upgraded', '建筑 ${building.id} 已升级至 ${result.building.level}级');
+          break;
+
+        case WorldIntentType.transferLand:
+          if (intent.parcelId == null || intent.targetOwnerId == null || intent.targetOwnerId!.trim().isEmpty) {
+            throw StateError('土地转让缺少地块或受让人');
+          }
+          final parcel = parcelById(intent.parcelId);
+          if (parcel.ownerId != intent.requesterId || parcel.title != WorldLandTitle.private) {
+            throw StateError('只有登记权利人可以转让私人土地');
+          }
+          if (parcel.reservedByProjectId != null) throw StateError('建设中的土地不能转让');
+          replaceParcel(parcel.copyWith(ownerId: intent.targetOwnerId));
+          addEvent(intent, 'land_transferred', '地块 ${parcel.id} 已转让给 ${intent.targetOwnerId}');
+          break;
+
+        case WorldIntentType.changeLandUse:
+          if (intent.parcelId == null || intent.landUse == null) throw StateError('土地用途变更参数不足');
+          final parcel = parcelById(intent.parcelId);
+          final canUse = parcel.ownerId == intent.requesterId ||
+              (parcel.title != WorldLandTitle.private && intent.authorized);
+          if (!canUse) throw StateError('土地用途变更缺少权属或审批');
+          if (parcel.reservedByProjectId != null) throw StateError('建设占用地块不能变更用途');
+          if (intent.landUse == WorldLandUse.farmland && parcel.quality < 20) {
+            throw StateError('地力低于20，不能直接登记为耕地');
+          }
+          replaceParcel(parcel.copyWith(use: intent.landUse));
+          addEvent(intent, 'land_use_changed', '地块 ${parcel.id} 用途变更为 ${intent.landUse!.name}');
+          break;
+      }
+    }
+
+    working = IntegratedWorldState(
+      society: SocietyWorldState(
+        day: society.day,
+        people: people,
+        households: society.households,
+        regions: regions,
+        tasks: society.tasks,
+        completedTaskIds: society.completedTaskIds,
+        weatherSeed: society.weatherSeed,
+        taxCost: society.taxCost,
+        version: society.version,
+        couplingVersion: society.couplingVersion,
+      ),
+      land: parcels,
+      buildings: buildings,
+      projects: projects,
+      stocks: stocks,
+      health: working.health,
+      contractors: working.contractors,
+      events: events,
+      schemaVersion: working.schemaVersion,
+    );
+    working = _syncLand(working);
+
+    if (advanceDay) {
+      final eligibleTasks = <SocietyTask>[];
+      final blockedTasks = <SocietyTask>[];
+      for (final task in working.society.tasks) {
+        if (task.action != SocietyAction.trainSkill || task.trainingSkill == null) {
+          eligibleTasks.add(task);
+          continue;
+        }
+        final hasFacility = working.buildings.any((building) =>
+          building.regionId == task.regionId &&
+          building.condition >= 40 &&
+          _trainingFacilitySupports(building.type, task.trainingSkill!));
+        if (hasFacility) {
+          eligibleTasks.add(task);
+        } else {
+          blockedTasks.add(task);
+          summaries.add('${task.id}:缺少合格学舍或工坊，训练延期');
+        }
+      }
+      final settlement = const SocietySimulationEngine().settleDay(
+        SocietyWorldState(
+          day: working.society.day,
+          people: working.society.people,
+          households: working.society.households,
+          regions: working.society.regions,
+          tasks: eligibleTasks,
+          completedTaskIds: working.society.completedTaskIds,
+          weatherSeed: working.society.weatherSeed,
+          taxCost: working.society.taxCost,
+          version: working.society.version,
+          couplingVersion: working.society.couplingVersion,
+        ),
+      );
+      final societyAfter = SocietyWorldState(
+        day: settlement.state.day,
+        people: settlement.state.people,
+        households: settlement.state.households,
+        regions: settlement.state.regions,
+        tasks: [...settlement.state.tasks, ...blockedTasks],
+        completedTaskIds: settlement.state.completedTaskIds,
+        weatherSeed: settlement.state.weatherSeed,
+        taxCost: settlement.state.taxCost,
+        version: settlement.state.version,
+        couplingVersion: settlement.state.couplingVersion,
+      );
+      summaries.addAll(settlement.summaries);
+      working = IntegratedWorldState(
+        society: societyAfter,
+        land: working.land,
+        buildings: working.buildings,
+        projects: working.projects,
+        stocks: working.stocks,
+        health: working.health,
+        contractors: working.contractors,
+        events: working.events,
+        schemaVersion: working.schemaVersion,
+      );
+      working = _applyHealthAndBuildingEffects(working);
+      working = _syncLand(working);
+    }
+
+    _validate(working);
+    return WorldTransactionResult(
+      state: working,
+      summaries: List.unmodifiable(summaries),
+    );
+  }
+
+  bool _trainingFacilitySupports(SocietyBuildingType building, SocietySkill skill) {
+    switch (skill) {
+      case SocietySkill.agriculture:
+      case SocietySkill.commerce:
+      case SocietySkill.governance:
+      case SocietySkill.medicine:
+      case SocietySkill.tactics:
+        return building == SocietyBuildingType.academy ||
+            (skill == SocietySkill.medicine && building == SocietyBuildingType.infirmary);
+      case SocietySkill.construction:
+      case SocietySkill.craftsmanship:
+      case SocietySkill.engineering:
+      case SocietySkill.logistics:
+      case SocietySkill.fortification:
+        return building == SocietyBuildingType.workshop ||
+            building == SocietyBuildingType.academy;
+    }
+  }
+
+  WorldLandUse _landUseFor(SocietyBuildingType type) {
+    switch (type) {
+      case SocietyBuildingType.granary:
+        return WorldLandUse.market;
+      case SocietyBuildingType.workshop:
+        return WorldLandUse.industry;
+      case SocietyBuildingType.academy:
+        return WorldLandUse.education;
+      case SocietyBuildingType.infirmary:
+        return WorldLandUse.healthcare;
+      case SocietyBuildingType.wall:
+      case SocietyBuildingType.fortress:
+      case SocietyBuildingType.castle:
+        return WorldLandUse.defense;
+    }
+  }
+
+  SocietyRegion _commissionEffect(SocietyBuildingType type, SocietyRegion region) {
+    switch (type) {
+      case SocietyBuildingType.granary:
+        return region.copyWith(capacity: region.capacity + 50);
+      case SocietyBuildingType.workshop:
+        return region.copyWith(demandBonus: region.demandBonus + 2);
+      case SocietyBuildingType.academy:
+      case SocietyBuildingType.infirmary:
+        return region;
+      case SocietyBuildingType.wall:
+        return region.copyWith(order: (region.order + 3).clamp(0, 100).toInt());
+      case SocietyBuildingType.fortress:
+        return region.copyWith(order: (region.order + 5).clamp(0, 100).toInt());
+      case SocietyBuildingType.castle:
+        return region.copyWith(order: (region.order + 8).clamp(0, 100).toInt());
+    }
+  }
+
+  IntegratedWorldState _applyHealthAndBuildingEffects(IntegratedWorldState state) {
+    final regions = state.society.regions.toList();
+    final households = state.society.households.toList();
+    final healthById = {for (final item in state.health) item.householdId: item};
+    final buildings = state.buildings.toList();
+    final stocks = state.stocks.toList();
+    final notes = <WorldEventRecord>[];
+    final day = state.society.day;
+
+    for (var index = 0; index < households.length; index++) {
+      final home = households[index];
+      final old = healthById[home.id] ?? WorldHealthRecord(householdId: home.id);
+      final hasClinic = buildings.any((building) =>
+          building.regionId == home.regionId &&
+          building.type == SocietyBuildingType.infirmary &&
+          building.condition >= 40);
+      final medicineSkill = state.society.people
+          .where((person) => person.regionId == home.regionId && person.active)
+          .fold<int>(0, (sum, person) => sum + person.skillRank(SocietySkill.medicine));
+      final nutrition = home.population <= 0
+          ? 100
+          : (home.grain * 100 ~/ (home.population * 5)).clamp(0, 100).toInt();
+      final sanitation = (old.sanitation + (hasClinic ? 1 : 0) -
+          (nutrition < 25 ? 1 : 0)).clamp(0, 100).toInt();
+      var disease = old.diseaseBurden +
+          (sanitation < 40 ? 2 : 0) +
+          (nutrition < 35 ? 2 : 0) -
+          (hasClinic ? 2 + medicineSkill ~/ 10 : 1);
+      disease = disease.clamp(0, 100).toInt();
+      if (disease >= 80 && home.population > 0) {
+        final deaths = (home.population ~/ 100).clamp(1, home.population).toInt();
+        var children = home.childCount;
+        var adults = home.adultCount;
+        var elders = home.elderCount;
+        var remaining = deaths;
+        final adultDeaths = adults < remaining ? adults : remaining;
+        adults -= adultDeaths;
+        remaining -= adultDeaths;
+        final elderDeaths = elders < remaining ? elders : remaining;
+        elders -= elderDeaths;
+        remaining -= elderDeaths;
+        final childDeaths = children < remaining ? children : remaining;
+        children -= childDeaths;
+        final population = home.population - deaths;
+        households[index] = home.copyWith(
+          population: population,
+          childCount: children,
+          adultCount: adults,
+          elderCount: elders,
+        );
+        notes.add(WorldEventRecord(
+          id: 'disease:$day:${home.id}',
+          day: day,
+          type: 'disease_mortality',
+          summary: '${home.id}因疾病负担失去$deaths名人口',
+          subjectId: home.id,
+        ));
+      }
+      healthById[home.id] = old.copyWith(
+        diseaseBurden: disease,
+        sanitation: sanitation,
+        nutrition: nutrition,
+        lastOutbreakDay: disease >= 80 ? day : old.lastOutbreakDay,
+      );
+    }
+
+    for (var index = 0; index < regions.length; index++) {
+      final region = regions[index];
+      final regionalBuildings = buildings.where((building) =>
+          building.regionId == region.id && building.condition > 0).toList();
+      var treasury = region.treasury;
+      var order = region.order;
+      var demandBonus = region.demandBonus;
+      if (day % 30 == 0) {
+        for (var b = 0; b < regionalBuildings.length; b++) {
+          final building = regionalBuildings[b];
+          final upkeep = building.level;
+          if (treasury >= upkeep) {
+            treasury -= upkeep;
+            regionalBuildings[b] = SocietyBuilding(
+              id: building.id,
+              regionId: building.regionId,
+              type: building.type,
+              level: building.level,
+              condition: (building.condition - 1).clamp(0, 100).toInt(),
+            );
+          } else {
+            regionalBuildings[b] = SocietyBuilding(
+              id: building.id,
+              regionId: building.regionId,
+              type: building.type,
+              level: building.level,
+              condition: (building.condition - 2).clamp(0, 100).toInt(),
+            );
+            order = (order - 1).clamp(0, 100).toInt();
+          }
+          if (building.type == SocietyBuildingType.workshop) {
+            demandBonus += 1;
+          }
+        }
+        for (var b = 0; b < buildings.length; b++) {
+          final updated = regionalBuildings.where((item) => item.id == buildings[b].id).firstOrNull;
+          if (updated != null) buildings[b] = updated;
+        }
+      }
+      final defense = regionalBuildings.where((building) =>
+          building.type == SocietyBuildingType.wall ||
+          building.type == SocietyBuildingType.fortress ||
+          building.type == SocietyBuildingType.castle)
+          .fold<int>(0, (sum, building) =>
+              sum + building.level * (building.type == SocietyBuildingType.wall ? 3 :
+                  building.type == SocietyBuildingType.fortress ? 6 : 8) * building.condition ~/ 100);
+      if (day % 30 == 0 && defense >= 10) {
+        order = (order + defense ~/ 10).clamp(0, 100).toInt();
+      }
+      regions[index] = region.copyWith(
+        treasury: treasury,
+        order: order,
+        demandBonus: demandBonus,
+      );
+    }
+
+    return IntegratedWorldState(
+      society: SocietyWorldState(
+        day: state.society.day,
+        people: state.society.people,
+        households: households,
+        regions: regions,
+        tasks: state.society.tasks,
+        completedTaskIds: state.society.completedTaskIds,
+        weatherSeed: state.society.weatherSeed,
+        taxCost: state.society.taxCost,
+        version: state.society.version,
+        couplingVersion: state.society.couplingVersion + 1,
+      ),
+      land: state.land,
+      buildings: buildings,
+      projects: state.projects,
+      stocks: stocks,
+      health: healthById.values.toList(),
+      contractors: state.contractors,
+      events: [...state.events, ...notes],
+      schemaVersion: state.schemaVersion,
+    );
+  }
+
+  List<WorldLaborSnapshot> laborByRegion(IntegratedWorldState state) {
+    final result = <WorldLaborSnapshot>[];
+    for (final region in state.society.regions) {
+      final homes = state.society.households.where((home) => home.regionId == region.id);
+      final adults = homes.fold<int>(0, (sum, home) => sum + home.adultCount);
+      final diseaseLoss = homes.fold<int>(0, (sum, home) {
+        final health = state.health.where((item) => item.householdId == home.id).firstOrNull;
+        return sum + (health == null ? 0 : home.adultCount * health.diseaseBurden ~/ 200);
+      });
+      final demand = state.buildings.where((building) => building.regionId == region.id)
+          .fold<int>(0, (sum, building) => sum + building.level * (
+            building.type == SocietyBuildingType.workshop ? 2 :
+            building.type == SocietyBuildingType.fortress ||
+            building.type == SocietyBuildingType.castle ? 3 : 1));
+      result.add(WorldLaborSnapshot(
+        regionId: region.id,
+        totalAdults: adults,
+        availableLabor: (adults - diseaseLoss - demand).clamp(0, adults).toInt(),
+        buildingDemand: demand,
+        diseaseLoss: diseaseLoss,
+      ));
+    }
+    return result;
+  }
+}
+
+class WorldAutoPlanner {
+  const WorldAutoPlanner();
+
+  List<WorldPlanProposal> propose(
+    IntegratedWorldState state, {
+    required String requesterId,
+    bool allowDelegation = true,
+  }) {
+    final proposals = <WorldPlanProposal>[];
+    final labor = const WorldTransactionEngine().laborByRegion(state);
+    for (final region in state.society.regions) {
+      final regionalBuildings = state.buildings.where((building) =>
+          building.regionId == region.id).toList();
+      final availablePlot = state.land.where((parcel) =>
+          parcel.regionId == region.id &&
+          parcel.ownerId == requesterId &&
+          parcel.reservedByProjectId == null &&
+          parcel.use != WorldLandUse.constructionSite &&
+          parcel.use != WorldLandUse.defense &&
+          parcel.use != WorldLandUse.education &&
+          parcel.use != WorldLandUse.healthcare).firstOrNull;
+      if (availablePlot == null) continue;
+      final workforce = labor.where((item) => item.regionId == region.id).firstOrNull;
+      final stock = state.stocks.where((item) => item.regionId == region.id).firstOrNull;
+      final contractor = allowDelegation
+          ? state.contractors.where((item) => item.regionId == region.id && item.active).firstOrNull
+          : null;
+      final population = state.society.households.where((home) => home.regionId == region.id)
+          .fold<int>(0, (sum, home) => sum + home.population);
+      final disease = state.health.where((record) =>
+          state.society.households.any((home) => home.id == record.householdId && home.regionId == region.id))
+          .fold<int>(0, (sum, record) => sum + record.diseaseBurden);
+      final count = state.health.where((record) =>
+          state.society.households.any((home) => home.id == record.householdId && home.regionId == region.id)).length;
+      final meanDisease = count == 0 ? 0 : disease ~/ count;
+      SocietyBuildingType? suggested;
+      String rationale = '';
+      if (!regionalBuildings.any((building) => building.type == SocietyBuildingType.granary) &&
+          region.capacity - region.warehouse < population * 3) {
+        suggested = SocietyBuildingType.granary;
+        rationale = '仓储容量不足，粮食损耗与供给风险上升';
+      } else if (!regionalBuildings.any((building) => building.type == SocietyBuildingType.workshop) &&
+          regionalBuildings.any((building) => building.type == SocietyBuildingType.granary)) {
+        suggested = SocietyBuildingType.workshop;
+        rationale = '需要工坊培养营造、工程和工艺人才';
+      } else if (!regionalBuildings.any((building) => building.type == SocietyBuildingType.academy) &&
+          regionalBuildings.any((building) => building.type == SocietyBuildingType.workshop)) {
+        suggested = SocietyBuildingType.academy;
+        rationale = '需要学舍建立农学、治理、商贸与医理训练体系';
+      } else if (meanDisease >= 40 &&
+          !regionalBuildings.any((building) => building.type == SocietyBuildingType.infirmary) &&
+          regionalBuildings.any((building) => building.type == SocietyBuildingType.academy)) {
+        suggested = SocietyBuildingType.infirmary;
+        rationale = '人口疾病负担偏高，需要医疗与卫生设施';
+      } else if (region.order < 45 &&
+          !regionalBuildings.any((building) => building.type == SocietyBuildingType.wall) &&
+          regionalBuildings.any((building) => building.type == SocietyBuildingType.workshop)) {
+        suggested = SocietyBuildingType.wall;
+        rationale = '地区秩序偏低，需要基础防御设施';
+      }
+      if (suggested == null) continue;
+      final quote = const SocietyConstructionEngine().quote(suggested);
+      final delegated = contractor != null &&
+          contractor.availableLabor >= quote.minimumLabor &&
+          quote.minimumSkills.entries.every((entry) =>
+              (contractor.skills[entry.key.name] ?? 0) >= entry.value);
+      final id = 'plan:${region.id}:${suggested.name}:${state.society.day}';
+      proposals.add(WorldPlanProposal(
+        id: id,
+        rationale: rationale,
+        requiresApproval: true,
+        intent: WorldIntent(
+          id: id,
+          type: WorldIntentType.startConstruction,
+          regionId: region.id,
+          requesterId: requesterId,
+          projectId: 'project:${id}',
+          parcelId: availablePlot.id,
+          buildingType: suggested,
+          delegated: delegated,
+          contractorId: delegated ? contractor!.id : null,
+          contractorSkills: delegated ? contractor!.skills : const {},
+          contractorLabor: delegated ? contractor!.availableLabor : 0,
+          authorized: true,
+          actorIds: delegated ? const [] : const [],
+        ),
+      ));
+      if (workforce != null && workforce.availableLabor < quote.minimumLabor && !delegated) {
+        proposals.removeLast();
+      }
+    }
+    return List.unmodifiable(proposals);
+  }
+
+  WorldTransactionResult executeApproved({
+    required IntegratedWorldState state,
+    required String transactionId,
+    required List<WorldPlanProposal> proposals,
+    required Set<String> approvedPlanIds,
+  }) {
+    final approved = proposals.where((proposal) =>
+        approvedPlanIds.contains(proposal.id)).toList();
+    if (approved.length != approvedPlanIds.length) {
+      throw StateError('批准列表包含不存在的规划编号');
+    }
+    if (approved.any((proposal) => !proposal.requiresApproval)) {
+      throw StateError('自动规划授权状态无效');
+    }
+    return const WorldTransactionEngine().execute(
+      initial: state,
+      transactionId: transactionId,
+      intents: approved.map((proposal) => proposal.intent).toList(),
+      advanceDay: false,
+    );
+  }
+}
