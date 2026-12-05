@@ -35,11 +35,23 @@ jobs:
             exit 1
           fi
 
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build and stage Unity domain assembly
+        run: |
+          dotnet restore src/Wandao.Domain/Wandao.Domain.csproj
+          dotnet build src/Wandao.Domain/Wandao.Domain.csproj --no-restore --configuration Release -f netstandard2.1
+          mkdir -p Unity/Assets/Plugins
+          cp src/Wandao.Domain/bin/Release/netstandard2.1/Wandao.Domain.dll Unity/Assets/Plugins/Wandao.Domain.dll
+
       - name: Cache Unity Library
         uses: actions/cache@v4
         with:
           path: Unity/Library
-          key: Unity-6000.3.30f1-Android-${{ hashFiles('Unity/Assets/**', 'Unity/Packages/**', 'Unity/ProjectSettings/**') }}
+          key: Unity-6000.3.30f1-Android-${{ hashFiles('src/Wandao.Domain/**', 'Unity/Assets/**', 'Unity/Packages/**', 'Unity/ProjectSettings/**') }}
           restore-keys: |
             Unity-6000.3.30f1-Android-
 
