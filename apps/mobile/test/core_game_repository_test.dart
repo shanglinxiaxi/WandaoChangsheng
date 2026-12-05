@@ -136,6 +136,57 @@ void main() {
     expect(restored.single.parentIds, ['parent-a']);
   });
 
+  test('preserving a world and granting experience is atomic and non-repeatable', () async {
+    final player = PlayerCharacter(id: 'main-1', name: '初行者');
+    await repository.createCharacterIfEmpty(player);
+    const world = Dungeon(
+      id: 'reward-world',
+      name: '奖励秘境',
+      seed: 7,
+      ecology: '青木',
+      resources: ['青灵草'],
+      danger: 1,
+      disposition: DungeonDisposition.preserved,
+    );
+    final updated = await repository.preserveDungeonAndReward(
+      world,
+      characterId: player.id,
+      experienceReward: 30,
+    );
+    expect(updated!.experience, 30);
+    await expectLater(
+      repository.preserveDungeonAndReward(
+        world,
+        characterId: player.id,
+        experienceReward: 30,
+      ),
+      throwsStateError,
+    );
+    expect((await repository.loadCharacter(player.id))!.experience, 30);
+    expect((await repository.loadDungeons()).where((item) => item.id == world.id), hasLength(1));
+  });
+
+  test('failed reward settlement does not leave a partial world archive', () async {
+    const world = Dungeon(
+      id: 'rollback-world',
+      name: '回滚秘境',
+      seed: 8,
+      ecology: '寒渊',
+      resources: ['寒玉'],
+      danger: 2,
+      disposition: DungeonDisposition.preserved,
+    );
+    await expectLater(
+      repository.preserveDungeonAndReward(
+        world,
+        characterId: 'missing-player',
+        experienceReward: 30,
+      ),
+      throwsStateError,
+    );
+    expect(await repository.loadDungeons(), isEmpty);
+  });
+
   test('fusion consumes exactly two preserved parents atomically', () async {
     const first = Dungeon(
       id: 'world-a', name: '甲界', seed: 11, ecology: '甲',
