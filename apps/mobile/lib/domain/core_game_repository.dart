@@ -487,9 +487,20 @@ class CoreGameRepository {
         });
       }
 
-      final beforeHouseholds = {
+      final beforeActionHouseholds = {
         for (final item in societyBeforeTick.households) item.id: item,
       };
+      final afterActionHouseholds = {
+        for (final item in societyAfterAction.households) item.id: item,
+      };
+      for (final id in {...beforeActionHouseholds.keys, ...afterActionHouseholds.keys}) {
+        final before = beforeActionHouseholds[id];
+        final after = afterActionHouseholds[id];
+        await recordSocietyDelta('household:$id:grain:action',
+            (after?.grain ?? 0) - (before?.grain ?? 0));
+      }
+
+      final beforeHouseholds = afterActionHouseholds;
       final afterHouseholds = {
         for (final item in societyResult.state.households) item.id: item,
       };
