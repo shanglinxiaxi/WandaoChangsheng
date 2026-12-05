@@ -169,7 +169,7 @@ class SocietySimulationEngine {
           final cost=moved*region.transportCost;
           if(moved<=0||region.treasury<cost||target.capacity-target.warehouse<moved){note='库存、运费或目的仓容不足';break;}
           regions[region.id]=region.copyWith(warehouse:region.warehouse-moved,treasury:region.treasury-cost);
-          regions[target.id]=target.copyWith(warehouse:target.warehouse+moved);
+          regions[target.id]=target.copyWith(market:target.market+moved);
           note='运输 '+moved.toString()+' 石至 '+target.name;ok=true;break;
         case SocietyAction.trade:
           if(!roles.contains(SocietyRole.merchant)){note='贸易需商人';break;}
