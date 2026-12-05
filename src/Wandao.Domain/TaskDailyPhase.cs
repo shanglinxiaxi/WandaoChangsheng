@@ -9,7 +9,7 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
 {
     public string PhaseId => "tasks";
     public int Order => 7;
-    public IReadOnlyList<string> DependsOn => ["cultivation"];
+    public IReadOnlyList<string> DependsOn => ["society"];
 
     public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
         ExecuteWithEvents(candidate, context).State;
