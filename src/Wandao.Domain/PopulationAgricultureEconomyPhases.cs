@@ -18,6 +18,8 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
     {
         var households = new List<Household>(candidate.Society.Households.Count);
         var healthUpdates = new Dictionary<string, HealthRecord>(StringComparer.Ordinal);
+        var personUpdates = new Dictionary<string, Person>(StringComparer.Ordinal);
+        var profileUpdates = new Dictionary<string, PersonLifeProfile>(StringComparer.Ordinal);
         var healthEvents = new List<WorldEvent>();
         var environment = WorldEnvironmentRules.ForDay(candidate.Society.WeatherSeed, context.Day.Value);
         foreach (var home in candidate.Society.Households.OrderBy(x => x.Id, StringComparer.Ordinal))
@@ -27,6 +29,7 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
             var priorHealth = candidate.HealthItems.FirstOrDefault(item => item.HouseholdId == home.Id)
                 ?? new HealthRecord(home.Id);
             var population = home.Population;
+            var deaths = 0;
             var children = Math.Clamp(home.ChildCount, 0, population);
             var elders = Math.Clamp(home.ElderCount, 0, population - children);
             var adults = population - children - elders;
@@ -44,20 +47,12 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
             {
                 var famineDeaths = (int)Math.Clamp(((long)shortage + 2) / 3, 0L, (long)population);
                 population -= famineDeaths;
+                deaths += famineDeaths;
                 var removed = DistributeDeathsProportionally(famineDeaths, children, adults, elders);
                 children = removed.Children;
                 adults = removed.Adults;
                 elders = removed.Elders;
             }
-            else if ((long)home.Grain - eaten >= (long)home.Population * 3 &&
-                     priorHealth.DiseaseBurden < 50 && priorHealth.Sanitation >= 30 &&
-                     context.Day.Value % 90 == 0)
-            {
-                var births = home.Population / 20;
-                population = checked(population + births);
-                children = checked(children + births);
-            }
-
             var nutrition = home.Population == 0 ? 0 :
                 (int)Math.Clamp((long)Math.Max(0, home.Grain - eaten) * 100 /
                     Math.Max(1L, (long)home.Population * 3), 0L, 100L);
@@ -114,11 +109,45 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
                     1L, Math.Max(1L, population));
                 diseaseDeaths = Math.Min(population, diseaseDeaths);
                 population -= diseaseDeaths;
+                deaths += diseaseDeaths;
                 var removed = DistributeDeathsProportionally(
                     diseaseDeaths, children, adults, elders);
                 children = removed.Children;
                 adults = removed.Adults;
                 elders = removed.Elders;
+            }
+
+            if (deaths > 0)
+            {
+                var residents = candidate.Society.People
+                    .Where(person => person.Active && person.HouseholdId == home.Id)
+                    .OrderBy(person => candidate.PersonProfileItems
+                        .FirstOrDefault(profile => profile.PersonId == person.Id)?.Health ?? 100)
+                    .ThenBy(person => candidate.PersonProfileItems
+                        .FirstOrDefault(profile => profile.PersonId == person.Id)?.BirthDay ?? 1)
+                    .ThenBy(person => person.Id, StringComparer.Ordinal)
+                    .Take(deaths).ToArray();
+                foreach (var resident in residents)
+                {
+                    var priorProfile = candidate.PersonProfileItems
+                        .FirstOrDefault(profile => profile.PersonId == resident.Id);
+                    var deceasedProfile = (priorProfile ?? new PersonLifeProfile(
+                        resident.Id, BirthDay: Math.Max(1, context.Day.Value - home.AgeYears * 360),
+                        Health: Math.Clamp(100 - priorHealth.DiseaseBurden / 2, 0, 100)))
+                        with
+                        {
+                            DeathDay = context.Day.Value,
+                            DeathCause = shortage > 0 ? "饥荒" : "疾病",
+                            Employment = EmploymentStatus.Retired,
+                            LastAgedDay = context.Day.Value
+                        };
+                    personUpdates[resident.Id] = resident with { Active = false, Energy = 0 };
+                    profileUpdates[resident.Id] = deceasedProfile;
+                    healthEvents.Add(new WorldEvent(
+                        $"tick:{context.TickId}:person-death:{resident.Id}", context.Day,
+                        "person_died", resident.Id,
+                        $"人物 {resident.Name} 因家庭{deceasedProfile.DeathCause}人口结算死亡"));
+                }
             }
 
             if ((long)children + adults + elders != population)
@@ -166,11 +195,16 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
                     };
                 }).ToArray()
             },
+            People = current.Society.People.Select(person =>
+                personUpdates.TryGetValue(person.Id, out var updated) ? updated : person).ToArray(),
             Health = current.HealthItems.Select(record =>
                 healthUpdates.TryGetValue(record.HouseholdId, out var updated) ? updated : record)
                 .Concat(healthUpdates.Values.Where(updated =>
                     !current.HealthItems.Any(record => record.HouseholdId == updated.HouseholdId)))
                 .ToArray(),
+            PersonProfiles = current.PersonProfileItems
+                .Where(profile => !profileUpdates.ContainsKey(profile.PersonId))
+                .Concat(profileUpdates.Values).ToArray(),
             Events = current.EventItems.Concat(healthEvents.Select(item => new WorldEventRecord(
                 item.EventId, item.Day.Value, item.EventType, item.Payload, item.AggregateId))).ToArray()
         }, healthEvents.AsReadOnly());
