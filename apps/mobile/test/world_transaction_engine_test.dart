@@ -583,20 +583,47 @@ void main() {
         ],
       ),
     );
-    final exposed = engine.execute(
-      initial: make(const []),
-      transactionId: 'exposed-route',
-      intents: const [],
-    ).state.society.regions.firstWhere((region) => region.id == 'harbor').market;
-    final fortified = engine.execute(
-      initial: make(const [
-        SocietyBuilding(id: 'wall', regionId: 'river', type: SocietyBuildingType.wall),
-        SocietyBuilding(id: 'fortress', regionId: 'river', type: SocietyBuildingType.fortress),
-        SocietyBuilding(id: 'castle', regionId: 'river', type: SocietyBuildingType.castle),
-      ]),
-      transactionId: 'fortified-route',
-      intents: const [],
-    ).state.society.regions.firstWhere((region) => region.id == 'harbor').market;
+    int deliveredAfterArrival(IntegratedWorldState initial, String id) {
+      final scheduled = engine.execute(
+        initial: initial,
+        transactionId: '$id-schedule',
+        advanceDay: false,
+        intents: const [
+          WorldIntent(
+            id: 'schedule-$id',
+            type: WorldIntentType.scheduleSocietyTask,
+            regionId: 'river',
+            actorIds: ['carrier'],
+            societyTask: SocietyTask(
+              id: 'transport-$id',
+              action: SocietyAction.transport,
+              actorIds: ['carrier'],
+              regionId: 'river',
+              targetRegionId: 'harbor',
+              amount: 10,
+            ),
+          ),
+        ],
+      ).state;
+      final dayOne = engine.execute(
+        initial: scheduled,
+        transactionId: '$id-day-one',
+        intents: const [],
+        advanceDay: true,
+      ).state;
+      return engine.execute(
+        initial: dayOne,
+        transactionId: '$id-day-two',
+        intents: const [],
+        advanceDay: true,
+      ).state.society.regions.firstWhere((region) => region.id == 'harbor').market;
+    }
+    final exposed = deliveredAfterArrival(make(const []), 'exposed-route');
+    final fortified = deliveredAfterArrival(make(const [
+      SocietyBuilding(id: 'wall', regionId: 'river', type: SocietyBuildingType.wall),
+      SocietyBuilding(id: 'fortress', regionId: 'river', type: SocietyBuildingType.fortress),
+      SocietyBuilding(id: 'castle', regionId: 'river', type: SocietyBuildingType.castle),
+    ]), 'fortified-route');
     expect(fortified, greaterThan(exposed));
   });
 
