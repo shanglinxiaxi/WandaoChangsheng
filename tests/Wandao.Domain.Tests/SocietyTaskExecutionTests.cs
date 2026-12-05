@@ -49,7 +49,7 @@ public sealed class SocietyTaskExecutionTests
         {
             TaskAssignments =
             [
-                new SocietyTaskAssignment("migrate-family", 7199, ["p1"])
+                new SocietyTaskAssignment("migrate-family", 11, ["p1"])
             ]
         };
 
