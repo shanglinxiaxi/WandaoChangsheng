@@ -55,10 +55,12 @@ class _NamingSettingsPageState extends State<NamingSettingsPage> {
         _loading = false;
       });
     } catch (error) {
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _loading = false;
         _message = '名称设定读取失败：$error';
-      });
+        });
+      }
     }
   }
 
