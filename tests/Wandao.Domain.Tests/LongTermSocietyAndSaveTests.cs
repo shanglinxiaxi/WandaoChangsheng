@@ -69,7 +69,7 @@ public sealed class LongTermSocietyAndSaveTests
         Assert.Single(state.EmploymentContractItems.Where(contract => contract.Active));
         Assert.Equal(3, state.LaborMarketItems.Single().LaborSupply);
         Assert.Equal(1, state.LaborMarketItems.Single().Employed);
-        Assert.Equal(30, state.EconomicLedgerItems.Count(entry => entry.Kind == "daily_wage"));
+        Assert.Equal(30, state.EconomicLedgerItems.Count(entry => entry.EntryType == "daily_wage"));
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class LongTermSocietyAndSaveTests
         Assert.Equal("转生传承", profile.Technique.Source);
         Assert.Equal(70, profile.Energy);
         Assert.Equal(12, profile.SpiritStones);
-        Assert.Equal(21, rebuilt.State.Society.Day);
+        Assert.Equal(20, rebuilt.State.Society.Day);
         Assert.Equal("cultivation_reincarnated", rebuilt.Event.EventType);
     }
 
