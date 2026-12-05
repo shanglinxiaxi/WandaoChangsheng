@@ -306,6 +306,55 @@ void main() {
     expect(result.events.any((event) => event.type == 'disease_mortality'), isTrue);
   });
 
+  test('infirmary combines medicine and public health knowledge to reduce disease burden', () {
+    final doctor = const SocietyPerson(
+      id: 'doctor', name: '医者', role: SocietyRole.official,
+    ).allocateSkills({
+      SocietySkill.medicine.name: 3,
+      SocietySkill.publicHealth.name: 2,
+    });
+    IntegratedWorldState make(bool hasInfirmary) => IntegratedWorldState(
+      society: SocietyWorldState(
+        people: [doctor],
+        households: [
+          SocietyHousehold(
+            id: 'family', regionId: 'river', population: 10,
+            adultCount: 10, grain: 100,
+          ),
+        ],
+        regions: [SocietyRegion(id: 'river', name: '河谷')],
+      ),
+      buildings: hasInfirmary
+          ? const [
+              SocietyBuilding(
+                id: 'clinic', regionId: 'river',
+                type: SocietyBuildingType.infirmary,
+              ),
+            ]
+          : const [],
+      health: const [
+        WorldHealthRecord(
+          householdId: 'family',
+          diseaseBurden: 50,
+          sanitation: 40,
+          nutrition: 70,
+        ),
+      ],
+    );
+    final untreated = engine.execute(
+      initial: make(false),
+      transactionId: 'no-clinic',
+      intents: const [],
+    ).state.health.single;
+    final treated = engine.execute(
+      initial: make(true),
+      transactionId: 'clinic-care',
+      intents: const [],
+    ).state.health.single;
+    expect(treated.diseaseBurden, lessThan(untreated.diseaseBurden));
+    expect(treated.sanitation, greaterThan(untreated.sanitation));
+  });
+
   test('automatic planner proposes a qualified delegated granary and requires approval', () {
     const state = IntegratedWorldState(
       society: SocietyWorldState(
