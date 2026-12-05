@@ -26,7 +26,7 @@ class DungeonGenerator {
     return Dungeon(
       id: 'dungeon-${safeSeed.toRadixString(16)}',
       name: '${_ecologies[index]}·秘境',
-      seed: seed,
+      seed: safeSeed,
       ecology: _ecologies[index],
       resources: resources,
       danger: 1 + random.nextInt(10),
