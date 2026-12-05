@@ -39,7 +39,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       try {
         society = await _repository.loadSocietyWorldState();
         if (society.people.isEmpty) {
-          society = _initialSociety();
+          society = _initialSociety(state.day);
           await _repository.saveSocietyWorldState(society);
         }
       } catch (_) {
@@ -125,9 +125,20 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     if (_busy || state == null) return;
     setState(() => _busy = true);
     try {
-      final result = await _repository.settleSocietyDay(settlementId: 'society-${state.day}-${DateTime.now().toUtc().microsecondsSinceEpoch}', initialState: state);
-      if (!mounted) return;
-      setState(() { _society = result.state; _societyMessage = result.summaries.isEmpty ? '本日无任务结算' : result.summaries.join('；'); });
+      final settlementId = 'society-${state.day}-${DateTime.now().toUtc().microsecondsSinceEpoch}';
+      final result = await _repository.settleSocietyDay(settlementId: settlementId, initialState: state);
+      final valley = _state;
+      if (valley != null) {
+        final worldResult = await _repository.settleValleyAction(
+          actionId: 'world-day-${valley.day}-${DateTime.now().toUtc().microsecondsSinceEpoch}',
+          action: ValleyActionType.rest,
+          actorId: valley.actorId,
+        );
+        if (!mounted) return;
+        setState(() { _state = worldResult.state; _society = result.state; _societyMessage = result.summaries.isEmpty ? '本日无任务结算；主世界时间同步推进' : '${result.summaries.join('；')}；主世界时间同步推进'; });
+      } else if (mounted) {
+        setState(() { _society = result.state; _societyMessage = result.summaries.join('；'); });
+      }
     } catch (error) {
       if (mounted) setState(() => _societyMessage = '社会结算失败：$error');
     } finally { if (mounted) setState(() => _busy = false); }
