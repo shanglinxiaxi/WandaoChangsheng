@@ -1,0 +1,127 @@
+using Wandao.Domain;
+using Xunit;
+
+namespace Wandao.Domain.Tests;
+
+public sealed class IntegratedWorldKernelTests
+{
+    private static IntegratedWorldState MakeState() => new(
+        new SocietyState(
+            90,
+            [new Person("p1", "工匠", SocietyRole.Official, "river")],
+            [
+                new Household("family-a", "river", Population: 10, AdultCount: 8, ChildCount: 2),
+                new Household("family-b", "river", Population: 5, AdultCount: 4, ChildCount: 1)
+            ],
+            [new Region("river", "河谷")],
+            [],
+            []),
+        Land: [new LandParcel("field", "river", 2, 80, "family-a")]);
+
+    private sealed class TickPhase(string id, int order, bool fail = false)
+        : IWorldTickPhase<IntegratedWorldState>
+    {
+        public string PhaseId => id;
+        public int Order => order;
+        public IReadOnlyList<string> DependsOn => order == 0 ? [] : [IntegratedWorldKernel.RequiredTickPhaseIds[order - 1]];
+
+        public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context)
+        {
+            if (fail) throw new InvalidOperationException("阶段模拟失败");
+            return candidate;
+        }
+
+        public IReadOnlyList<WorldEvent> Events(WorldTickContext context) =>
+        [
+            new WorldEvent($"tick:{context.TickId}:{id}", context.Day, "phase_completed", id, id)
+        ];
+    }
+
+    private static IReadOnlyList<IWorldTickPhase<IntegratedWorldState>> AllPhases(string? failing = null) =>
+        IntegratedWorldKernel.RequiredTickPhaseIds
+            .Select((id, index) => (IWorldTickPhase<IntegratedWorldState>)new TickPhase(id, index, id == failing))
+            .ToArray();
+
+    [Fact]
+    public void Integrated_command_commits_only_through_kernel_and_is_idempotent()
+    {
+        var kernel = new IntegratedWorldKernel(MakeState());
+        var intents = new[]
+        {
+            new DomainWorldIntent("transfer-field", DomainWorldIntentType.TransferLand, "river",
+                RequesterId: "family-a", ParcelId: "field", TargetOwnerId: "family-b")
+        };
+
+        var committed = kernel.CommitIntents("land-transfer-1", 0, new WorldDay(90), intents);
+        var replay = kernel.CommitIntents("land-transfer-1", 1, new WorldDay(90), intents);
+
+        Assert.True(committed.Committed);
+        Assert.Equal("family-b", kernel.State.LandItems.Single().OwnerId);
+        Assert.Equal(1, kernel.Revision);
+        Assert.False(replay.Committed);
+        Assert.Equal("duplicate_transaction", replay.RejectionReason);
+        Assert.Equal(1, kernel.EventLog.Count);
+    }
+
+    [Fact]
+    public void Integrated_tick_requires_all_domain_phases_before_advancing_day()
+    {
+        var kernel = new IntegratedWorldKernel(MakeState(), AllPhases().Where(x => x.PhaseId != "economy"));
+
+        var result = kernel.RunWorldTick("tick-91", 0, new WorldDay(91));
+
+        Assert.False(result.Committed);
+        Assert.Contains("world_tick_missing_required_phases:economy", result.RejectionReason);
+        Assert.Equal(90, kernel.State.Society.Day);
+        Assert.Equal(0, kernel.Revision);
+    }
+
+    [Fact]
+    public void Integrated_tick_commits_all_phases_and_calendar_as_one_revision()
+    {
+        var kernel = new IntegratedWorldKernel(MakeState(), AllPhases());
+
+        var result = kernel.RunWorldTick("tick-91", 0, new WorldDay(91));
+
+        Assert.True(result.Committed);
+        Assert.Equal(91, kernel.State.Society.Day);
+        Assert.Equal(2, kernel.State.Society.Version);
+        Assert.Equal(1, kernel.Revision);
+        Assert.Equal(9, kernel.EventLog.Count);
+        Assert.Contains(kernel.State.EventItems, x => x.Type == "world_day_advanced");
+    }
+
+    [Fact]
+    public void Integrated_tick_failure_does_not_advance_calendar_or_publish_events()
+    {
+        var kernel = new IntegratedWorldKernel(MakeState(), AllPhases("economy"));
+
+        var result = kernel.RunWorldTick("tick-failed", 0, new WorldDay(91));
+
+        Assert.False(result.Committed);
+        Assert.Equal(90, kernel.State.Society.Day);
+        Assert.Equal(1, kernel.State.Society.Version);
+        Assert.Equal(0, kernel.Revision);
+        Assert.Empty(kernel.EventLog);
+        Assert.Empty(kernel.State.EventItems);
+    }
+
+    [Fact]
+    public void Integrated_snapshot_deep_clone_does_not_share_nested_skill_maps()
+    {
+        var initial = MakeState() with
+        {
+            Society = MakeState().Society with
+            {
+                People = [new Person("p1", "工匠", SocietyRole.Official, "river",
+                    Skills: new Dictionary<SocietySkill, int> { [SocietySkill.Construction] = 2 })]
+            }
+        };
+
+        var clone = initial.DeepClone();
+
+        Assert.NotSame(initial.Society.People, clone.Society.People);
+        Assert.NotSame(initial.Society.People[0].Skills, clone.Society.People[0].Skills);
+        Assert.Equal(2, clone.Society.People[0].SkillRank(SocietySkill.Construction));
+    }
+}
