@@ -53,8 +53,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
     final dungeon = _current;
     if (dungeon == null) return;
     setState(() {
-      final saved = _forge.preserve(dungeon);
-      _archives.add(saved);
+      _archives.add(_forge.preserve(dungeon));
       _current = null;
       _message = '秘境已纳入世界档案。日后可继续探索与经营。';
     });
@@ -78,8 +77,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
     setState(() {
       final a = _archives.removeAt(_archives.length - 1);
       final b = _archives.removeAt(_archives.length - 1);
-      final fused = _forge.fuse(a, b);
-      _archives.add(fused);
+      _archives.add(_forge.fuse(a, b));
       _message = '两方天地的规则开始交融，新的融合界已经生成。';
     });
   }
@@ -94,7 +92,9 @@ class _ChroniclePageState extends State<ChroniclePage> {
         actions: [
           IconButton(
             tooltip: '世界档案',
-            onPressed: () => setState(() => _message = '当前保存的世界：${_archives.length}'),
+            onPressed: () => setState(
+              () => _message = '当前保存的世界：${_archives.length}',
+            ),
             icon: const Icon(Icons.auto_stories_outlined),
           ),
         ],
@@ -103,7 +103,10 @@ class _ChroniclePageState extends State<ChroniclePage> {
         child: ListView(
           padding: const EdgeInsets.all(18),
           children: [
-            const Text('万界纪年 · 源初篇', style: TextStyle(color: Color(0xFFD7BD88), letterSpacing: 2)),
+            const Text(
+              '万界纪年 · 源初篇',
+              style: TextStyle(color: Color(0xFFD7BD88), letterSpacing: 2),
+            ),
             const SizedBox(height: 12),
             _panel(
               child: Column(
@@ -111,11 +114,17 @@ class _ChroniclePageState extends State<ChroniclePage> {
                 children: [
                   const Text('当前境界', style: TextStyle(color: Colors.white60)),
                   const SizedBox(height: 6),
-                  const Text('凡人 · 初入尘世', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                  const Text(
+                    '凡人 · 初入尘世',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 14),
                   const LinearProgressIndicator(value: 0.18, minHeight: 6),
                   const SizedBox(height: 8),
-                  const Text('修为 18 / 100    灵石 120    世界档案 ${0}', style: TextStyle(color: Colors.white70)),
+                  Text(
+                    '修为 18 / 100    灵石 120    世界档案 ${_archives.length}',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
                 ],
               ),
             ),
@@ -124,12 +133,19 @@ class _ChroniclePageState extends State<ChroniclePage> {
               child: Text(_message, style: const TextStyle(fontSize: 16, height: 1.7)),
             ),
             const SizedBox(height: 14),
-            if (dungeon != null) ...[
+            if (dungeon != null)
               _panel(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(dungeon.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFFD7BD88))),
+                    Text(
+                      dungeon.name,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFFD7BD88),
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Text('生态：${dungeon.ecology}'),
                     Text('危险度：${dungeon.danger} / 10'),
@@ -139,14 +155,20 @@ class _ChroniclePageState extends State<ChroniclePage> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        FilledButton(onPressed: _preserve, child: const Text('保留秘境')),
-                        OutlinedButton(onPressed: _destroy, child: const Text('摧毁核心')),
+                        FilledButton(
+                          onPressed: _preserve,
+                          child: const Text('保留秘境'),
+                        ),
+                        OutlinedButton(
+                          onPressed: _destroy,
+                          child: const Text('摧毁核心'),
+                        ),
                       ],
                     ),
                   ],
                 ),
-              ),
-            ] else
+              )
+            else
               FilledButton.icon(
                 onPressed: _explore,
                 icon: const Icon(Icons.explore_outlined),
@@ -159,19 +181,27 @@ class _ChroniclePageState extends State<ChroniclePage> {
               label: const Text('融合最近两处已保存秘境'),
             ),
             const SizedBox(height: 18),
-            Text('世界档案（${_archives.length}）', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              '世界档案（${_archives.length}）',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 8),
             if (_archives.isEmpty)
-              const Text('尚无保存的秘境。探索并保留一处世界，便会在此留下记录。', style: TextStyle(color: Colors.white54))
+              const Text(
+                '尚无保存的秘境。探索并保留一处世界，便会在此留下记录。',
+                style: TextStyle(color: Colors.white54),
+              )
             else
-              ..._archives.reversed.map((item) => _panel(
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(item.name),
-                      subtitle: Text('${item.ecology} · 危险度 ${item.danger}'),
-                      trailing: const Icon(Icons.bookmark_added_outlined),
-                    ),
-                  )),
+              ..._archives.reversed.map(
+                (item) => _panel(
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(item.name),
+                    subtitle: Text('${item.ecology} · 危险度 ${item.danger}'),
+                    trailing: const Icon(Icons.bookmark_added_outlined),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
