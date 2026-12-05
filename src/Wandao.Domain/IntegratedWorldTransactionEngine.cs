@@ -85,8 +85,66 @@ public sealed record IntegratedWorldState(
     IReadOnlyList<Contractor>? Contractors = null,
     IReadOnlyList<WorldEventRecord>? Events = null,
     int SchemaVersion = 3,
-    WorldMapState? Map = null)
+    WorldMapState? Map = null) : IWorldState<IntegratedWorldState>
 {
+    public IntegratedWorldState DeepClone() => this with
+    {
+        Society = Society with
+        {
+            People = Society.People.Select(person => person with
+            {
+                Skills = person.Skills is null
+                    ? null
+                    : new ReadOnlyDictionary<SocietySkill, int>(new Dictionary<SocietySkill, int>(person.Skills))
+            }).ToArray(),
+            Households = Society.Households.ToArray(),
+            Regions = Society.Regions.ToArray(),
+            Tasks = Society.Tasks.Select(task => task with
+            {
+                ActorIds = task.ActorIds.ToArray(),
+                DependsOn = task.DependsOn?.ToArray()
+            }).ToArray(),
+            CompletedTaskIds = Society.CompletedTaskIds.ToArray()
+        },
+        Land = LandItems.ToArray(),
+        Buildings = BuildingItems.ToArray(),
+        Projects = ProjectItems.Select(project => project with
+        {
+            ContractorSkills = project.ContractorSkills is null
+                ? null
+                : new ReadOnlyDictionary<SocietySkill, int>(new Dictionary<SocietySkill, int>(project.ContractorSkills)),
+            WorkerIds = project.WorkerIds?.ToArray()
+        }).ToArray(),
+        Stocks = StockItems.Select(stock => stock with
+        {
+            Items = new ReadOnlyDictionary<string, int>(new Dictionary<string, int>(stock.Items, StringComparer.Ordinal))
+        }).ToArray(),
+        Health = HealthItems.ToArray(),
+        Contractors = ContractorItems.Select(contractor => contractor with
+        {
+            Skills = new ReadOnlyDictionary<string, int>(new Dictionary<string, int>(contractor.Skills, StringComparer.Ordinal))
+        }).ToArray(),
+        Events = EventItems.ToArray(),
+        Map = Map is null ? null : Map with
+        {
+            Nodes = Map.NodeItems.Select(node => node with { ResourceTags = node.ResourceTags?.ToArray() }).ToArray(),
+            Routes = Map.RouteItems.ToArray()
+        }
+    };
+
+    public IReadOnlyList<string> ValidateInvariants()
+    {
+        try
+        {
+            WorldTransactionEngine.Validate(this);
+            return [];
+        }
+        catch (Exception ex)
+        {
+            return [ex.Message];
+        }
+    }
+
     public IReadOnlyList<LandParcel> LandItems => Land ?? [];
     public IReadOnlyList<Building> BuildingItems => Buildings ?? [];
     public IReadOnlyList<ConstructionProject> ProjectItems => Projects ?? [];
@@ -302,7 +360,7 @@ public sealed class WorldTransactionEngine
         return state with { Society = state.Society with { Households = households.AsReadOnly() } };
     }
 
-    private static void Validate(IntegratedWorldState state)
+    internal static void Validate(IntegratedWorldState state)
     {
         var regions = state.Society.Regions.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
         if (state.Map is not null)
