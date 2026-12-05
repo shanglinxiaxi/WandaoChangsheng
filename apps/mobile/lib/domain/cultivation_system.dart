@@ -297,13 +297,12 @@ class CultivationEngine {
       lastPracticeDay: day,
     );
     const stageNames = ['初期', '中期', '后期', '圆满'];
-    final stageLabel = stageNames[nextStage];
     return BreakthroughResult(
       state: next,
       success: success,
       successChance: chance,
       message: success
-          ? '突破成功，境界提升至${nextRealm.chineseName}·${const ['初期', '中期', '后期', '圆满'][nextStage]}。'
+          ? '突破成功，境界提升至${nextRealm.chineseName}·${stageNames[nextStage]}。'
           : '突破失败，根基受到震荡，损失部分修为进度；可继续积累后再次尝试。',
     );
   }
@@ -343,9 +342,9 @@ class CultivationEngine {
         (technique?.proficiency ?? 0) ~/ 10 +
         input.environmentQuality * 15 + input.experienceCount * 25).clamp(0, 3500).toInt();
     final insight = input.insightRoll < insightChance;
-    final updatedTechnique = technique == null
-        ? null
-        : technique.improve(proficiencyGain: input.hours * (insight ? 35 : 12));
+    final updatedTechnique = technique?.improve(
+      proficiencyGain: input.hours * (insight ? 35 : 12),
+    );
     final next = current.copyWith(
       experience: current.experience + gain,
       energy: current.energy - energyCost,
