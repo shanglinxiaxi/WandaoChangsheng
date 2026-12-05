@@ -1112,7 +1112,7 @@ class WorldTransactionEngine {
               }
             }
             addEvent(intent, 'construction_defaulted', '工程$project.id质量未达标，已登记整改要求与违约赔偿$penaltyAmount');
-            summaries.add('工程$project.id暂不验收：质量$project.qualityScore/100，违约赔偿${penaltyAmount}已登记');
+            summaries.add('工程$project.id暂不验收：质量$project.qualityScore/100，违约赔偿$penaltyAmount已登记');
             break;
           }
           if (project.delegated && project.rectificationRequired) {
