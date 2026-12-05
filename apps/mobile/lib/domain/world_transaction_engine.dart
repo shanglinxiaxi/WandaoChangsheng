@@ -481,7 +481,7 @@ class WorldTransactionEngine {
     }
 
     var working = _syncLand(initial);
-    var society = working.society;
+    final society = working.society;
     final people = society.people.toList();
     final regions = society.regions.toList();
     final parcels = working.land.toList();
@@ -564,7 +564,7 @@ class WorldTransactionEngine {
           if (intent.delegated && contractor!.regionId != intent.regionId) {
             throw StateError('承包方不在目标地区，尚无跨地区施工合同');
           }
-          if (intent.delegated && contractor!.availableLabor < _construction.quote(intent.buildingType!).minimumLabor) {
+          if (intent.delegated && contractor.availableLabor < _construction.quote(intent.buildingType!).minimumLabor) {
             throw StateError('承包方可用劳动力不足');
           }
           final contractorSkills = <SocietySkill, int>{};
@@ -619,7 +619,7 @@ class WorldTransactionEngine {
               : null;
           if (project.delegated && contractor == null) throw StateError('承包方已不可用，工程暂停');
           final workerSkills = project.delegated
-              ? {for (final skill in SocietySkill.values) skill: contractor!.skills[skill.name] ?? 0}
+              ? {for (final skill in SocietySkill.values) skill: contractor.skills[skill.name] ?? 0}
               : crewSkills;
           final labor = project.delegated ? contractor!.availableLabor : crew.where((person) => person.energy >= 2).length;
           final advanced = _construction.advance(
@@ -1078,7 +1078,6 @@ class WorldAutoPlanner {
           parcel.use != WorldLandUse.healthcare).firstOrNull;
       if (availablePlot == null) continue;
       final workforce = labor.where((item) => item.regionId == region.id).firstOrNull;
-      final stock = state.stocks.where((item) => item.regionId == region.id).firstOrNull;
       final contractor = allowDelegation
           ? state.contractors.where((item) => item.regionId == region.id && item.active).firstOrNull
           : null;
@@ -1151,7 +1150,7 @@ class WorldAutoPlanner {
           if (selectedCrew.length >= quote.minimumLabor && remaining.values.every((value) => value == 0)) break;
           selectedCrew.add(candidate);
           for (final skill in remaining.keys.toList()) {
-            remaining[skill] = (remaining[skill]! - candidate.skillRank(skill)).clamp(0, 100);
+            remaining[skill] = ((remaining[skill] ?? 0) - candidate.skillRank(skill)).clamp(0, 100);
           }
         }
         final skillsSatisfied = remaining.values.every((value) => value == 0);
@@ -1170,11 +1169,11 @@ class WorldAutoPlanner {
           type: WorldIntentType.startConstruction,
           regionId: region.id,
           requesterId: requesterId,
-          projectId: 'project:${id}',
+          projectId: 'project:$id',
           parcelId: availablePlot.id,
           buildingType: suggested,
           delegated: delegated,
-          contractorId: delegated ? contractor!.id : null,
+          contractorId: delegated ? contractor.id : null,
           contractorSkills: delegated ? contractor!.skills : const {},
           contractorLabor: delegated ? contractor!.availableLabor : 0,
           authorized: true,
