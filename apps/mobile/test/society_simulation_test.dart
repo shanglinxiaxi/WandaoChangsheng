@@ -412,7 +412,7 @@ void main() {
   test('annual aging moves cohorts and migration preserves household land title', () {
     const state = SocietyWorldState(day: 360,
       households: [
-        SocietyHousehold(id: 'h', regionId: 'river', population: 100, grain: 1000,
+        SocietyHousehold(id: 'h', regionId: 'river', population: 100, grain: 200,
           farmland: 4, ownerId: 'clan-x', childCount: 40, adultCount: 50, elderCount: 10),
       ],
       regions: [
