@@ -82,7 +82,7 @@ public sealed class SocietyTaskExecutionTests
 
         Assert.Equal(8, parent.Population);
         Assert.Equal(2, child.Population);
-        Assert.Equal(100, parent.Population + child.Population);
+        Assert.Equal(10, parent.Population + child.Population);
         Assert.Equal(100, parent.Grain + child.Grain);
         Assert.Equal(2, parent.ChildCount + child.ChildCount);
         Assert.Equal(8, parent.AdultCount + child.AdultCount);
