@@ -485,4 +485,45 @@ void main() {
     expect(completed.economy.accounts.single.cash, 18);
   });
 
+
+  test('employment payroll settles wages and carries arrears without creating cash', () {
+    var state = const WorldEconomyState(accounts: [
+      WorldEconomicAccount(
+        id: 'company-account', ownerId: 'company', regionId: 'river', cash: 15,
+      ),
+      WorldEconomicAccount(
+        id: 'worker-account', ownerId: 'worker', regionId: 'river', cash: 0,
+      ),
+    ]);
+    state = engine.apply(
+      initial: state,
+      day: 1,
+      intent: const WorldEconomyIntent(
+        action: WorldEconomyAction.registerEmployment,
+        id: 'worker-contract',
+        accountId: 'company-account',
+        counterpartyAccountId: 'worker-account',
+        personId: 'worker',
+        employerId: 'company',
+        wagePerDay: 10,
+      ),
+    ).state;
+    state = engine.settleDay(state, 2).state;
+    expect(state.employment.single.wageArrears, 0);
+    expect(state.accounts.firstWhere((item) => item.id == 'company-account').cash, 5);
+    expect(state.accounts.firstWhere((item) => item.id == 'worker-account').cash, 10);
+
+    state = engine.settleDay(state, 3).state;
+    expect(state.employment.single.wageArrears, 10);
+    expect(state.accounts.firstWhere((item) => item.id == 'worker-account').cash, 10);
+
+    final funded = state.accounts.map((item) =>
+        item.id == 'company-account' ? item.copyWith(cash: 20) : item).toList();
+    state = state.copyWith(accounts: funded);
+    state = engine.settleDay(state, 4).state;
+    expect(state.employment.single.wageArrears, 0);
+    expect(state.accounts.firstWhere((item) => item.id == 'company-account').cash, 0);
+    expect(state.accounts.firstWhere((item) => item.id == 'worker-account').cash, 30);
+  });
+
 }
