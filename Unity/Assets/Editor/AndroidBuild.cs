@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -15,7 +16,7 @@ namespace Wandao.Unity.Editor
     public static class AndroidBuild
     {
         private const string ScenePath = "Assets/Scenes/WorldBootstrap.unity";
-        private const string OutputPath = "../build/Android/WandaoChangsheng.apk";
+        private const string OutputPath = "build/Android/WandaoChangsheng.apk";
 
         [MenuItem("Wandao/Build Android APK")]
         public static void PerformBuild()
@@ -36,14 +37,14 @@ namespace Wandao.Unity.Editor
             PlayerSettings.Android.androidIsGame = true;
             PlayerSettings.Android.useCustomKeystore = false;
             PlayerSettings.SetScriptingBackend(
-                UnityEditor.Build.NamedBuildTarget.Android,
-                UnityEditor.Build.ScriptingImplementation.IL2CPP);
+                NamedBuildTarget.Android,
+                ScriptingImplementation.IL2CPP);
             PlayerSettings.SetManagedStrippingLevel(
                 UnityEditor.Build.NamedBuildTarget.Android,
-                UnityEditor.Build.ManagedStrippingLevel.Low);
+                ManagedStrippingLevel.Low);
 
-            var output = Path.GetFullPath(Path.Combine(
-                Application.dataPath, OutputPath));
+            var projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            var output = Path.GetFullPath(Path.Combine(projectRoot, OutputPath));
             Directory.CreateDirectory(Path.GetDirectoryName(output));
 
             var options = new BuildPlayerOptions
