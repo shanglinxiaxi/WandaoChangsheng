@@ -625,7 +625,7 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
 
     private static void ValidateGraph(
         IReadOnlyDictionary<string, SocietyTask> tasks,
-        IReadOnlySet<string> completed)
+        ISet<string> completed)
     {
         var visiting = new HashSet<string>(StringComparer.Ordinal);
         var visited = new HashSet<string>(StringComparer.Ordinal);
@@ -648,7 +648,7 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
         Person person,
         SocietyTask task,
         IReadOnlyList<PersonLifeProfile> profiles,
-        IReadOnlySet<string> occupied)
+        ISet<string> occupied)
     {
         var profile = profiles.FirstOrDefault(item => item.PersonId == person.Id);
         return person.Active && person.RegionId == task.RegionId &&
