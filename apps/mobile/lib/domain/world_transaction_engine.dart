@@ -1207,9 +1207,6 @@ class WorldTransactionEngine {
             );
             order = (order - 1).clamp(0, 100).toInt();
           }
-          if (building.type == SocietyBuildingType.workshop) {
-            demandBonus += 1;
-          }
         }
         for (var b = 0; b < buildings.length; b++) {
           final updated = regionalBuildings.where((item) => item.id == buildings[b].id).firstOrNull;
