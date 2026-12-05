@@ -200,13 +200,15 @@ class _FactionPageState extends State<FactionPage> {
       final loadedNames = results[1] as ProgressionNames;
       final p = all.isEmpty ? null : all.first;
       final f = p?.factionId == null ? null : await repo.loadFaction(p!.factionId!);
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         player = p;
         faction = f;
         characters = all;
         names = loadedNames;
         loading = false;
-      });
+        });
+      }
     } catch (e) {
       if (mounted) setState(() { loading = false; message = '读取失败：$e'; });
     }
