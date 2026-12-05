@@ -301,12 +301,20 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<Integrat
                 (int)Math.Clamp((long)(market.Vacancies - market.Unemployment) * 2 /
                     Math.Max(1, market.LaborSupply), -5, 5);
             var netMigration = market.MigrationPressure;
+            var inflow = recentPopulation(migration, region.Id, day, true);
+            var outflow = recentPopulation(migration, region.Id, day, false);
+            var landDemand = (int)Math.Clamp((long)inflow + market.Vacancies - outflow, 0L, 100000L);
+            var landPriceIndex = Math.Clamp(region.LandPriceIndex +
+                Math.Clamp(netMigration / 10 + market.HousingDemand / 20, -5, 5), 25, 500);
             var housingPrice = Math.Clamp(region.HousingPrice +
                 Math.Clamp(netMigration / 5 + market.HousingDemand / 10, -5, 5), 10, 10000);
+            var orderDelta = (int)Math.Clamp((long)market.Vacancies - inflow, -50L, 30L) / 10;
             return region with
             {
                 HousingDemand = market.HousingDemand,
                 HousingPrice = housingPrice,
+                LandDemand = landDemand,
+                LandPriceIndex = landPriceIndex,
                 WageIndex = Math.Clamp(region.WageIndex + wagePressure, 25, 500),
                 LaborSupply = market.LaborSupply,
                 LaborDemand = (int)Math.Clamp(
@@ -318,8 +326,9 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<Integrat
                         .Sum(building => (long)building.Level * 2) +
                     snapshot.ProjectItems.Count(project => project.RegionId == region.Id &&
                         !project.Defaulted && project.Progress < 100), 0L, 100000L),
-                MigrationInflow = recentPopulation(migration, region.Id, day, true),
-                MigrationOutflow = recentPopulation(migration, region.Id, day, false),
+                MigrationInflow = inflow,
+                MigrationOutflow = outflow,
+                Order = Math.Clamp(region.Order + orderDelta, 0, 100),
                 DemandBonus = Math.Clamp(region.DemandBonus + netMigration, 0, 100000)
             };
         }, StringComparer.Ordinal);
@@ -371,6 +380,11 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<Integrat
         }
         newEvents.AddRange(producedMedicine);
 
+        var landValues = snapshot.LandItems.ToDictionary(parcel => parcel.Id, parcel =>
+        {
+            var index = regionChanges[parcel.RegionId].LandPriceIndex;
+            return checked((long)parcel.Area * Math.Max(1, parcel.Quality) * index / 100);
+        }, StringComparer.Ordinal);
         var changedProfiles = profiles.Values.ToArray();
         var changedUnions = unions.ToArray();
         var changedContracts = contracts.ToArray();
@@ -428,6 +442,10 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<Integrat
                     LaborDemand = change.LaborDemand,
                     MigrationInflow = change.MigrationInflow,
                     MigrationOutflow = change.MigrationOutflow,
+                    LandDemand = change.LandDemand,
+                    LandPriceIndex = change.LandPriceIndex,
+                    Order = Math.Clamp(region.Order + change.Order -
+                        snapshot.Society.Regions.Single(source => source.Id == region.Id).Order, 0, 100),
                     DemandBonus = Math.Max(0, checked(region.DemandBonus +
                         change.DemandBonus - snapshot.Society.Regions.Single(source => source.Id == region.Id).DemandBonus))
                 };
@@ -480,6 +498,14 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<Integrat
                         }
                         : record).ToArray(),
                 Stocks = currentStocks.Select(pair => new ResourceStock(pair.Key, pair.Value)).ToArray(),
+                Land = current.LandItems.Select(parcel =>
+                    landValues.TryGetValue(parcel.Id, out var value)
+                        ? parcel with
+                        {
+                            MarketValue = Math.Max(0, checked(parcel.MarketValue +
+                                value - snapshot.LandItems.Single(source => source.Id == parcel.Id).MarketValue))
+                        }
+                        : parcel).ToArray(),
                 EconomicAccounts = current.EconomicAccountItems.Select(account =>
                 {
                     var before = snapshot.EconomicAccountItems.FirstOrDefault(item => item.Id == account.Id);
