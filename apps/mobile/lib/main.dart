@@ -22,6 +22,7 @@ import 'update_page.dart';
 import 'market_page.dart';
 import 'dungeon_adventure_page.dart';
 import 'relationship_page.dart';
+import 'progression_names_page.dart';
 import 'naming_settings_page.dart';
 
 void main() => runApp(const WandaoApp());
@@ -358,6 +359,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
             _namingEntry(),
             const SizedBox(height: 8),
             _updateEntry(),
+            const SizedBox(height: 8),
+            _progressionNamesEntry(),
             const SizedBox(height: 12),
             _panel(child: Text(_message, style: const TextStyle(fontSize: 15, height: 1.6))),
             const SizedBox(height: 14),
@@ -472,6 +475,19 @@ class _ChroniclePageState extends State<ChroniclePage> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const NamingSettingsPage()),
+          ),
+        ),
+      );
+
+  Widget _progressionNamesEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.badge_outlined, color: Color(0xFFD7BD88)),
+          title: const Text('世界称号设定'),
+          subtitle: const Text('自定义人物境界、境界阶段、势力等级与职位名称'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const ProgressionNamesPage()),
           ),
         ),
       );
