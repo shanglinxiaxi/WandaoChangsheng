@@ -169,7 +169,9 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
                 healthUpdates.TryGetValue(record.HouseholdId, out var updated) ? updated : record)
                 .Concat(healthUpdates.Values.Where(updated =>
                     !current.HealthItems.Any(record => record.HouseholdId == updated.HouseholdId)))
-                .ToArray()
+                .ToArray(),
+            Events = current.EventItems.Concat(healthEvents.Select(item => new WorldEventRecord(
+                item.EventId, item.Day.Value, item.EventType, item.Payload, item.AggregateId))).ToArray()
         }, healthEvents.AsReadOnly());
     }
 
