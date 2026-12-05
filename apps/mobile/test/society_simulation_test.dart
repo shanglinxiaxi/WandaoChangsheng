@@ -197,6 +197,53 @@ void main() {
     expect(result.valley.state.treasury, region.treasury);
   });
 
+  test('valley tax action removes household grain and updates shared regional order', () async {
+    const initial = SocietyWorldState(day: 1,
+      households: [
+        SocietyHousehold(id: 'a', regionId: 'river', population: 60, grain: 240, farmland: 3),
+        SocietyHousehold(id: 'b', regionId: 'river', population: 40, grain: 160, farmland: 2),
+      ],
+      regions: [
+        SocietyRegion(id: 'river', name: '河谷州', warehouse: 20,
+          capacity: 200, treasury: 80, order: 60),
+      ]);
+    final result = await repository.settleWorldTick(
+      tickId: 'coupled-tax-tick',
+      action: ValleyActionType.collectTax,
+      initialSocietyState: initial,
+    );
+    final region = result.society.state.regions.single;
+    final households = result.society.state.households;
+    expect(region.warehouse, 25);
+    expect(region.order, 59);
+    expect(households.firstWhere((h) => h.id == 'a').grain, 177);
+    expect(households.firstWhere((h) => h.id == 'b').grain, 118);
+    expect(result.valley.state.grain, region.warehouse);
+    expect(result.valley.state.order, region.order);
+  });
+
+  test('valley relief action transfers public grain into household rations', () async {
+    const initial = SocietyWorldState(day: 1,
+      households: [
+        SocietyHousehold(id: 'h', regionId: 'river', population: 10, grain: 100, farmland: 2),
+      ],
+      regions: [
+        SocietyRegion(id: 'river', name: '河谷州', warehouse: 20,
+          capacity: 100, treasury: 100, order: 60),
+      ]);
+    final result = await repository.settleWorldTick(
+      tickId: 'coupled-relief-tick',
+      action: ValleyActionType.relief,
+      initialSocietyState: initial,
+    );
+    final region = result.society.state.regions.single;
+    expect(region.warehouse, 10);
+    expect(region.treasury, 85);
+    expect(region.order, 70);
+    expect(result.society.state.households.single.grain, 100);
+    expect(result.valley.state.order, region.order);
+  });
+
   test('world tick rolls back both domains when final receipt write fails', () async {
     final db = await database.database;
     await db.execute('''
