@@ -79,7 +79,7 @@ void main() {
     final restored = await store.load();
     expect(restored.state.totalDays, 14);
     expect(restored.inventory['research_material'], 2);
-    expect(await SharedPreferencesAsync().getString('wandao.sign_in.snapshot.v1'), isNull);
+    expect((await SharedPreferences.getInstance()).getString('wandao.sign_in.snapshot.v1'), isNull);
   });
 
   test('inventory changes are idempotent and cannot create negative balance', () async {
