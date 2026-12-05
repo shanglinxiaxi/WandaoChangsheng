@@ -17,6 +17,7 @@ import 'domain/world_transaction_engine.dart';
 import 'domain/world_calendar.dart';
 import 'domain/progression_names.dart';
 import 'domain/progression_names_repository.dart';
+import 'domain/cultivation_service.dart';
 import 'beginner_journey_page.dart';
 import 'valley_campaign_page.dart';
 import 'cultivation_page.dart';
@@ -130,13 +131,28 @@ class _ChroniclePageState extends State<ChroniclePage> {
         intents: const [],
         advanceDay: true,
       );
+      var summary = result.summaries.isEmpty
+          ? '世界时间已推进。'
+          : result.summaries.join('；');
+      final characters = await _repository.loadCharacters();
+      PlayerCharacter? updatedPlayer;
+      if (characters.isNotEmpty) {
+        try {
+          updatedPlayer = await CultivationService().processWorldDay(
+            player: characters.first,
+            day: result.state.society.day,
+          );
+          if (updatedPlayer != null) summary += ' 自动闭关修炼已结算。';
+        } catch (error) {
+          summary += ' 自动修炼结算稍后重试：$error';
+        }
+      }
       if (!mounted) return;
       setState(() {
         _integratedState = result.state;
         _worldDay = result.state.society.day;
-        _message = result.summaries.isEmpty
-            ? '世界时间已推进。'
-            : result.summaries.join('；');
+        if (updatedPlayer != null) _player = updatedPlayer;
+        _message = summary;
       });
     } catch (error) {
       if (mounted) setState(() => _message = '世界时间推进失败：$error');
