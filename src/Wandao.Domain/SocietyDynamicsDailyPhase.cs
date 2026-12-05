@@ -71,6 +71,11 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
             }
 
             var ageYears = Math.Max(0, (day - profile.BirthDay) / 360);
+            profile = profile with
+            {
+                Stage = profile.DeathDay is not null ? LifeStage.Deceased :
+                    ageYears < 16 ? LifeStage.Child : ageYears < 65 ? LifeStage.Adult : LifeStage.Elder
+            };
             var shouldDie = profile.DeathDay is null &&
                 (ageYears >= 95 || profile.Health == 0 &&
                     (health is null || health.DiseaseBurden < 85));
@@ -80,7 +85,8 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 {
                     DeathDay = day,
                     DeathCause = profile.Health == 0 ? "疾病或健康衰竭" : "高龄",
-                    Employment = EmploymentStatus.Retired
+                    Employment = EmploymentStatus.Retired,
+                    Stage = LifeStage.Deceased
                 };
                 people[person.Id] = person with { Active = false, Energy = 0 };
                 if (home is not null && home.Population > 0)
@@ -210,7 +216,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                     childId, StableRoll(childId, snapshot.Society.WeatherSeed, day) % 2 == 0
                         ? PersonSex.Female : PersonSex.Male,
                     day, father.PersonId, mother.PersonId, Health: 100,
-                    Fertility: 50, LastAgedDay: day);
+                    Fertility: 50, LastAgedDay: day, Stage: LifeStage.Child);
                 households[home.Id] = home with
                 {
                     Population = checked(home.Population + 1),
