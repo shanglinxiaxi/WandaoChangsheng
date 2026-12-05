@@ -64,7 +64,8 @@ namespace Wandao.UnityRuntime.Persistence
                 if (violations.Count > 0)
                     throw new InvalidOperationException("存档状态违反世界不变量：" + string.Join("；", violations));
 
-                var payload = JsonConvert.SerializeObject(state, Formatting.None, _json);
+                var stateDto = WorldStateDto.FromDomain(state, JsonSerializer.Create(_json));
+                var payload = JsonConvert.SerializeObject(stateDto, Formatting.None, _json);
                 var hash = Sha256(payload);
                 var checkpoint = WorldSaveCheckpointChain.CreateNext(day, worldRevision, hash, latest);
                 var envelope = new WorldSaveEnvelopeDto
