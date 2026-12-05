@@ -103,8 +103,9 @@ public sealed class IntegratedWorldKernelTests
 
         Assert.Equal(IntegratedWorldKernel.RequiredTickPhaseIds.ToArray(),
             kernel.TickPhases.Select(phase => phase.PhaseId).ToArray());
-        Assert.All(kernel.TickPhases,
+        Assert.All(kernel.TickPhases.Take(7),
             phase => Assert.IsAssignableFrom<IWorldSnapshotTickPhase<IntegratedWorldState>>(phase));
+        Assert.IsAssignableFrom<IWorldSequentialTickPhase<IntegratedWorldState>>(kernel.TickPhases.Last());
 
         var result = kernel.RunWorldTick("default-pipeline-day-91", 0, new WorldDay(91));
 
