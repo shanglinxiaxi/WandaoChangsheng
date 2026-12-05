@@ -18,6 +18,13 @@ namespace Wandao.Unity.Editor
         private const string ScenePath = "Assets/Scenes/WorldBootstrap.unity";
         private const string OutputPath = "build/Android/WandaoChangsheng.apk";
 
+        [MenuItem("Wandao/Create or Repair Bootstrap Scene")]
+        public static void CreateOrRepairBootstrapScene()
+        {
+            BuildBootstrapScene();
+            Debug.Log("万道长生启动场景已生成：" + ScenePath);
+        }
+
         [MenuItem("Wandao/Build Android APK")]
         public static void PerformBuild()
         {
