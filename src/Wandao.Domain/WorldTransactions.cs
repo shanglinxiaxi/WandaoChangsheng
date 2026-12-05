@@ -84,6 +84,17 @@ public interface IWorldSnapshotTickPhase<TState> : IWorldTickPhase<TState>
     IWorldTickProposal<TState> Propose(TState worldSnapshot, WorldTickContext context);
 }
 
+/// <summary>
+/// A sequential phase runs after snapshot proposals have been applied. Use only when its
+/// domain operation must observe the combined results of earlier phases (e.g. task execution).
+/// It still calculates a private candidate and returns events; it never writes live state.
+/// </summary>
+public interface IWorldSequentialTickPhase<TState> : IWorldTickPhase<TState>
+{
+    (TState State, IReadOnlyList<WorldEvent> Events) ExecuteWithEvents(
+        TState candidate, WorldTickContext context);
+}
+
 public interface IWorldTickPhase<TState>
 {
     string PhaseId { get; }
@@ -199,6 +210,12 @@ public sealed class WorldTransactionCoordinator<TState>
                         {
                             current = proposal.Apply(current);
                             pendingEvents.AddRange(proposal.Events);
+                        }
+                        else if (phase is IWorldSequentialTickPhase<TState> sequential)
+                        {
+                            var execution = sequential.ExecuteWithEvents(current, context);
+                            current = execution.State;
+                            pendingEvents.AddRange(execution.Events ?? []);
                         }
                         else
                         {
