@@ -854,11 +854,12 @@ class WorldTransactionEngine {
             initial: economy, intent: action, day: society.day,
           );
           economy = economyResult.state;
-          if (penaltyBefore != null) {
-            final penaltyAfter = economy.contractPenalties.firstWhere((item) => item.id == penaltyBefore!.id);
-            final paid = penaltyAfter.paidAmount - penaltyBefore.paidAmount;
+          final paidPenalty = penaltyBefore;
+          if (paidPenalty != null) {
+            final penaltyAfter = economy.contractPenalties.firstWhere((item) => item.id == paidPenalty.id);
+            final paid = penaltyAfter.paidAmount - paidPenalty.paidAmount;
             if (paid > 0) {
-              final penaltyRegion = regionById(penaltyBefore.regionId);
+              final penaltyRegion = regionById(paidPenalty.regionId);
               replaceRegion(penaltyRegion.copyWith(treasury: penaltyRegion.treasury + paid));
             }
           }
@@ -1289,7 +1290,7 @@ class WorldTransactionEngine {
       projects: projects,
       stocks: stocks,
       health: working.health,
-      contractors: working.contractors,
+      contractors: contractors,
       events: events,
       schemaVersion: working.schemaVersion,
       map: working.map,
