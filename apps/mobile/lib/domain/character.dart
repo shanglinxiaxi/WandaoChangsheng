@@ -79,6 +79,7 @@ class PlayerCharacter {
     this.realm = '凡人',
     this.title = '初入尘世',
     this.factionId,
+    this.birthDay = -6479,
   })  : assert(id != ''),
         assert(name != ''),
         assert(level > 0),
@@ -96,6 +97,15 @@ class PlayerCharacter {
   final String realm;
   final String title;
   final String? factionId;
+  /// Absolute world-day index of birth; negative values represent years before the playable era.
+  final int birthDay;
+
+  int ageAtWorldDay(int worldDay, {int daysPerYear = 360}) {
+    if (worldDay < 1 || daysPerYear <= 0 || worldDay < birthDay) {
+      throw ArgumentError('人物出生纪年或当前世界日期无效');
+    }
+    return (worldDay - birthDay) ~/ daysPerYear;
+  }
 
   CharacterAttributes get effectiveAttributes =>
       baseAttributes + equipmentBonuses;
@@ -200,6 +210,7 @@ class PlayerCharacter {
     String? title,
     String? factionId,
     bool clearFaction = false,
+    int? birthDay,
   }) =>
       PlayerCharacter(
         id: id,
@@ -214,6 +225,7 @@ class PlayerCharacter {
         realm: realm ?? this.realm,
         title: title ?? this.title,
         factionId: clearFaction ? null : factionId ?? this.factionId,
+        birthDay: birthDay ?? this.birthDay,
       );
 
   Map<String, Object?> toJson() => {
@@ -228,6 +240,7 @@ class PlayerCharacter {
         'realm': realm,
         'title': title,
         'factionId': factionId,
+        'birthDay': birthDay,
       };
 
   factory PlayerCharacter.fromJson(Map<String, Object?> json) =>
@@ -251,5 +264,6 @@ class PlayerCharacter {
         realm: json['realm'] as String? ?? '凡人',
         title: json['title'] as String? ?? '初入尘世',
         factionId: json['factionId'] as String?,
+        birthDay: json['birthDay'] as int? ?? -6479,
       );
 }
