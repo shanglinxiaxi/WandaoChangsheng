@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'dungeon.dart';
 
 class DungeonForge {
@@ -19,17 +21,35 @@ class DungeonForge {
     if (a.id == b.id) {
       throw ArgumentError('不能将同一个秘境与自身融合');
     }
+
+    final parents = [a.id, b.id]..sort();
+    final parentA = parents[0];
+    final parentB = parents[1];
+    final encodedA = base64Url.encode(utf8.encode(parentA));
+    final encodedB = base64Url.encode(utf8.encode(parentB));
+    final stableKey = '$parentA\u0000$parentB';
+    final seed = _stableSeed(stableKey);
+    final first = a.id == parentA ? a : b;
+    final second = a.id == parentA ? b : a;
     final combined = <String>{...a.resources, ...b.resources}.toList()..sort();
-    final seed = ((a.seed * 31) ^ b.seed) & 0x7fffffff;
+
     return Dungeon(
-      id: 'fusion-${seed.toRadixString(16)}',
-      name: '${a.ecology}×${b.ecology}·融合界',
+      id: 'fusion-$encodedA.$encodedB',
+      name: '${first.ecology}×${second.ecology}·融合界',
       seed: seed,
-      ecology: '${a.ecology}与${b.ecology}共生',
+      ecology: '${first.ecology}与${second.ecology}共生',
       resources: combined,
       danger: ((a.danger + b.danger + 1) / 2).ceil().clamp(1, 10).toInt(),
-      parentIds: [a.id, b.id],
+      parentIds: parents,
     );
+  }
+
+  int _stableSeed(String value) {
+    var hash = 0x811c9dc5;
+    for (final unit in value.codeUnits) {
+      hash = ((hash ^ unit) * 0x01000193) & 0x7fffffff;
+    }
+    return hash;
   }
 
   void _ensureAvailable(Dungeon dungeon) {
