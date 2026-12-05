@@ -1467,10 +1467,12 @@ class WorldTransactionEngine {
       final defense = regionalBuildings.where((building) =>
           building.type == SocietyBuildingType.wall ||
           building.type == SocietyBuildingType.fortress ||
-          building.type == SocietyBuildingType.castle)
+          building.type == SocietyBuildingType.castle ||
+          building.type == SocietyBuildingType.city)
           .fold<int>(0, (sum, building) =>
               sum + building.level * (building.type == SocietyBuildingType.wall ? 3 :
-                  building.type == SocietyBuildingType.fortress ? 6 : 8) * building.condition ~/ 100);
+                  building.type == SocietyBuildingType.fortress ? 6 :
+                  building.type == SocietyBuildingType.castle ? 8 : 12) * building.condition ~/ 100);
       if (day % 30 == 0 && defense >= 10) {
         order = (order + defense ~/ 10).clamp(0, 100).toInt();
       }
