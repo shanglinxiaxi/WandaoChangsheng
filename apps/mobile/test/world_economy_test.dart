@@ -114,13 +114,23 @@ void main() {
     expect(state.leases.single.arrears, 20);
     expect(state.accounts.firstWhere((item) => item.id == 'landlord').cash, 0);
 
-    final fundedTenant = state.accounts
-        .map((item) => item.id == 'tenant' ? item.copyWith(cash: 50) : item)
-        .toList();
-    state = state.copyWith(accounts: fundedTenant);
+    state = engine.apply(
+      initial: state,
+      day: 11,
+      intent: const WorldEconomyIntent(
+        action: WorldEconomyAction.issueCredit,
+        id: 'rent-credit',
+        accountId: 'tenant',
+        counterpartyAccountId: 'bank',
+        debtId: 'rent-loan',
+        principal: 50,
+        interestRateBps: 0,
+        dueDay: 60,
+      ),
+    ).state;
     state = engine.settleDay(state, 21).state;
     expect(state.leases.single.arrears, 0);
-    expect(state.accounts.firstWhere((item) => item.id == 'tenant').cash, 10);
+    expect(state.accounts.firstWhere((item) => item.id == 'tenant').cash, 20);
     expect(state.accounts.firstWhere((item) => item.id == 'landlord').cash, 40);
   });
 
@@ -555,9 +565,20 @@ void main() {
     expect(state.employment.single.wageArrears, 10);
     expect(state.accounts.firstWhere((item) => item.id == 'worker-account').cash, 10);
 
-    final funded = state.accounts.map((item) =>
-        item.id == 'company-account' ? item.copyWith(cash: 20) : item).toList();
-    state = state.copyWith(accounts: funded);
+    state = engine.apply(
+      initial: state,
+      day: 3,
+      intent: const WorldEconomyIntent(
+        action: WorldEconomyAction.issueCredit,
+        id: 'payroll-credit',
+        accountId: 'company-account',
+        counterpartyAccountId: 'bank-account',
+        debtId: 'payroll-loan',
+        principal: 15,
+        interestRateBps: 0,
+        dueDay: 30,
+      ),
+    ).state;
     state = engine.settleDay(state, 4).state;
     expect(state.employment.single.wageArrears, 0);
     expect(state.accounts.firstWhere((item) => item.id == 'company-account').cash, 0);
