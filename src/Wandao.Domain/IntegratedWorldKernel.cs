@@ -19,7 +19,7 @@ public sealed class IntegratedWorldKernel
         IntegratedWorldState initialState,
         IEnumerable<IWorldTickPhase<IntegratedWorldState>>? initialTickPhases = null)
     {
-        ArgumentNullException.ThrowIfNull(initialState);
+        if (initialState is null) throw new ArgumentNullException(nameof(initialState));
         _coordinator = new WorldTransactionCoordinator<IntegratedWorldState>(
             initialState,
             Array.Empty<IWorldIntentHandler<IntegratedWorldState>>(),
@@ -182,7 +182,7 @@ public sealed class IntegratedWorldKernel
         bool authorized = false,
         int contractDueDay = 0)
     {
-        ArgumentNullException.ThrowIfNull(workerIds);
+        if (workerIds is null) throw new ArgumentNullException(nameof(workerIds));
         return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
         {
             if (string.IsNullOrWhiteSpace(projectId) || string.IsNullOrWhiteSpace(requesterId) ||
@@ -347,7 +347,7 @@ public sealed class IntegratedWorldKernel
         string projectId,
         IReadOnlyList<string> inspectorPersonIds)
     {
-        ArgumentNullException.ThrowIfNull(inspectorPersonIds);
+        if (inspectorPersonIds is null) throw new ArgumentNullException(nameof(inspectorPersonIds));
         return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
         {
             var project = candidate.ProjectItems.FirstOrDefault(item => item.Id == projectId)
@@ -420,7 +420,7 @@ public sealed class IntegratedWorldKernel
         WorldDay day,
         MarketOrder order)
     {
-        ArgumentNullException.ThrowIfNull(order);
+        if (order is null) throw new ArgumentNullException(nameof(order));
         return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
         {
             if (string.IsNullOrWhiteSpace(order.Id) ||
@@ -455,7 +455,7 @@ public sealed class IntegratedWorldKernel
         WorldDay day,
         LandLeaseContract lease)
     {
-        ArgumentNullException.ThrowIfNull(lease);
+        if (lease is null) throw new ArgumentNullException(nameof(lease));
         return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
         {
             if (string.IsNullOrWhiteSpace(lease.Id) ||
@@ -555,7 +555,7 @@ public sealed class IntegratedWorldKernel
         WorldDay day,
         IReadOnlyList<DomainWorldIntent> intents)
     {
-        ArgumentNullException.ThrowIfNull(intents);
+        if (intents is null) throw new ArgumentNullException(nameof(intents));
         var snapshot = ReadSnapshot();
         if (intents.Count == 0)
             return new(false, "transaction_has_no_intents", snapshot.State, snapshot.Revision, []);
