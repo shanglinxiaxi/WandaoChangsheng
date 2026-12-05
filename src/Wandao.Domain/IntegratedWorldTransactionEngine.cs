@@ -532,6 +532,7 @@ public sealed class WorldTransactionEngine
                 task.TargetOwnerId is not null && !state.Society.Households.Any(home => home.Id == task.TargetOwnerId) ||
                 task.NewHouseholdId is not null &&
                     (string.IsNullOrWhiteSpace(task.NewHouseholdId) ||
+                     !state.Society.CompletedTaskIds.Contains(task.Id, StringComparer.Ordinal) &&
                      state.Society.Households.Any(home => home.Id == task.NewHouseholdId)) ||
                 task.Action is SocietyAction.Harvest or SocietyAction.Store or
                     SocietyAction.AssessTax or SocietyAction.Relief or SocietyAction.SplitHousehold &&
