@@ -132,9 +132,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
     final b = _archives[_archives.length - 2];
     final fused = _forge.fuse(a, b);
     final repository = CoreGameRepository();
-    await repository.deleteDungeon(a.id);
-    await repository.deleteDungeon(b.id);
-    await repository.saveDungeon(fused);
+    await repository.replaceDungeonsWithFusion([a.id, b.id], fused);
     if (!mounted) return;
     setState(() {
       _archives.removeLast();
