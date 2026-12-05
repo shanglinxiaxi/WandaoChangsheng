@@ -143,6 +143,59 @@ void main() {
     expect((await repository.loadSocietyWorldState()).day, 2);
   });
 
+  test('society market decisions flow back into the valley world projection', () async {
+    const initial = SocietyWorldState(day: 1,
+      people: [
+        SocietyPerson(id: 'merchant', name: '行商', role: SocietyRole.merchant, skill: 2),
+      ],
+      households: [
+        SocietyHousehold(id: 'h', regionId: 'river', population: 10, grain: 100, farmland: 2),
+      ],
+      regions: [
+        SocietyRegion(id: 'river', name: '河谷州', warehouse: 20,
+          capacity: 100, market: 10, treasury: 100, price: 12),
+      ],
+      tasks: [
+        SocietyTask(id: 'sell', action: SocietyAction.trade,
+          actorIds: ['merchant'], regionId: 'river', amount: 5),
+      ]);
+    final result = await repository.settleWorldTick(
+      tickId: 'coupled-market-tick',
+      action: ValleyActionType.rest,
+      initialSocietyState: initial,
+    );
+    final region = result.society.state.regions.single;
+    expect(region.market, 5);
+    expect(region.treasury, greaterThan(100));
+    expect(result.valley.state.marketGrain, region.market);
+    expect(result.valley.state.treasury, region.treasury);
+    expect(result.valley.state.grain, region.warehouse);
+    expect(result.valley.state.population, 10);
+    expect(result.valley.state.farmland, 2);
+  });
+
+  test('valley transport action changes the shared society regional inventory', () async {
+    const initial = SocietyWorldState(day: 1,
+      households: [
+        SocietyHousehold(id: 'h', regionId: 'river', population: 10, grain: 100, farmland: 2),
+      ],
+      regions: [
+        SocietyRegion(id: 'river', name: '河谷州', warehouse: 20,
+          capacity: 100, market: 0, treasury: 100, price: 10),
+      ]);
+    final result = await repository.settleWorldTick(
+      tickId: 'coupled-transport-tick',
+      action: ValleyActionType.transport,
+      initialSocietyState: initial,
+    );
+    final region = result.society.state.regions.single;
+    expect(region.warehouse, 0);
+    expect(region.market, 20);
+    expect(region.treasury, 98);
+    expect(result.valley.state.marketGrain, region.market);
+    expect(result.valley.state.treasury, region.treasury);
+  });
+
   test('world tick rolls back both domains when final receipt write fails', () async {
     final db = await database.database;
     await db.execute('''
