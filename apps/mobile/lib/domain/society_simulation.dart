@@ -724,11 +724,30 @@ class SocietySimulationEngine {
         case SocietyAction.rest:
           note='参与者休整';ok=true;break;
         case SocietyAction.migrate:
-          if(home==null||task.targetRegionId==null||!regions.containsKey(task.targetRegionId)||task.routeCost<=0){note='迁徙目标地区或地图路线无效';break;}
-          if (region.treasury < task.routeToll) {note='迁徙路费不足';break;}
-          homes[home.id]=home.copyWith(regionId:task.targetRegionId);
-          regions[region.id]=region.copyWith(treasury:region.treasury-task.routeToll);
-          note='${home.id}迁往 ${task.targetRegionId}，路程 ${task.routeCost}';ok=true;break;
+          if(home==null||task.targetRegionId==null||!regions.containsKey(task.targetRegionId)||task.targetRegionId==region.id||task.routeCost<=0){note='迁徙目标地区或地图路线无效';break;}
+          final destination = regions[task.targetRegionId]!;
+          final householdTravelCost = home.population * ((task.routeCost + 9) ~/ 10);
+          final publicTravelCost = task.routeToll + task.routeCost;
+          if (home.grain < householdTravelCost || region.treasury < publicTravelCost) {
+            note='家庭迁徙口粮或公共道路费用不足';break;
+          }
+          final members = people.values.where((person) =>
+              person.householdId == home.id && person.regionId == home.regionId).toList();
+          homes[home.id]=home.copyWith(
+            regionId:task.targetRegionId,
+            grain:home.grain-householdTravelCost,
+          );
+          for (final member in members) {
+            people[member.id] = member.copyWith(regionId: task.targetRegionId);
+          }
+          regions[region.id]=region.copyWith(
+            treasury:region.treasury-publicTravelCost,
+            order:(region.order-1).clamp(0,100).toInt(),
+          );
+          regions[destination.id]=destination.copyWith(
+            order:(destination.order+1).clamp(0,100).toInt(),
+          );
+          note='${home.id}携${members.length}名登记家庭成员迁往${task.targetRegionId}；消耗迁徙口粮${householdTravelCost}，原地土地权属保留';ok=true;break;
         case SocietyAction.splitHousehold:
           if(home==null||task.amount<=0||task.amount>=home.population||homes.containsKey(task.id)){note='家庭分化人数或新家庭编号无效';break;}
           final childShare=home.childCount*task.amount~/home.population;
