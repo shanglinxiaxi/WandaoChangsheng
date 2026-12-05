@@ -38,7 +38,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       SocietyWorldState society;
       try {
         society = await _repository.loadSocietyWorldState();
-        if (society.people.isEmpty) {
+        if (society.people.isEmpty && society.households.isEmpty && society.regions.isEmpty) {
           society = _initialSociety(state);
           await _repository.saveSocietyWorldState(society);
         }
