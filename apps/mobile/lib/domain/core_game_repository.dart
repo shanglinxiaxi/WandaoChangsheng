@@ -7,6 +7,7 @@ import 'faction.dart';
 import 'dungeon.dart';
 import 'game_database.dart';
 import 'valley_world_engine.dart';
+import 'society_simulation.dart';
 
 /// Local-first persistence for the two primary game entities.
 class CoreGameRepository {
@@ -485,4 +486,76 @@ class CoreGameRepository {
     final db = await _database.database;
     await db.delete('world_archives', where: 'id = ?', whereArgs: [id]);
   }
+
+  Future<SocietyWorldState> loadSocietyWorldState({
+    String worldId = 'hegu_zhou',
+  }) async {
+    final db = await _database.database;
+    final rows = await db.query('society_world_state',
+        where: 'world_id = ?', whereArgs: [worldId], limit: 1);
+    if (rows.isEmpty) return const SocietyWorldState();
+    final decoded = jsonDecode(rows.single['payload'] as String);
+    if (decoded is! Map<String, dynamic>) {
+      throw StateError('社会模拟存档损坏');
+    }
+    return SocietyWorldState.fromJson(decoded);
+  }
+
+  Future<void> saveSocietyWorldState(
+    SocietyWorldState state, {String worldId = 'hegu_zhou'}
+  ) async {
+    final db = await _database.database;
+    await db.insert('society_world_state', {
+      'world_id': worldId,
+      'payload': jsonEncode(state.toJson()),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<SocietySettlement> settleSocietyDay({
+    required String settlementId,
+    required SocietyWorldState initialState,
+    String worldId = 'hegu_zhou',
+  }) async {
+    if (settlementId.trim().isEmpty) throw ArgumentError('结算编号不能为空');
+    final db = await _database.database;
+    return db.transaction((txn) async {
+      final receipts = await txn.query('society_day_receipts',
+          where: 'settlement_id = ?', whereArgs: [settlementId], limit: 1);
+      if (receipts.isNotEmpty) {
+        final decoded = jsonDecode(receipts.single['result_payload'] as String);
+        if (decoded is! Map<String, dynamic>) throw StateError('社会结算回执损坏');
+        final result = decoded['state'];
+        if (result is! Map<String, dynamic>) throw StateError('社会结算状态损坏');
+        return SocietySettlement(
+          SocietyWorldState.fromJson(result),
+          (decoded['summaries'] as List).cast<String>(),
+        );
+      }
+      final rows = await txn.query('society_world_state',
+          where: 'world_id = ?', whereArgs: [worldId], limit: 1);
+      final current = rows.isEmpty
+          ? initialState
+          : SocietyWorldState.fromJson(
+              jsonDecode(rows.single['payload'] as String) as Map<String, dynamic>);
+      final result = const SocietySimulationEngine().settleDay(current);
+      final now = DateTime.now().toUtc().toIso8601String();
+      await txn.insert('society_world_state', {
+        'world_id': worldId,
+        'payload': jsonEncode(result.state.toJson()),
+        'updated_at': now,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      await txn.insert('society_day_receipts', {
+        'settlement_id': settlementId,
+        'world_id': worldId,
+        'result_payload': jsonEncode({
+          'state': result.state.toJson(),
+          'summaries': result.summaries,
+        }),
+        'created_at': now,
+      });
+      return result;
+    });
+  }
+
 }
