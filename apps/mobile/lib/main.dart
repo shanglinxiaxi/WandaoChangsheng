@@ -53,6 +53,24 @@ class _ChroniclePageState extends State<ChroniclePage> {
   Dungeon? _current;
   String _message = '天地初开，万道未定。你在一处古老洞府中醒来。';
 
+  @override
+  void initState() {
+    super.initState();
+    _loadArchives();
+  }
+
+  Future<void> _loadArchives() async {
+    try {
+      final saved = await CoreGameRepository().loadDungeons();
+      if (!mounted) return;
+      setState(() => _archives
+        ..clear()
+        ..addAll(saved.where((item) => item.disposition == DungeonDisposition.preserved)));
+    } catch (error) {
+      if (mounted) setState(() => _message = '读取世界档案失败：$error');
+    }
+  }
+
   void _explore() {
     setState(() {
       _current = _generator.generate(_seed++);
@@ -64,6 +82,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
     final dungeon = _current;
     if (dungeon == null) return;
     final preserved = _forge.preserve(dungeon);
+    await CoreGameRepository().saveDungeon(preserved);
     var rewardMessage = '秘境已纳入本次游玩期间的世界档案。';
     try {
       final repository = CoreGameRepository();
@@ -104,8 +123,12 @@ class _ChroniclePageState extends State<ChroniclePage> {
     setState(() {
       final a = _archives.removeAt(_archives.length - 1);
       final b = _archives.removeAt(_archives.length - 1);
-      _archives.add(_forge.fuse(a, b));
+      final fused = _forge.fuse(a, b);
+      _archives.add(fused);
       _message = '两方天地的规则开始交融，新的融合界已经生成。';
+      CoreGameRepository().deleteDungeon(a.id);
+      CoreGameRepository().deleteDungeon(b.id);
+      CoreGameRepository().saveDungeon(fused);
     });
   }
 
