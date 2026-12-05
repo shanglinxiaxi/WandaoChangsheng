@@ -15,6 +15,8 @@ import 'domain/core_game_repository.dart';
 import 'domain/character.dart';
 import 'domain/world_transaction_engine.dart';
 import 'domain/world_calendar.dart';
+import 'domain/progression_names.dart';
+import 'domain/progression_names_repository.dart';
 import 'beginner_journey_page.dart';
 import 'valley_campaign_page.dart';
 import 'cultivation_page.dart';
@@ -68,6 +70,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
   PlayerCharacter? _player;
   IntegratedWorldState? _integratedState;
   int _worldDay = 1;
+  ProgressionNames _names = const ProgressionNames();
   Dungeon? _current;
   bool _loadingWorld = true;
   bool _savingWorldAction = false;
@@ -86,10 +89,12 @@ class _ChroniclePageState extends State<ChroniclePage> {
         _repository.loadDungeons(),
         _repository.loadCharacters(),
         _repository.loadIntegratedWorldState(),
+        ProgressionNamesRepository().load(),
       ]);
       final saved = results[0] as List<Dungeon>;
       final characters = results[1] as List<PlayerCharacter>;
       final integrated = results[2] as IntegratedWorldState;
+      final names = results[3] as ProgressionNames;
       if (!mounted) return;
       setState(() {
         _archives
@@ -102,6 +107,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
         _player = characters.isEmpty ? null : characters.first;
         _integratedState = integrated;
         _worldDay = integrated.society.day;
+        _names = names;
         _loadingWorld = false;
       });
     } catch (error) {
@@ -310,7 +316,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
                         const Text('当前修行者', style: TextStyle(color: Colors.white60)),
                         const SizedBox(height: 6),
                         Text(
-                          _player == null ? '尚未创建角色' : '${_player!.realm} · ${_player!.title}',
+                          _player == null ? '尚未创建角色' : '${_names.realm(_names.realmIndex(_player!.realm))} · ${_player!.title}',
                           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 14),
@@ -647,7 +653,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
       );
 
   Widget _worldTimePanel() {
-    final date = const WorldCalendar().dateAt(_worldDay);
+    final date = WorldCalendar(eraName: _names.eraName).dateAt(_worldDay);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
