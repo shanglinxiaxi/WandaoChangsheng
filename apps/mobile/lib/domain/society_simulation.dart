@@ -116,6 +116,51 @@ class SocietyWorldState {
     version:j['version'] as int? ?? 1);
 }
 
+
+class SocietyTaskPlanner {
+  const SocietyTaskPlanner();
+
+  SocietyTask? assign({
+    required SocietyWorldState state,
+    required String taskId,
+    required SocietyAction action,
+    required String regionId,
+    required Map<SocietyRole, int> crew,
+    String? householdId,
+    String? targetRegionId,
+    int amount = 1,
+  }) {
+    final selected = <String>[];
+    for (final requirement in crew.entries) {
+      if (requirement.value <= 0) return null;
+      final candidates = state.people
+          .where((person) => person.active &&
+              person.energy > 0 &&
+              person.role == requirement.key &&
+              !selected.contains(person.id))
+          .toList()
+        ..sort((a, b) {
+          final energy = b.energy.compareTo(a.energy);
+          if (energy != 0) return energy;
+          final skill = b.skill.compareTo(a.skill);
+          return skill != 0 ? skill : a.id.compareTo(b.id);
+        });
+      if (candidates.length < requirement.value) return null;
+      selected.addAll(candidates.take(requirement.value).map((p) => p.id));
+    }
+    if (selected.isEmpty) return null;
+    return SocietyTask(
+      id: taskId,
+      action: action,
+      actorIds: List.unmodifiable(selected),
+      regionId: regionId,
+      householdId: householdId,
+      targetRegionId: targetRegionId,
+      amount: amount,
+    );
+  }
+}
+
 class SocietySettlement {
   const SocietySettlement(this.state,this.summaries);
   final SocietyWorldState state;
