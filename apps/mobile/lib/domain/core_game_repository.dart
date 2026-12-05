@@ -411,6 +411,7 @@ class CoreGameRepository {
         actorId: actorId,
       );
       society = coupler.applyValleyToSociety(society, actionResult.state, action: action);
+      final societyAfterAction = society;
       final societyResult = socialEngine.settleDay(society);
       final coupledValleyState = coupler.projectSocietyToValley(
         actionResult.state,
@@ -510,7 +511,7 @@ class CoreGameRepository {
       }
 
       final beforeRegions = {
-        for (final item in societyBeforeTick.regions) item.id: item,
+        for (final item in societyAfterAction.regions) item.id: item,
       };
       final afterRegions = {
         for (final item in societyResult.state.regions) item.id: item,
