@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'domain/dungeon.dart';
 import 'domain/dungeon_forge.dart';
@@ -98,8 +100,14 @@ class _ChroniclePageState extends State<ChroniclePage> {
 
   void _explore() {
     if (_loadingWorld || _savingWorldAction) return;
+    final random = Random.secure();
+    late int seed;
+    do {
+      seed = random.nextInt(0x7fffffff);
+    } while (_archives.any(
+      (archive) => archive.id == 'dungeon-${seed.toRadixString(16)}',
+    ));
     setState(() {
-      final seed = DateTime.now().microsecondsSinceEpoch & 0x7fffffff;
       _current = _generator.generate(seed);
       _message = '你循着灵机踏入秘境，发现一方新的天地。';
     });
