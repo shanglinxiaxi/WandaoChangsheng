@@ -137,8 +137,7 @@ class _CultivationPageState extends State<CultivationPage> {
         note: '境界突破消耗',
       ));
       final updatedPlayer = player.copyWith(realm: _names.realm(result.state.realm.index));
-      await _characters.saveCharacter(updatedPlayer);
-      await _cultivation.save(player.id, result.state);
+      await _characters.saveCharacterAndCultivation(updatedPlayer, result.state);
       if (!mounted) return;
       setState(() {
         _player = updatedPlayer;
@@ -194,8 +193,7 @@ class _CultivationPageState extends State<CultivationPage> {
       final updatedPlayer = result.gainedExperience > 0
           ? player.gainExperience(result.gainedExperience)
           : player;
-      await _characters.saveCharacter(updatedPlayer);
-      await _cultivation.save(player.id, result.state);
+      await _characters.saveCharacterAndCultivation(updatedPlayer, result.state);
       if (!mounted) return;
       setState(() {
         _player = updatedPlayer;
