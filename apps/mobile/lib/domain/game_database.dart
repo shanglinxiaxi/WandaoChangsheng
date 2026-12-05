@@ -46,8 +46,11 @@ class GameDatabase {
       onUpgrade: (database, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createCoreTables(database);
         if (oldVersion < 3) await _createWorldTables(database);
-        if (oldVersion < 4) await _createSimulationTables(database);
-        if (oldVersion < 5) await _upgradeActorLedger(database);
+        if (oldVersion < 4) {
+          await _createSimulationTables(database);
+        } else if (oldVersion < 5) {
+          await _upgradeActorLedger(database);
+        }
       },
     );
     _database = db;
