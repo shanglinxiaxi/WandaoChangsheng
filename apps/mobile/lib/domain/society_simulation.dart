@@ -651,7 +651,7 @@ class SocietySimulationEngine {
           if(target==null||target.id==region.id){note='目的地无效';break;}
           final moved=region.warehouse<task.amount?region.warehouse:task.amount;
           final logisticsSkill=crew.fold<int>(0,(sum,p)=>sum+p.skillRank(SocietySkill.logistics));
-          final unitCost=(region.transportCost-logisticsSkill~/10).clamp(1,region.transportCost);
+          final unitCost=(region.transportCost-logisticsSkill~/10).clamp(1,region.transportCost).toInt();
           final cost=moved*unitCost*task.routeCost+task.routeToll;
           final routeLoss=(moved*task.routeDanger.clamp(0,100)~/100).clamp(0,moved).toInt();
           final delivered=moved-routeLoss;
