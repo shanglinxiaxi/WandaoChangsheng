@@ -10,6 +10,7 @@ import 'sign_in_milestone.dart';
 import 'sign_in_repository.dart';
 import 'sign_in_state.dart';
 import 'sign_in_reward_catalog.dart';
+import 'sign_in_reward_policy.dart';
 import 'sign_in_service.dart';
 
 class SqliteSignInRepository implements SignInRepository {
@@ -158,7 +159,12 @@ class SqliteSignInRepository implements SignInRepository {
     required SignInMilestone milestone,
   }) async {
     final item = GameItemCatalog.get(milestone.rewardKey);
-    if (item == null || milestone.quantity <= 0 || milestone.quantity > 10) {
+    final catalogEntry = SignInRewardCatalog.milestones
+        .where((entry) => entry.id == milestone.id).firstOrNull;
+    if (item == null || !SignInRewardPolicy.isValid(milestone) ||
+        catalogEntry == null || catalogEntry.rewardKey != milestone.rewardKey ||
+        catalogEntry.quantity != milestone.quantity ||
+        catalogEntry.days != milestone.days) {
       throw StateError('Reward definition is not permitted');
     }
     await initialize();
