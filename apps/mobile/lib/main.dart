@@ -760,7 +760,7 @@ class _BattlePageState extends State<BattlePage> {
     setState(() => _saving = true);
     final attempt = _attempt + 1;
     final result = _arena.resolve(
-      seed: 20261205 + attempt,
+      seed: DateTime.now().microsecondsSinceEpoch ^ attempt,
       stage: _stage,
       player: BattleSide(
         name: _army.name,
