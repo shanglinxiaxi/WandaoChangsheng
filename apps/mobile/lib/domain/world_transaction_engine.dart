@@ -377,6 +377,9 @@ class WorldTransactionEngine {
     List<String> actorIds,
   ) {
     final totals = <SocietySkill, int>{};
+    if (actorIds.toSet().length != actorIds.length) {
+      throw StateError('同一人员不能在一项意图中重复计数');
+    }
     for (final id in actorIds) {
       final person = people.where((item) => item.id == id).firstOrNull;
       if (person == null || !person.active) throw StateError('建设参与者不可用：$id');
@@ -564,8 +567,22 @@ class WorldTransactionEngine {
           if (intent.delegated && contractor!.regionId != intent.regionId) {
             throw StateError('承包方不在目标地区，尚无跨地区施工合同');
           }
-          if (intent.delegated && contractor.availableLabor < _construction.quote(intent.buildingType!).minimumLabor) {
-            throw StateError('承包方可用劳动力不足');
+          final requiredLabor = _construction.quote(intent.buildingType!).minimumLabor;
+          if (intent.delegated) {
+            final reserved = projects.where((project) =>
+                project.delegated && project.contractorId == contractor.id)
+                .fold<int>(0, (sum, project) =>
+                    sum + _construction.quote(project.type).minimumLabor);
+            if (contractor.availableLabor - reserved < requiredLabor) {
+              throw StateError('承包方可用劳动力已被其他工程占用');
+            }
+          } else {
+            final reservedWorkers = projects.where((project) =>
+                !project.delegated && project.regionId == intent.regionId)
+                .expand((project) => project.workerIds).toSet();
+            if (intent.actorIds.any(reservedWorkers.contains)) {
+              throw StateError('施工人员已被其他工程占用');
+            }
           }
           final contractorSkills = <SocietySkill, int>{};
           if (contractor != null) {
@@ -603,6 +620,7 @@ class WorldTransactionEngine {
           projects.add(result.project.copyWith(
             landParcelId: parcel.id,
             contractorId: contractor?.id,
+            workerIds: intent.delegated ? const [] : intent.actorIds,
           ));
           replaceParcel(parcel.copyWith(
             use: WorldLandUse.constructionSite,
@@ -618,25 +636,37 @@ class WorldTransactionEngine {
               ? working.contractors.where((item) => item.id == project.contractorId && item.active).firstOrNull
               : null;
           if (project.delegated && contractor == null) throw StateError('承包方已不可用，工程暂停');
+          final assignedWorkerIds = project.delegated
+              ? const <String>[]
+              : (project.workerIds.isEmpty ? intent.actorIds : project.workerIds);
+          final assignedWorkers = assignedWorkerIds.map((id) =>
+              people.firstWhere((person) => person.id == id,
+                  orElse: () => throw StateError('施工人员不存在：$id'))).toList();
           final workerSkills = project.delegated
               ? {for (final skill in SocietySkill.values) skill: contractor.skills[skill.name] ?? 0}
-              : crewSkills;
-          final labor = project.delegated ? contractor!.availableLabor : crew.where((person) => person.energy >= 2).length;
+              : _skillTotals(people, assignedWorkerIds);
+          final reservedContractorLabor = project.delegated
+              ? projects.where((item) => item.id != project.id &&
+                    item.delegated && item.contractorId == project.contractorId)
+                  .fold<int>(0, (sum, item) =>
+                    sum + _construction.quote(item.type).minimumLabor)
+              : 0;
+          final labor = project.delegated
+              ? contractor.availableLabor - reservedContractorLabor
+              : assignedWorkers.where((person) => person.active && person.energy >= 2).length;
           final advanced = _construction.advance(
             project,
             availableLabor: labor,
             workerSkills: workerSkills,
           );
           replaceProject(advanced);
-          if (!project.delegated) {
-            for (final worker in crew) {
-              final index = people.indexWhere((person) => person.id == worker.id);
-              people[index] = worker.copyWith(
-                energy: worker.energy - 1,
-                experience: worker.experience + 1,
-                workload: worker.workload + 1,
-              );
-            }
+          for (final worker in assignedWorkers) {
+            final index = people.indexWhere((person) => person.id == worker.id);
+            people[index] = worker.copyWith(
+              energy: worker.energy - 1,
+              experience: worker.experience + 1,
+              workload: worker.workload + 1,
+            );
           }
           addEvent(intent, 'construction_progress', '工程 ${project.id} 进度达到 ${advanced.progress}%');
           break;
