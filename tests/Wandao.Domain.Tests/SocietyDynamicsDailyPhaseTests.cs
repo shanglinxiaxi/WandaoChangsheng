@@ -29,7 +29,7 @@ public sealed class SocietyDynamicsDailyPhaseTests
         Assert.Equal(1, market.LaborSupply);
         Assert.Equal(1, market.Unemployment);
         Assert.Equal(8, next.Society.Regions.Single().LaborDemand);
-        Assert.Equal(0, initial.PersonProfileItems.Count);
+        Assert.Empty(initial.PersonProfileItems);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class SocietyDynamicsDailyPhaseTests
         var next = new SocietyDynamicsDailyPhase().Execute(initial,
             new WorldTickContext("birth-day", new WorldDay(7200), 0));
 
-        var child = Assert.Single(next.Society.People.Where(person => person.Id.StartsWith("person:birth:", StringComparison.Ordinal)));
+        var child = Assert.Single(next.Society.People, person => person.Id.StartsWith("person:birth:", StringComparison.Ordinal));
         var profile = next.PersonProfileItems.Single(item => item.PersonId == child.Id);
         Assert.Equal("father", profile.FatherId);
         Assert.Equal("mother", profile.MotherId);
@@ -313,7 +313,7 @@ public sealed class SocietyDynamicsDailyPhaseTests
         var next = new SocietyDynamicsDailyPhase().Execute(initial,
             new WorldTickContext("auto-hire", new WorldDay(7200), 0));
 
-        var contract = Assert.Single(next.EmploymentContractItems.Where(item => item.Active));
+        var contract = Assert.Single(next.EmploymentContractItems, item => item.Active);
         Assert.Equal("worker", contract.PersonId);
         Assert.Equal(10, contract.DailyWage);
         Assert.Equal(90, next.EconomicAccountItems.Single(item => item.Id == "treasury").Balance);
