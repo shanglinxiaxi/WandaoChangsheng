@@ -17,7 +17,7 @@ class GameDatabase {
     final root = testPath == null ? await getDatabasesPath() : p.dirname(testPath!);
     final db = await openDatabase(
       testPath ?? p.join(root, 'wandao_game.db'),
-      version: 3,
+      version: 4,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
       },
@@ -40,11 +40,11 @@ class GameDatabase {
         await database.execute('''CREATE TABLE app_meta(
           key TEXT PRIMARY KEY, value TEXT NOT NULL)''');
         await _createCoreTables(database);
-        await _createWorldTables(database);
+        await _createWorldTables(database);\n        await _createSimulationTables(database);
       },
       onUpgrade: (database, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createCoreTables(database);
-        if (oldVersion < 3) await _createWorldTables(database);
+        if (oldVersion < 3) await _createWorldTables(database);\n        if (oldVersion < 4) await _createSimulationTables(database);
       },
     );
     _database = db;
@@ -63,7 +63,24 @@ class GameDatabase {
       id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)''');
   }
 
-  Future<void> closeForTests() async {
+
+  Future<void> _createSimulationTables(DatabaseExecutor database) async {
+    await database.execute('''CREATE TABLE IF NOT EXISTS valley_world_state(
+      world_id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)''');
+    await database.execute('''CREATE TABLE IF NOT EXISTS world_action_receipts(
+      action_id TEXT PRIMARY KEY, world_id TEXT NOT NULL,
+      result_payload TEXT NOT NULL, created_at TEXT NOT NULL)''');
+    await database.execute('''CREATE TABLE IF NOT EXISTS world_resource_ledger(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, world_id TEXT NOT NULL,
+      action_id TEXT NOT NULL, resource TEXT NOT NULL, delta INTEGER NOT NULL,
+      day INTEGER NOT NULL, created_at TEXT NOT NULL,
+      UNIQUE(action_id, resource))''');
+    await database.execute('''CREATE TABLE IF NOT EXISTS world_events(
+      id TEXT PRIMARY KEY, world_id TEXT NOT NULL, action_id TEXT NOT NULL,
+      day INTEGER NOT NULL, event_type TEXT NOT NULL, payload TEXT NOT NULL,
+      created_at TEXT NOT NULL, UNIQUE(world_id, action_id))''');
+  }
+\n  Future<void> closeForTests() async {
     await _database?.close();
     _database = null;
     _opening = null;
