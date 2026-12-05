@@ -457,6 +457,48 @@ void main() {
     );
   });
 
+  test('automatic building maintenance proposes repairs and demand-driven upgrades without new land', () {
+    const state = IntegratedWorldState(
+      society: SocietyWorldState(
+        people: [
+          SocietyPerson(
+            id: 'builder', name: '工匠', role: SocietyRole.official,
+            skills: {'construction': 5},
+          ),
+          SocietyPerson(id: 'worker-2', name: '劳工乙', role: SocietyRole.farmer),
+          SocietyPerson(id: 'worker-3', name: '劳工丙', role: SocietyRole.carrier),
+        ],
+        households: [
+          SocietyHousehold(
+            id: 'family', regionId: 'river', population: 20,
+            adultCount: 20, grain: 100,
+          ),
+        ],
+        regions: [
+          SocietyRegion(
+            id: 'river', name: '河谷', warehouse: 10,
+            capacity: 20, treasury: 100,
+          ),
+        ],
+      ),
+      buildings: [
+        SocietyBuilding(
+          id: 'granary-1', regionId: 'river',
+          type: SocietyBuildingType.granary, condition: 40,
+        ),
+      ],
+      stocks: [
+        WorldResourceStock(regionId: 'river', items: {'timber': 50, 'stone': 50}),
+      ],
+    );
+    final proposals = const WorldAutoPlanner().propose(
+      state,
+      requesterId: 'player',
+    );
+    expect(proposals.map((proposal) => proposal.intent.type),
+        containsAll([WorldIntentType.repairBuilding, WorldIntentType.upgradeBuilding]));
+  });
+
   test('active construction reserves local workforce and creates market demand', () {
     const initial = IntegratedWorldState(
       society: SocietyWorldState(
