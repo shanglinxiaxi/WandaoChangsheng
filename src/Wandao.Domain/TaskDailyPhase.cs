@@ -529,18 +529,16 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                 continue;
             var assignedTask = task with { ActorIds = selected.Select(person => person.Id).ToArray() };
             tasks[task.Id] = assignedTask;
-            task = assignedTask;
-
             var assignment = new SocietyTaskAssignment(
-                task.Id, context.Day.Value, task.ActorIds.ToArray(),
-                task.TravelDays > 0 ? TaskAssignmentStatus.InProgress : TaskAssignmentStatus.Assigned,
+                assignedTask.Id, context.Day.Value, assignedTask.ActorIds.ToArray(),
+                assignedTask.TravelDays > 0 ? TaskAssignmentStatus.InProgress : TaskAssignmentStatus.Assigned,
                 "已分派，等待下一日执行",
-                task.TravelDays, 0);
+                assignedTask.TravelDays, 0);
             if (existing >= 0) assignments[existing] = assignment;
             else assignments.Add(assignment);
-            foreach (var actorId in task.ActorIds) occupied.Add(actorId);
-            Emit(task, "assigned", "society_task_assigned",
-                $"任务 {task.Id} 已分派给 {string.Join(",", task.ActorIds)}");
+            foreach (var actorId in assignedTask.ActorIds) occupied.Add(actorId);
+            Emit(assignedTask, "assigned", "society_task_assigned",
+                $"任务 {assignedTask.Id} 已分派给 {string.Join(",", assignedTask.ActorIds)}");
         }
 
         var next = candidate with
@@ -649,7 +647,7 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                 inventories.Any(item => item.AccountId == task.SellerAccountId &&
                     item.CommodityId == task.CommodityId && item.Quantity > 0) &&
                 accounts.Any(account => account.Id == task.BuyerAccountId && account.Active &&
-                    account.Balance + account.CreditLimit >= (long)task.Amount * task.UnitPrice),
+                    (decimal)account.Balance + account.CreditLimit >= (decimal)task.Amount * task.UnitPrice),
             SocietyAction.AssessTax => home?.EconomicAccountId is not null &&
                 accounts.Any(account => account.Id == home.EconomicAccountId && account.Balance > 0),
             SocietyAction.Relief => region.TreasuryAccountId is not null &&
