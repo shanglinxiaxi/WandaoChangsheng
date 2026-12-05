@@ -42,6 +42,50 @@ public sealed class IntegratedWorldKernel
     /// Applies a double-entry cash transfer through the same atomic world commit boundary.
     /// The ledger entry and its world event are published together with account balances.
     /// </summary>
+    public WorldKernelResult<IntegratedWorldState> StartTravel(
+        string transactionId, long expectedRevision, WorldDay day, string travelId,
+        IReadOnlyList<string> actorIds, string originRegionId, string destinationRegionId) =>
+        CommitTravelMutation(transactionId, expectedRevision, day,
+            state => WorldTravelEngine.Start(state, travelId, actorIds, originRegionId, destinationRegionId, day),
+            travelId, "world_travel_departed", "旅行已经出发：" + originRegionId + " → " + destinationRegionId);
+
+    public WorldKernelResult<IntegratedWorldState> InterruptTravel(
+        string transactionId, long expectedRevision, WorldDay day, string travelId, string reason) =>
+        CommitTravelMutation(transactionId, expectedRevision, day,
+            state => WorldTravelEngine.Interrupt(state, travelId, reason),
+            travelId, "world_travel_interrupted", "旅行已中断：" + reason);
+
+    public WorldKernelResult<IntegratedWorldState> ResumeTravel(
+        string transactionId, long expectedRevision, WorldDay day, string travelId) =>
+        CommitTravelMutation(transactionId, expectedRevision, day,
+            state => WorldTravelEngine.Resume(state, travelId),
+            travelId, "world_travel_resumed", "旅行已从中断位置恢复");
+
+    public WorldKernelResult<IntegratedWorldState> CancelTravel(
+        string transactionId, long expectedRevision, WorldDay day, string travelId) =>
+        CommitTravelMutation(transactionId, expectedRevision, day,
+            state => WorldTravelEngine.Cancel(state, travelId),
+            travelId, "world_travel_cancelled", "旅行已取消，人员保留在当前抵达地区");
+
+    private WorldKernelResult<IntegratedWorldState> CommitTravelMutation(
+        string transactionId, long expectedRevision, WorldDay day,
+        Func<IntegratedWorldState, IntegratedWorldState> mutate,
+        string travelId, string eventType, string summary)
+    {
+        return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
+        {
+            var next = mutate(candidate);
+            var eventId = transactionId + ":travel:" + travelId + ":" + eventType;
+            var worldEvent = new WorldEvent(eventId, day, eventType, travelId, summary);
+            next = next with
+            {
+                Events = next.EventItems.Append(new WorldEventRecord(
+                    eventId, day.Value, eventType, summary, travelId)).ToArray()
+            };
+            return (next, (IReadOnlyList<WorldEvent>)[worldEvent]);
+        });
+    }
+
     public WorldKernelResult<IntegratedWorldState> TransferFunds(
         string transactionId,
         long expectedRevision,
