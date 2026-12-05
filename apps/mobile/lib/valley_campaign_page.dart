@@ -65,26 +65,37 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
 
   Future<void> _act(ValleyActionType action) async {
     final state = _state;
-    if (_busy || state == null) return;
+    final society = _society;
+    if (_busy || state == null || society == null) return;
     setState(() => _busy = true);
     try {
-      final id = 'hegu-${state.day}-${state.actorId}-${DateTime.now().toUtc().microsecondsSinceEpoch}';
-      final result = await _repository.settleValleyAction(
-        actionId: id,
+      final tickId = 'world-${state.day}-${state.actorId}-${DateTime.now().toUtc().microsecondsSinceEpoch}';
+      final result = await _repository.settleWorldTick(
+        tickId: tickId,
         action: action,
         actorId: state.actorId,
+        initialSocietyState: society,
       );
       final ledger = await _repository.loadValleyLedger();
       final events = await _repository.loadValleyEvents();
       if (!mounted) return;
       setState(() {
-        _state = result.state;
+        _state = result.valley.state;
+        _society = result.society.state;
         _ledger = ledger;
         _events = events;
-        _message = result.summary;
+        _message = result.valley.summary;
+        _societyMessage = result.society.summaries.isEmpty
+            ? '社会日结算完成'
+            : result.society.summaries.join('；');
       });
     } catch (error) {
-      if (mounted) setState(() => _message = '行动未结算，世界状态未改变：$error');
+      if (mounted) {
+        setState(() {
+          _message = '世界事务未提交，两个日期及状态保持不变：$error';
+          _societyMessage = '世界事务回滚：$error';
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -116,32 +127,47 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     if (task == null) { setState(() => _societyMessage = '没有符合岗位、精力要求的可用人物'); return; }
     final queued = SocietyTask(id: task.id, action: task.action, actorIds: task.actorIds, regionId: task.regionId, householdId: task.householdId, targetRegionId: task.targetRegionId, amount: task.amount, priority: priority, dependsOn: dependsOn);
     final updated = SocietyWorldState(day: state.day, people: state.people, households: state.households, regions: state.regions, tasks: [...state.tasks, queued], completedTaskIds: state.completedTaskIds, weatherSeed: state.weatherSeed, taxCost: state.taxCost, version: state.version);
-    try { await _repository.saveSocietyWorldState(updated); } catch (_) {}
+    try {
+      await _repository.saveSocietyWorldState(updated);
+    } catch (error) {
+      if (mounted) setState(() => _societyMessage = '任务保存失败：$error');
+      return;
+    }
     if (mounted) setState(() { _society = updated; _societyMessage = '已排入任务：${queued.id}'; });
   }
 
   Future<void> _advanceSocietyDay() async {
-    final state = _society;
-    if (_busy || state == null) return;
+    final state = _state;
+    final society = _society;
+    if (_busy || state == null || society == null) return;
     setState(() => _busy = true);
     try {
-      final settlementId = 'society-${state.day}-${DateTime.now().toUtc().microsecondsSinceEpoch}';
-      final result = await _repository.settleSocietyDay(settlementId: settlementId, initialState: state);
-      final valley = _state;
-      if (valley != null) {
-        final worldResult = await _repository.settleValleyAction(
-          actionId: 'world-day-${valley.day}-${DateTime.now().toUtc().microsecondsSinceEpoch}',
-          action: ValleyActionType.rest,
-          actorId: valley.actorId,
-        );
-        if (!mounted) return;
-        setState(() { _state = worldResult.state; _society = result.state; _societyMessage = result.summaries.isEmpty ? '本日无任务结算；主世界时间同步推进' : '${result.summaries.join('；')}；主世界时间同步推进'; });
-      } else if (mounted) {
-        setState(() { _society = result.state; _societyMessage = result.summaries.join('；'); });
-      }
+      final tickId = 'society-${state.day}-${DateTime.now().toUtc().microsecondsSinceEpoch}';
+      final result = await _repository.settleWorldTick(
+        tickId: tickId,
+        action: ValleyActionType.rest,
+        actorId: state.actorId,
+        initialSocietyState: society,
+      );
+      final ledger = await _repository.loadValleyLedger();
+      final events = await _repository.loadValleyEvents();
+      if (!mounted) return;
+      setState(() {
+        _state = result.valley.state;
+        _society = result.society.state;
+        _ledger = ledger;
+        _events = events;
+        _societyMessage = result.society.summaries.isEmpty
+            ? '社会与河谷世界已共同推进一日'
+            : result.society.summaries.join('；');
+      });
     } catch (error) {
-      if (mounted) setState(() => _societyMessage = '社会结算失败：$error');
-    } finally { if (mounted) setState(() => _busy = false); }
+      if (mounted) {
+        setState(() => _societyMessage = '世界事务未提交，两个日期及状态保持不变：$error');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   String get _lesson {
