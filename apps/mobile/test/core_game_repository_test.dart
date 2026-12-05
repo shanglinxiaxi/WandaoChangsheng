@@ -213,6 +213,13 @@ void main() {
     expect((await repository.loadDungeons()).single.id, fused.id);
   });
 
+  test('reading an absent valley world returns defaults without persisting a placeholder', () async {
+    final state = await repository.loadValleyWorldState();
+    expect(state.day, 1);
+    final db = await database.database;
+    expect(await db.query('valley_world_state'), isEmpty);
+  });
+
   test('database schema upgrade preserves existing inventory and sign-in data', () async {
     final db = await database.database;
     final version = await db.getVersion();
