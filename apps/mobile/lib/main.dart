@@ -82,8 +82,16 @@ class _ChroniclePageState extends State<ChroniclePage> {
     final dungeon = _current;
     if (dungeon == null) return;
     final preserved = _forge.preserve(dungeon);
-    await CoreGameRepository().saveDungeon(preserved);
-    var rewardMessage = '秘境已纳入本次游玩期间的世界档案。';
+    var archiveSaved = false;
+    try {
+      await CoreGameRepository().saveDungeon(preserved);
+      archiveSaved = true;
+    } catch (_) {
+      // Keep the current session playable if local storage is temporarily unavailable.
+    }
+    var rewardMessage = archiveSaved
+        ? '秘境已纳入本地世界档案。'
+        : '秘境已纳入本次游玩期间的临时档案，尚未写入本地存档。';
     try {
       final repository = CoreGameRepository();
       final characters = await repository.loadCharacters();
