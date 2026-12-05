@@ -165,8 +165,8 @@ class WorldMapState {
 
   WorldRouteQuote? shortestRoute(String fromRegionId, String toRegionId) {
     if (fromRegionId == toRegionId) {
-      return const WorldRouteQuote(
-        distance: 0, travelCost: 0, toll: 0, routeIds: [], regionIds: [fromRegionId], danger: 0,
+      return WorldRouteQuote(
+        distance: 0, travelCost: 0, toll: 0, routeIds: const [], regionIds: [fromRegionId], danger: 0,
       );
     }
     if (nodeForRegion(fromRegionId) == null || nodeForRegion(toRegionId) == null) {
