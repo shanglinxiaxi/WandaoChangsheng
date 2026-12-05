@@ -55,7 +55,7 @@ public sealed class TaskDailyPhaseTests
         var next = new TaskDailyPhase().Execute(initial,
             new WorldTickContext("task-unlocked", new WorldDay(11), 0));
 
-        Assert.Equal(["trade-merchant"], next.TaskAssignmentItems.Select(x => x.TaskId));
+        Assert.Equal(["trade-merchant"], next.TaskAssignmentItems.Select(x => x.TaskId).ToArray());
     }
 
     [Fact]
