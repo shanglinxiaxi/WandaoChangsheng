@@ -155,6 +155,141 @@ public sealed class SocietyTaskExecutionTests
     }
 
     [Fact]
+    public void Harvest_store_and_transport_tasks_change_only_their_owned_grain_balances()
+    {
+        var state = new IntegratedWorldState(
+            new SocietyState(11,
+                [
+                    new Person("farmer", "农户", SocietyRole.Farmer, "river", "home"),
+                    new Person("carrier", "脚夫", SocietyRole.Carrier, "river")
+                ],
+                [new Household("home", "river", Population: 5, Grain: 20)],
+                [
+                    new Region("river", "河谷", Warehouse: 10, Capacity: 100),
+                    new Region("coast", "海滨", Warehouse: 0, Capacity: 100)
+                ],
+                [
+                    new SocietyTask("harvest", SocietyAction.Harvest, ["farmer"], "river",
+                        HouseholdId: "home", Amount: 3),
+                    new SocietyTask("store", SocietyAction.Store, ["farmer"], "river",
+                        HouseholdId: "home", Amount: 5),
+                    new SocietyTask("transport", SocietyAction.Transport, ["carrier"], "river",
+                        TargetRegionId: "coast", Amount: 4)
+                ], []),
+            TaskAssignments:
+            [
+                new SocietyTaskAssignment("harvest", 11, ["farmer"]),
+                new SocietyTaskAssignment("store", 11, ["farmer"]),
+                new SocietyTaskAssignment("transport", 11, ["carrier"])
+            ]);
+
+        var result = new TaskDailyPhase().ExecuteWithEvents(state,
+            new WorldTickContext("grain-actions", new WorldDay(12), 0));
+        var next = result.State;
+
+        Assert.Equal(23, next.Society.Households.Single().Grain);
+        Assert.Equal(11, next.Society.Regions.Single(region => region.Id == "river").Warehouse);
+        Assert.Equal(4, next.Society.Regions.Single(region => region.Id == "coast").Warehouse);
+        Assert.Equal(3, next.Society.CompletedTaskIds.Count);
+        Assert.Equal(3, result.Events.Count(item => item.EventType == "society_task_completed"));
+    }
+
+    [Fact]
+    public void Tax_and_relief_tasks_use_double_entry_accounts()
+    {
+        var state = new IntegratedWorldState(
+            new SocietyState(11,
+                [
+                    new Person("official", "官吏", SocietyRole.Official, "river")
+                ],
+                [new Household("home", "river", EconomicAccountId: "home-cash")],
+                [new Region("river", "河谷", TreasuryAccountId: "treasury",
+                    FiscalExpenseAccountId: "expense")],
+                [
+                    new SocietyTask("tax", SocietyAction.AssessTax, ["official"], "river",
+                        HouseholdId: "home", Amount: 10),
+                    new SocietyTask("relief", SocietyAction.Relief, ["official"], "river",
+                        HouseholdId: "home", Amount: 4)
+                ], []),
+            EconomicAccounts:
+            [
+                new EconomicAccount("home-cash", "home", EconomicAccountKind.Household, "CNY", 100),
+                new EconomicAccount("treasury", "river", EconomicAccountKind.Government, "CNY", 50),
+                new EconomicAccount("expense", "public", EconomicAccountKind.Business, "CNY", 0)
+            ],
+            TaskAssignments:
+            [
+                new SocietyTaskAssignment("tax", 11, ["official"]),
+                new SocietyTaskAssignment("relief", 11, ["official"])
+            ]);
+
+        var next = new TaskDailyPhase().ExecuteWithEvents(state,
+            new WorldTickContext("fiscal-tasks", new WorldDay(12), 0)).State;
+
+        Assert.Equal(94, next.EconomicAccountItems.Single(item => item.Id == "home-cash").Balance);
+        Assert.Equal(56, next.EconomicAccountItems.Single(item => item.Id == "treasury").Balance);
+        Assert.Equal(2, next.EconomicLedgerItems.Count);
+        Assert.Equal(150, next.EconomicAccountItems.Sum(item => item.Balance));
+    }
+
+    [Fact]
+    public void Land_transfer_and_skill_training_tasks_commit_their_domain_effects()
+    {
+        var state = new IntegratedWorldState(
+            new SocietyState(11,
+                [
+                    new Person("teacher", "师者", SocietyRole.Official, "river", "home",
+                        Skills: new Dictionary<SocietySkill, int> { [SocietySkill.Commerce] = 3 }),
+                    new Person("student", "学徒", SocietyRole.Official, "river", "home")
+                ],
+                [
+                    new Household("home", "river", Population: 5),
+                    new Household("recipient", "river", Population: 2)
+                ],
+                [new Region("river", "河谷")],
+                [
+                    new SocietyTask("land-transfer", SocietyAction.TransferLand, ["teacher"],
+                        "river", HouseholdId: "home", ParcelId: "field", TargetOwnerId: "recipient"),
+                    new SocietyTask("train-commerce", SocietyAction.TrainSkill, ["teacher", "student"],
+                        "river", TrainingSkill: SocietySkill.Commerce, Amount: 2)
+                ], []),
+            Land: [new LandParcel("field", "river", 2, 80, "home")],
+            TaskAssignments:
+            [
+                new SocietyTaskAssignment("land-transfer", 11, ["teacher"]),
+                new SocietyTaskAssignment("train-commerce", 11, ["teacher", "student"])
+            ]);
+
+        var next = new TaskDailyPhase().ExecuteWithEvents(state,
+            new WorldTickContext("land-training", new WorldDay(12), 0)).State;
+
+        Assert.Equal("recipient", next.LandItems.Single().OwnerId);
+        Assert.Equal(2, next.Society.People.Single(person => person.Id == "student")
+            .SkillRank(SocietySkill.Commerce));
+        Assert.Equal(2, next.Society.People.Single(person => person.Id == "student").Experience);
+        Assert.Equal(2, next.Society.CompletedTaskIds.Count);
+    }
+
+    [Fact]
+    public void Exhausted_person_can_receive_rest_task_and_recover_energy()
+    {
+        var state = new IntegratedWorldState(
+            new SocietyState(11,
+                [new Person("worker", "劳作者", SocietyRole.Farmer, "river", Energy: 0, Workload: 5)],
+                [], [new Region("river", "河谷")],
+                [new SocietyTask("rest", SocietyAction.Rest, ["worker"], "river", Amount: 2)], []),
+            TaskAssignments: [new SocietyTaskAssignment("rest", 11, ["worker"])]);
+
+        var next = new TaskDailyPhase().ExecuteWithEvents(state,
+            new WorldTickContext("rest-task", new WorldDay(12), 0)).State;
+        var worker = next.Society.People.Single();
+
+        Assert.Equal(21, worker.Energy);
+        Assert.Equal(3, worker.Workload);
+        Assert.Contains("rest", next.Society.CompletedTaskIds);
+    }
+
+    [Fact]
     public void Multi_day_migration_reserves_travel_days_before_changing_region()
     {
         var initial = MigrationState() with
