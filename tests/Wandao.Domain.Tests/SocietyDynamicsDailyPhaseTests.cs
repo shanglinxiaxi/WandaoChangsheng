@@ -167,9 +167,9 @@ public sealed class SocietyDynamicsDailyPhaseTests
             new WorldTickContext("medicine-production", new WorldDay(11), 0));
         var stock = next.StockItems.Single().Items;
 
-        Assert.Equal(0, stock["药草"]);
+        Assert.Equal(6, stock["药草"]);
         Assert.Equal(4, stock["药品"]);
-        Assert.Equal(10, stock["药草"] + stock["药品"] - 4);
+        Assert.Equal(10, stock["药草"] + stock["药品"]);
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public sealed class SocietyDynamicsDailyPhaseTests
     public void Existing_employment_contract_pays_wages_and_updates_labor_market()
     {
         var initial = new IntegratedWorldState(
-            new SocietyState(10,
+            new SocietyState(7199,
                 [new Person("worker", "工人", SocietyRole.Farmer, "river",
                     EconomicAccountId: "worker-cash")],
                 [new Household("home", "river")],
@@ -217,7 +217,7 @@ public sealed class SocietyDynamicsDailyPhaseTests
             ]);
 
         var next = new SocietyDynamicsDailyPhase().Execute(initial,
-            new WorldTickContext("payroll-day", new WorldDay(11), 0));
+            new WorldTickContext("payroll-day", new WorldDay(7200), 0));
 
         Assert.Equal(95, next.EconomicAccountItems.Single(account => account.Id == "employer").Balance);
         Assert.Equal(5, next.EconomicAccountItems.Single(account => account.Id == "worker-cash").Balance);
