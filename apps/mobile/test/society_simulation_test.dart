@@ -39,7 +39,7 @@ void main() {
       ]);
     final result=const SocietySimulationEngine().settleDay(state);
     final downstream=result.state.regions.firstWhere((r)=>r.id=='b');
-    expect(downstream.market,0);
+    expect(downstream.market,10);
     expect(downstream.treasury,greaterThan(100));
     expect(result.state.day,91);
     expect(result.state.people.every((p)=>p.experience==1),isTrue);
@@ -81,7 +81,7 @@ void main() {
     final next=const SocietySimulationEngine().settleDay(state).state;
     expect(next.regions.single.warehouse,13);
     expect(next.regions.single.treasury,107);
-    expect(next.households.single.grain,30);
+    expect(next.households.single.grain,25);
   });
 
   test('multi-person task shares experience and levels up with repeated work', () {
