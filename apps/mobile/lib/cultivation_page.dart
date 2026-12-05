@@ -7,6 +7,7 @@ import 'domain/cultivation_system.dart';
 import 'domain/game_inventory.dart';
 import 'domain/game_inventory_repository.dart';
 import 'domain/world_calendar.dart';
+import 'technique_workshop_page.dart';
 
 class CultivationPage extends StatefulWidget {
   const CultivationPage({super.key});
@@ -62,6 +63,9 @@ class _CultivationPageState extends State<CultivationPage> {
           proficiency: 100, bonusPercent: 0,
         )],
       );
+      if (state.techniques.isEmpty && state.technique != null) {
+        state = state.copyWith(techniques: [state.technique!]);
+      }
       state = state.copyWith(spiritStones: bagStones);
       if (state.lastPracticeDay < world.society.day) {
         final elapsedDays = (world.society.day - state.lastPracticeDay).clamp(1, 365).toInt();
@@ -84,6 +88,13 @@ class _CultivationPageState extends State<CultivationPage> {
         _message = '修行资料读取失败：$error';
       });
     }
+  }
+
+  Future<void> _openWorkshop() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const TechniqueWorkshopPage()),
+    );
+    await _load();
   }
 
   Future<void> _practice() async {
@@ -193,6 +204,12 @@ class _CultivationPageState extends State<CultivationPage> {
                         Text('顿悟次数：${state.insightCount} · 悟性：${player.effectiveAttributes.comprehension}'),
                       ],
                     )),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _openWorkshop,
+                      icon: const Icon(Icons.auto_awesome),
+                      label: const Text('功法推演 · 自创与完善'),
+                    ),
                     const SizedBox(height: 12),
                     _sectionTitle('修炼设置'),
                     _panel(Column(
