@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'domain/dungeon.dart';
 import 'domain/dungeon_forge.dart';
 import 'domain/dungeon_generator.dart';
+import 'domain/archive_library.dart';
+import 'domain/civilization_chronicle.dart';
+import 'domain/philosophy.dart';
 
 void main() => runApp(const WandaoApp());
 
@@ -181,6 +184,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
               label: const Text('融合最近两处已保存秘境'),
             ),
             const SizedBox(height: 18),
+            _knowledgeSection(),
+            const SizedBox(height: 18),
             Text(
               '世界档案（${_archives.length}）',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
@@ -207,6 +212,81 @@ class _ChroniclePageState extends State<ChroniclePage> {
       ),
     );
   }
+
+  Widget _knowledgeSection() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('华夏典籍与万文明鉴',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          _panel(
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: const Text('华夏藏书 · 核心典籍'),
+              subtitle: const Text('以中国思想与文献传统为主轴'),
+              children: ArchiveLibrary.chineseCore.take(6).map((book) {
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(book.title),
+                  subtitle: Text(book.category + '\n' + book.gameUse),
+                  isThreeLine: true,
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _panel(
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: const Text('诸子思想 · 治世与修身'),
+              subtitle: const Text('每条道路都有收益，也有代价'),
+              children: PhilosophySystem.doctrines.map((doctrine) {
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(doctrine.name),
+                  subtitle: Text(doctrine.principle + '\n得：' +
+                      doctrine.benefit + '\n失：' + doctrine.cost),
+                  isThreeLine: true,
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _panel(
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: const Text('华夏历史主线'),
+              subtitle: const Text('从商周到秦汉，按时代理解制度演变'),
+              children: CivilizationChronicle.chineseMainline.map((era) {
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(era.name),
+                  subtitle: Text(era.periodLabel + '\n' + era.development +
+                      '\n知识遗产：' + era.knowledgeLegacy),
+                  isThreeLine: true,
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _panel(
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: const Text('四大文明比较档案'),
+              subtitle: const Text('两河、埃及、印度河与古印度；与中国主线对照'),
+              children: CivilizationChronicle.comparisonCultures.map((era) {
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(era.name),
+                  subtitle: Text(era.periodLabel + '\n' + era.development +
+                      '\n史料边界：' + era.confidenceNote),
+                  isThreeLine: true,
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      );
 
   Widget _panel({required Widget child}) => Container(
         width: double.infinity,
