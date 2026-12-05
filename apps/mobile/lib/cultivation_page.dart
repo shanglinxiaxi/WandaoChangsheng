@@ -4,6 +4,8 @@ import 'domain/character.dart';
 import 'domain/core_game_repository.dart';
 import 'domain/cultivation_repository.dart';
 import 'domain/cultivation_system.dart';
+import 'domain/game_inventory.dart';
+import 'domain/game_inventory_repository.dart';
 import 'domain/world_calendar.dart';
 
 class CultivationPage extends StatefulWidget {
@@ -16,6 +18,7 @@ class CultivationPage extends StatefulWidget {
 class _CultivationPageState extends State<CultivationPage> {
   final _characters = CoreGameRepository();
   final _cultivation = CultivationRepository();
+  final _inventory = GameInventoryRepository();
   PlayerCharacter? _player;
   CultivationState? _state;
   int _worldDay = 1;
@@ -42,10 +45,11 @@ class _CultivationPageState extends State<CultivationPage> {
       }
       final player = characters.first;
       final saved = await _cultivation.load(player.id);
+      final bagStones = await _inventory.quantity('spirit_stone');
       var state = saved ?? CultivationState(
         experience: player.experience,
         energy: 100,
-        spiritStones: 0,
+        spiritStones: bagStones,
         technique: const CultivationTechnique(
           id: 'starter-breathing-art',
           name: '基础吐纳诀',
@@ -54,6 +58,7 @@ class _CultivationPageState extends State<CultivationPage> {
           bonusPercent: 0,
         ),
       );
+      state = state.copyWith(spiritStones: bagStones);
       if (state.lastPracticeDay < world.society.day) {
         final elapsedDays = (world.society.day - state.lastPracticeDay).clamp(1, 365).toInt();
         state = state.copyWith(
@@ -98,6 +103,15 @@ class _CultivationPageState extends State<CultivationPage> {
           spiritStoneCostPerSession: _formation ? 1 : 0,
         ),
       );
+      if (result.spiritStonesSpent > 0) {
+        await _inventory.apply(InventoryChange(
+          itemId: 'spirit_stone',
+          delta: -result.spiritStonesSpent,
+          sourceType: 'cultivation_array',
+          sourceId: '${player.id}:$_worldDay:${state.dailyExperience}:$_hours:${state.insightCount}',
+          note: '聚灵阵辅助修炼',
+        ));
+      }
       final updatedPlayer = result.gainedExperience > 0
           ? player.gainExperience(result.gainedExperience)
           : player;
