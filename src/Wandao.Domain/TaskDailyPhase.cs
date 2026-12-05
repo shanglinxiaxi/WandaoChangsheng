@@ -8,7 +8,7 @@ namespace Wandao.Domain;
 public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldState>
 {
     public string PhaseId => "tasks";
-    public int Order => 7;
+    public int Order => 9;
     public IReadOnlyList<string> DependsOn => ["society"];
 
     public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
@@ -28,6 +28,7 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
         var assignments = candidate.TaskAssignmentItems.ToList();
         var land = candidate.LandItems.ToList();
         var health = candidate.HealthItems.ToList();
+        var migrationRecords = candidate.MigrationRecordItems.ToList();
         var accounts = candidate.EconomicAccountItems;
         var ledger = candidate.EconomicLedgerItems;
         var inventories = candidate.EconomicInventoryItems.ToList();
@@ -220,6 +221,10 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                         task.TargetRegionId == home.RegionId)
                     { reason = "迁徙任务缺少有效家庭或目标地区"; permanent = true; return false; }
                     households[householdIndex] = home with { RegionId = task.TargetRegionId };
+                    migrationRecords.Add(new MigrationRecord(
+                        $"migration:{task.Id}:{context.Day.Value}", home.Id, home.RegionId,
+                        task.TargetRegionId, context.Day.Value, home.Population,
+                        task.RouteDanger, Math.Max(1, home.Population / 10)));
                     for (var index = 0; index < people.Count; index++)
                         if (people[index].HouseholdId == home.Id)
                             people[index] = people[index] with { RegionId = task.TargetRegionId };
@@ -532,6 +537,7 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
             EconomicLedger = ledger,
             EconomicInventories = inventories.ToArray(),
             TaskAssignments = assignments.ToArray(),
+            MigrationRecords = migrationRecords.ToArray(),
             Events = eventRecords.ToArray()
         };
         next = WorldTransactionEngine.SyncLand(next);
