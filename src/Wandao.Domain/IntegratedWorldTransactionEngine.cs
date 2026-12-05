@@ -480,7 +480,7 @@ public sealed class WorldTransactionEngine
                 !state.EconomicAccountItems.Any(x => x.Id == debt.LenderAccountId) ||
                 debt.BorrowerAccountId == debt.LenderAccountId || debt.PrincipalOutstanding < 0 ||
                 debt.AnnualInterestBasisPoints < 0 || debt.LastAccruedDay < 1 ||
-                debt.DueDay < debt.LastAccruedDay || debt.AccruedInterest < 0 ||
+                debt.DueDay < 1 || debt.AccruedInterest < 0 ||
                 debt.InterestRemainder < 0)
                 throw new InvalidOperationException($"经济债务数据无效：{debt.Id}");
     }
