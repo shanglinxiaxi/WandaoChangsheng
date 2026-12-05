@@ -40,7 +40,12 @@ void main() {
   });
 
   testWidgets('fusion requires two archived worlds', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const WandaoApp());
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('融合最近两处已保存秘境'), 400,
       scrollable: find.byType(Scrollable).first,
