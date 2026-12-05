@@ -87,6 +87,7 @@ class CultivationState {
     this.lastPracticeDay = -1,
     this.insightCount = 0,
     this.technique,
+    this.techniques = const [],
   }) : assert(experience >= 0),
        assert(energy >= 0 && energy <= 100),
        assert(spiritStones >= 0),
@@ -103,6 +104,7 @@ class CultivationState {
   final int lastPracticeDay;
   final int insightCount;
   final CultivationTechnique? technique;
+  final List<CultivationTechnique> techniques;
 
   CultivationState copyWith({
     int? experience,
@@ -114,6 +116,7 @@ class CultivationState {
     int? lastPracticeDay,
     int? insightCount,
     CultivationTechnique? technique,
+    List<CultivationTechnique>? techniques,
   }) => CultivationState(
     experience: experience ?? this.experience,
     energy: energy ?? this.energy,
@@ -124,6 +127,7 @@ class CultivationState {
     lastPracticeDay: lastPracticeDay ?? this.lastPracticeDay,
     insightCount: insightCount ?? this.insightCount,
     technique: technique ?? this.technique,
+    techniques: techniques ?? this.techniques,
   );
 
   Map<String, Object?> toJson() => {
@@ -131,6 +135,7 @@ class CultivationState {
     'realm': realm.name, 'realmProgress': realmProgress,
     'dailyExperience': dailyExperience, 'lastPracticeDay': lastPracticeDay,
     'insightCount': insightCount, 'technique': technique?.toJson(),
+    'techniques': techniques.map((item) => item.toJson()).toList(),
   };
 
   factory CultivationState.fromJson(Map<String, dynamic> json) => CultivationState(
@@ -145,6 +150,8 @@ class CultivationState {
     insightCount: json['insightCount'] as int? ?? 0,
     technique: json['technique'] is Map<String, dynamic>
       ? CultivationTechnique.fromJson(json['technique'] as Map<String, dynamic>) : null,
+    techniques: (json['techniques'] as List? ?? const [])
+      .map((item) => CultivationTechnique.fromJson(item as Map<String, dynamic>)).toList(),
   );
 }
 
@@ -253,6 +260,12 @@ class CultivationEngine {
       lastPracticeDay: input.day,
       insightCount: current.insightCount + (insight ? 1 : 0),
       technique: updatedTechnique,
+      techniques: updatedTechnique == null
+          ? current.techniques
+          : [
+              ...current.techniques.where((item) => item.id != updatedTechnique.id),
+              updatedTechnique,
+            ],
     );
     final message = gain == 0
         ? '今日修为已达当前境界的修炼上限。'
