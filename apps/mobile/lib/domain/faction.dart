@@ -1,5 +1,5 @@
 enum FactionType { sect, clan, nation, guild, alliance, civilization }
-enum FactionRank { member, elite, elder, leader }
+enum FactionRank { member, elite, elder, deputyLeader, leader }
 
 class FactionMember {
   const FactionMember({
