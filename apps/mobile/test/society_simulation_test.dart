@@ -263,9 +263,10 @@ void main() {
       tasks: [SocietyTask(id: 'relief', action: SocietyAction.relief,
         actorIds: ['o'], regionId: 'r', householdId: 'h')]);
     final next = const SocietySimulationEngine().settleDay(state).state;
-    expect(next.regions.single.warehouse, 20);
-    expect(next.regions.single.treasury, 3);
-    expect(next.tasks, hasLength(1));
+    expect(next.regions.single.warehouse, 19);
+    expect(next.regions.single.treasury, 1);
+    expect(next.tasks, isEmpty);
+    expect(next.households.single.population, 5);
   });
 
   test('state JSON round trip preserves actors, land books, regions and tasks', () {
