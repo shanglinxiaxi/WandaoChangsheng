@@ -104,7 +104,7 @@ void main() {
     expect(next.people.firstWhere((p)=>p.id=='f2').experience,1);
   });
 
-  test('daily settlement is atomic and idempotent; schema v6 exists', () async {
+  test('daily settlement is atomic and idempotent; schema v7 exists', () async {
     const initial=SocietyWorldState(day:90,
       households:[SocietyHousehold(id:'h',regionId:'r')],
       regions:[SocietyRegion(id:'r',name:'河谷')]);
