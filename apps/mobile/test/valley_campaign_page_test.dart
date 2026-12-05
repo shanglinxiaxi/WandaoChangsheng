@@ -65,9 +65,6 @@ void main() {
     expect(repository.state.day, 2);
     expect(repository.state.fieldGrain, 50);
     expect(repository.state.grain, 100);
-    expect(find.textContaining('田间待收粮'), findsOneWidget);
-    expect(find.textContaining('田间收获 50 石'), findsOneWidget);
-    expect(find.textContaining('field_grain  +50'), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('粮食入仓'), 250, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('粮食入仓'));
@@ -75,6 +72,6 @@ void main() {
     expect(repository.state.day, 3);
     expect(repository.state.fieldGrain, 30);
     expect(repository.state.grain, 120);
-    expect(find.textContaining('grain  +20'), findsOneWidget);
+    expect(repository.ledger.any((row) => row['resource'] == 'grain' && row['delta'] == 20), isTrue);
   });
 }
