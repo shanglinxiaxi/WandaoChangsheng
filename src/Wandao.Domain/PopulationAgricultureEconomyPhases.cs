@@ -126,15 +126,20 @@ public sealed class AgricultureDailyPhase : IWorldSnapshotTickPhase<IntegratedWo
         var seasonFactor = ((day - 1) / 90) % 4 == 3 ? 1 : 2;
         var households = candidate.Society.Households.Select(home =>
         {
-            if (!home.HasLandRight || home.CultivatedArea <= 0 || home.LastHarvestDay > 0 && day - home.LastHarvestDay < 90)
+            var farms = candidate.LandItems.Where(parcel =>
+                parcel.OwnerId == home.Id && parcel.RegionId == home.RegionId &&
+                parcel.Use == LandUse.Farmland && parcel.ReservedByProjectId is null).ToArray();
+            var area = farms.Sum(parcel => parcel.Area);
+            if (area <= 0 || home.LastHarvestDay > 0 && day - home.LastHarvestDay < 90)
                 return home;
             var farmers = candidate.Society.People.Where(person =>
                 person.Active && person.RegionId == home.RegionId &&
                 person.HouseholdId == home.Id && person.Role == SocietyRole.Farmer).ToArray();
             if (farmers.Length == 0) return home;
             var skill = farmers.Sum(person => person.Skill + person.SkillRank(SocietySkill.Agriculture));
-            var yield = checked(home.CultivatedArea * (weatherFactor + skill) * seasonFactor *
-                home.LandQuality / 50);
+            var quality = farms.Sum(parcel => parcel.Area *
+                Math.Clamp(parcel.Quality + parcel.Irrigation / 4, 0, 100)) / area;
+            var yield = checked(area * (weatherFactor + skill) * seasonFactor * quality / 50);
             return home with
             {
                 Grain = checked(home.Grain + yield),
@@ -182,7 +187,7 @@ public sealed class EconomyDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldS
         {
             var lossRate = Math.Clamp(baseLossRate - region.StorageProtection, 0, baseLossRate);
             var loss = region.Warehouse * lossRate / 100;
-            var supply = checked(region.Warehouse - loss + region.Market);
+            var supply = checked(region.Warehouse + region.Market);
             var demand = checked(region.DemandBonus + region.ConstructionDemand +
                 households.Where(home => home.RegionId == region.Id).Sum(home => home.Population));
             var target = Math.Clamp(region.BasePrice * (demand + 1) / (supply + 1),
