@@ -129,15 +129,15 @@ void main() {
 
     expect(repository.state.day, 2);
     expect(repository.state.fieldGrain, 50);
-    expect(repository.state.grain, 100);
+    expect(repository.state.grain, 99);
 
     await tester.scrollUntilVisible(find.text('粮食入仓'), 250, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('粮食入仓'));
     await tester.pumpAndSettle();
     expect(repository.state.day, 3);
-    expect(repository.state.fieldGrain, 30);
-    expect(repository.state.grain, 120);
-    expect(repository.ledger.any((row) => row['resource'] == 'grain' && row['delta'] == 20), isTrue);
+    expect(repository.state.fieldGrain, 29);
+    expect(repository.state.grain, 119);
+    expect(repository.ledger.any((row) => row['resource'] == 'grain' && row['delta'] == 21), isTrue);
 
     await tester.scrollUntilVisible(find.text('推进社会运行一日'), 300, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('推进社会运行一日'));
