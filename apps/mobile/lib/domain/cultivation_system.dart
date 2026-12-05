@@ -61,7 +61,7 @@ class CultivationTechnique {
   final String principle;
 
   int get effectiveBonusPercent =>
-      (bonusPercent + tier * 3 + proficiency ~/ 250).clamp(0, 80);
+      (bonusPercent + tier * 3 + proficiency ~/ 250).clamp(0, 80).toInt();
 
   Map<String, Object?> toJson() => {
     'id': id, 'name': name, 'tier': tier, 'proficiency': proficiency,
@@ -85,7 +85,7 @@ class CultivationTechnique {
         id: id,
         name: name,
         tier: tier ?? this.tier,
-        proficiency: (proficiency + proficiencyGain).clamp(0, 10000),
+        proficiency: (proficiency + proficiencyGain).clamp(0, 10000).toInt(),
         bonusPercent: bonusPercent,
         compatibility: compatibility,
         defects: defects,
@@ -295,6 +295,8 @@ class CultivationEngine {
       dailyExperience: 0,
       lastPracticeDay: day,
     );
+    const stageNames = ['初期', '中期', '后期', '圆满'];
+    final stageLabel = stageNames[nextStage];
     return BreakthroughResult(
       state: next,
       success: success,
@@ -325,7 +327,7 @@ class CultivationEngine {
     if (current.spiritStones < stoneCost) throw StateError('灵石不足，无法维持聚灵修炼');
 
     final base = 25 * input.hours ~/ 4;
-    final rootBonus = (input.constitution * 2).clamp(0, 100);
+    final rootBonus = (input.constitution * 2).clamp(0, 100).toInt();
     final technique = input.technique ?? current.technique;
     final techniqueBonus = technique == null
         ? 0
@@ -333,12 +335,12 @@ class CultivationEngine {
     final environmentBonus = input.environmentQuality ~/ 5;
     final rawGain = base * (100 + rootBonus) *
         (100 + techniqueBonus) * (100 + environmentBonus) ~/ 1000000;
-    final remainingDaily = (input.realmDailyCap - dailyUsed).clamp(0, input.realmDailyCap);
-    final gain = rawGain.clamp(0, remainingDaily);
+    final remainingDaily = (input.realmDailyCap - dailyUsed).clamp(0, input.realmDailyCap).toInt();
+    final gain = rawGain.clamp(0, remainingDaily).toInt();
 
     final insightChance = (input.comprehension * 50 +
         (technique?.proficiency ?? 0) ~/ 10 +
-        input.environmentQuality * 15 + input.experienceCount * 25).clamp(0, 3500);
+        input.environmentQuality * 15 + input.experienceCount * 25).clamp(0, 3500).toInt();
     final insight = input.insightRoll < insightChance;
     final updatedTechnique = technique == null
         ? null
@@ -382,5 +384,5 @@ class CultivationEngine {
     required int experienceCount,
     required int environmentQuality,
   }) => (comprehension * 50 + techniqueProficiency ~/ 10 +
-      experienceCount * 25 + environmentQuality * 15).clamp(0, 3500);
+      experienceCount * 25 + environmentQuality * 15).clamp(0, 3500).toInt();
 }
