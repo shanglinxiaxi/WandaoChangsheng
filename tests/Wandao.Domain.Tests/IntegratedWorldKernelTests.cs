@@ -212,7 +212,7 @@ public sealed class IntegratedWorldKernelTests
         var result = kernel.RunWorldTick("legacy-phase", 0, new WorldDay(91));
 
         Assert.False(result.Committed);
-        Assert.Contains("world_tick_phase_not_snapshot_only:environment", result.RejectionReason);
+        Assert.Contains("world_tick_phase_contract_invalid:environment", result.RejectionReason);
         Assert.Equal(90, kernel.State.Society.Day);
         Assert.Equal(0, kernel.Revision);
     }
