@@ -5,6 +5,12 @@ import 'package:wandao_changsheng/domain/game_database.dart';
 import 'package:wandao_changsheng/domain/core_game_repository.dart';
 import 'package:wandao_changsheng/main.dart';
 
+Future<void> _pumpInitialLoad(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
   late GameDatabase testDatabase;
 
@@ -29,7 +35,7 @@ void main() {
     await tester.pumpWidget(WandaoApp(
       repository: CoreGameRepository(database: testDatabase),
     ));
-    await tester.pumpAndSettle();
+    await _pumpInitialLoad(tester);
 
     expect(find.text('万道长生'), findsOneWidget);
     await tester.scrollUntilVisible(
