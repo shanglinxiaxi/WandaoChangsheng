@@ -13,21 +13,21 @@ class SocietyPerson {
     this.regionId = 'river', this.active = true});
   final String id, name, regionId;
   final SocietyRole role;
-  final int skill, energy, experience, level;
+  final int skill, energy, experience, level, workload;
   final bool active;
-  SocietyPerson copyWith({int? skill, int? energy, int? experience, int? level}) =>
+  SocietyPerson copyWith({int? skill, int? energy, int? experience, int? level, int? workload}) =>
       SocietyPerson(id:id,name:name,role:role,regionId:regionId,active:active,
         skill:skill??this.skill,energy:energy??this.energy,
-        experience:experience??this.experience,level:level??this.level);
+        experience:experience??this.experience,level:level??this.level,workload:workload??this.workload);
   Map<String,Object?> toJson()=>{'id':id,'name':name,'role':role.name,
     'regionId':regionId,'skill':skill,'energy':energy,'experience':experience,
-    'level':level,'active':active};
+    'level':level,'workload':workload,'active':active};
   factory SocietyPerson.fromJson(Map<String,dynamic> j)=>SocietyPerson(
     id:j['id'] as String,name:j['name'] as String,
     role:SocietyRole.values.byName(j['role'] as String),
     regionId:j['regionId'] as String? ?? 'river',skill:j['skill'] as int? ?? 1,
     energy:j['energy'] as int? ?? 10,experience:j['experience'] as int? ?? 0,
-    level:j['level'] as int? ?? 1,active:j['active'] as bool? ?? true);
+    level:j['level'] as int? ?? 1,workload:j['workload'] as int? ?? 0,active:j['active'] as bool? ?? true);
 }
 
 class SocietyHousehold {
@@ -39,7 +39,7 @@ class SocietyHousehold {
   final String ownerId;
   final String? migrationTargetId;
   SocietyHousehold copyWith({int? population,int? grain,int? lastHarvestDay,String? regionId,String? ownerId,int? farmland,int? ageYears})=>
-    SocietyHousehold(id:id,regionId:regionId,population:population??this.population,
+    SocietyHousehold(id:id,regionId:regionId??this.regionId,population:population??this.population,
       grain:grain??this.grain,farmland:farmland,taxRate:taxRate,
       lastHarvestDay:lastHarvestDay??this.lastHarvestDay,ownerId:ownerId??this.ownerId,ageYears:ageYears??this.ageYears,migrationTargetId:migrationTargetId);
   Map<String,Object?> toJson()=>{'id':id,'regionId':regionId,'population':population,
@@ -277,7 +277,7 @@ class SocietySimulationEngine {
         final level=1+exp~/10;
         people[actor.id]=actor.copyWith(energy:task.action==SocietyAction.rest?
           (actor.energy+5).clamp(0,10).toInt():actor.energy-1,
-          experience:exp,level:level,skill:level>actor.level&&actor.skill<10?actor.skill+1:actor.skill);
+          experience:exp,level:level,workload:actor.workload+1,skill:level>actor.level&&actor.skill<10?actor.skill+1:actor.skill);
       }
       if(!ok) deferred.add(task);
       notes.add(task.id+':'+note);
@@ -288,7 +288,7 @@ class SocietySimulationEngine {
       final shortage=h.population-eaten;
       var pop=h.population;
       if(shortage>0) pop=(pop-(shortage+2)~/3).clamp(0,pop).toInt();
-      final aged=h.ageYears+1;
+      final aged=h.ageYears+(state.day%360==0?1:0);
       else if(h.grain-eaten>=h.population*3&&state.day%90==0) pop+=h.population~/20;
       homes[h.id]=h.copyWith(grain:h.grain-eaten,population:pop,ageYears:aged);
       if(shortage>0)notes.add(h.id+':口粮短缺 '+shortage.toString());
