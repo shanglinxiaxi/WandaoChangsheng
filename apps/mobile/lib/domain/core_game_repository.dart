@@ -1003,11 +1003,43 @@ class CoreGameRepository {
   ) async {
     const SocietyTaskGraph().validate(state);
     final db = await _database.database;
-    await db.insert('society_world_state', {
-      'world_id': worldId,
-      'payload': jsonEncode(state.toJson()),
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.transaction((txn) async {
+      final now = DateTime.now().toUtc().toIso8601String();
+      await txn.insert('society_world_state', {
+        'world_id': worldId,
+        'payload': jsonEncode(state.toJson()),
+        'updated_at': now,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      final integratedRows = await txn.query(
+        'integrated_world_state',
+        where: 'world_id = ?',
+        whereArgs: [worldId],
+        limit: 1,
+      );
+      if (integratedRows.isNotEmpty) {
+        final decoded = jsonDecode(integratedRows.single['payload'] as String);
+        if (decoded is! Map<String, dynamic>) {
+          throw StateError('综合世界存档损坏，拒绝覆盖');
+        }
+        final current = IntegratedWorldState.fromJson(decoded);
+        final updated = IntegratedWorldState(
+          society: state,
+          land: current.land,
+          buildings: current.buildings,
+          projects: current.projects,
+          stocks: current.stocks,
+          health: current.health,
+          contractors: current.contractors,
+          events: current.events,
+          schemaVersion: current.schemaVersion,
+        );
+        await txn.insert('integrated_world_state', {
+          'world_id': worldId,
+          'payload': jsonEncode(updated.toJson()),
+          'updated_at': now,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    });
   }
 
   Future<IntegratedWorldState> loadIntegratedWorldState({
@@ -1043,6 +1075,27 @@ class CoreGameRepository {
     return IntegratedWorldState(
       society: SocietyWorldState.fromJson(legacy),
     );
+  }
+
+  Future<void> saveIntegratedWorldState(
+    IntegratedWorldState state, {
+    String worldId = 'hegu_zhou',
+  }) async {
+    const SocietyTaskGraph().validate(state.society);
+    final db = await _database.database;
+    await db.transaction((txn) async {
+      final now = DateTime.now().toUtc().toIso8601String();
+      await txn.insert('integrated_world_state', {
+        'world_id': worldId,
+        'payload': jsonEncode(state.toJson()),
+        'updated_at': now,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      await txn.insert('society_world_state', {
+        'world_id': worldId,
+        'payload': jsonEncode(state.society.toJson()),
+        'updated_at': now,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
   }
 
   Future<WorldTransactionResult> executeIntegratedWorldTick({
@@ -1134,6 +1187,11 @@ class CoreGameRepository {
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
+      await txn.insert('society_world_state', {
+        'world_id': worldId,
+        'payload': jsonEncode(result.state.society.toJson()),
+        'updated_at': now,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
 
       final previousTreasury = {
         for (final region in current.society.regions) region.id: region.treasury,
@@ -1189,7 +1247,7 @@ class CoreGameRepository {
         (event) => !previousEventIds.contains(event.id),
       )) {
         await txn.insert('world_events', {
-          'id': event.id,
+          'id': '$worldId:${event.id}',
           'world_id': worldId,
           'action_id': '$ledgerActionId:${event.id}',
           'actor_id': 'world_transaction',
