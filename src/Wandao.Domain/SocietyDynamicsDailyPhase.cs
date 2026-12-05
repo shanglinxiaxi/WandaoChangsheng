@@ -189,11 +189,6 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<Integrat
 
         foreach (var region in snapshot.Society.Regions.OrderBy(item => item.Id, StringComparer.Ordinal))
         {
-            var regionalPeople = people.Values.Where(person => person.Active &&
-                person.RegionId == region.Id).ToArray();
-            var activeContracts = contracts.Where(contract => contract.Active &&
-                contract.RegionId == region.Id &&
-                regionalPeople.Any(person => person.Id == contract.PersonId)).ToArray();
             var demand = snapshot.LandItems.Where(parcel => parcel.RegionId == region.Id &&
                     parcel.Use == LandUse.Farmland && parcel.ReservedByProjectId is null)
                 .Sum(parcel => (long)parcel.Area) * 2L +
@@ -206,6 +201,81 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<Integrat
                 profile.DeathDay is null && (day - profile.BirthDay) / 360 is >= 16 and < 65 &&
                 people.TryGetValue(profile.PersonId, out var person) && person.Active &&
                 person.RegionId == region.Id && profile.Health >= 20);
+            if (region.TreasuryAccountId is not null &&
+                accounts.Any(account => account.Id == region.TreasuryAccountId && account.Active))
+            {
+                var alreadyEmployed = contracts.Where(contract => contract.Active &&
+                    contract.RegionId == region.Id).Select(contract => contract.PersonId)
+                    .ToHashSet(StringComparer.Ordinal);
+                var vacanciesBeforeHiring = Math.Max(0, (int)Math.Min(100000L, demand) - alreadyEmployed.Count);
+                var candidates = profiles.Values.Where(profile =>
+                        profile.DeathDay is null && profile.Employment != EmploymentStatus.Retired &&
+                        (day - profile.BirthDay) / 360 is >= 16 and < 65 && profile.Health >= 20 &&
+                        !alreadyEmployed.Contains(profile.PersonId) &&
+                        people.TryGetValue(profile.PersonId, out var person) && person.Active &&
+                        person.RegionId == region.Id && person.Energy > 0 &&
+                        person.EconomicAccountId is not null &&
+                        person.EconomicAccountId != region.TreasuryAccountId)
+                    .OrderByDescending(profile => BestSkill(people[profile.PersonId]))
+                    .ThenByDescending(profile => profile.Health)
+                    .ThenByDescending(profile => people[profile.PersonId].Energy)
+                    .ThenBy(profile => people[profile.PersonId].Workload)
+                    .ThenBy(profile => profile.PersonId, StringComparer.Ordinal)
+                    .Take(vacanciesBeforeHiring).ToArray();
+                foreach (var candidate in candidates)
+                {
+                    var worker = people[candidate.PersonId];
+                    var skill = PrimarySkill(worker);
+                    var contractId = $"employment:{worker.Id}:{day}";
+                    if (contracts.Any(contract => contract.Id == contractId)) continue;
+                    contracts.Add(new EmploymentContract(
+                        contractId, worker.Id, region.Id, region.TreasuryAccountId,
+                        Math.Max(1, region.WageIndex / 10), skill, day));
+                    profiles[worker.Id] = candidate with { Employment = EmploymentStatus.Employed };
+                }
+            }
+
+            foreach (var contract in contracts.Where(contract => contract.Active &&
+                contract.RegionId == region.Id).OrderBy(contract => contract.Id, StringComparer.Ordinal).ToArray())
+            {
+                var worker = people.GetValueOrDefault(contract.PersonId);
+                var profile = profiles.GetValueOrDefault(contract.PersonId);
+                if (worker is null || profile is null || !worker.Active || profile.DeathDay is not null ||
+                    profile.Health < 20 || worker.RegionId != region.Id || worker.EconomicAccountId is null)
+                {
+                    var contractIndex = contracts.FindIndex(item => item.Id == contract.Id);
+                    contracts[contractIndex] = contract with { Active = false, EndDay = day };
+                    if (profile is not null)
+                        profiles[contract.PersonId] = profile with { Employment = EmploymentStatus.Unemployed };
+                    continue;
+                }
+                if (contract.DailyWage > 0)
+                {
+                    var payroll = EconomicLedgerEngine.Transfer(
+                        accounts, ledger, $"payroll:{contract.Id}:{day}", day,
+                        contract.EmployerAccountId, worker.EconomicAccountId,
+                        contract.DailyWage, "daily_wage", contract.Id);
+                    if (!payroll.Success)
+                    {
+                        var contractIndex = contracts.FindIndex(item => item.Id == contract.Id);
+                        contracts[contractIndex] = contract with { Active = false, EndDay = day };
+                        profiles[contract.PersonId] = profile with { Employment = EmploymentStatus.Unemployed };
+                        continue;
+                    }
+                    accounts = payroll.Accounts.ToArray();
+                    ledger = payroll.Entries.ToArray();
+                    newEvents.Add(Event(context, $"payroll:{contract.Id}", "wage_paid",
+                        contract.PersonId, $"人物 {contract.PersonId} 获得当日工资 {contract.DailyWage}"));
+                }
+                profiles[contract.PersonId] = profile with { Employment = EmploymentStatus.Employed };
+                people[contract.PersonId] = worker with { Role = RoleForSkill(contract.PrimarySkill) };
+            }
+
+            var regionalPeople = people.Values.Where(person => person.Active &&
+                person.RegionId == region.Id).ToArray();
+            var activeContracts = contracts.Where(contract => contract.Active &&
+                contract.RegionId == region.Id &&
+                regionalPeople.Any(person => person.Id == contract.PersonId)).ToArray();
             var employed = activeContracts.Select(contract => contract.PersonId)
                 .Distinct(StringComparer.Ordinal).Count();
             var vacancies = (int)Math.Clamp(demand - employed, 0, 100000);
@@ -250,7 +320,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<Integrat
                         !project.Defaulted && project.Progress < 100), 0L, 100000L),
                 MigrationInflow = recentPopulation(migration, region.Id, day, true),
                 MigrationOutflow = recentPopulation(migration, region.Id, day, false),
-                DemandBonus = Math.Clamp(region.DemandBonus + netMigration / 10, 0, 100000)
+                DemandBonus = Math.Clamp(region.DemandBonus + netMigration, 0, 100000)
             };
         }, StringComparer.Ordinal);
 
@@ -431,6 +501,29 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSnapshotTickPhase<Integrat
         Event(context, "settled", "society_dynamics_settled", "society",
             "人口档案、家庭关系、就业市场、医疗资源与迁徙反馈结算完成")
     ];
+
+    private static int BestSkill(Person person) =>
+        Enum.GetValues<SocietySkill>().Select(person.SkillRank).DefaultIfEmpty(0).Max();
+
+    private static SocietySkill PrimarySkill(Person person) =>
+        person.Role switch
+        {
+            SocietyRole.Farmer => SocietySkill.Agriculture,
+            SocietyRole.Merchant => SocietySkill.Commerce,
+            SocietyRole.Carrier => SocietySkill.Logistics,
+            SocietyRole.Official => SocietySkill.Governance,
+            _ => SocietySkill.Agriculture
+        };
+
+    private static SocietyRole RoleForSkill(SocietySkill skill) =>
+        skill switch
+        {
+            SocietySkill.Agriculture => SocietyRole.Farmer,
+            SocietySkill.Commerce or SocietySkill.Craftsmanship => SocietyRole.Merchant,
+            SocietySkill.Logistics => SocietyRole.Carrier,
+            SocietySkill.Governance or SocietySkill.PublicHealth => SocietyRole.Official,
+            _ => SocietyRole.Official
+        };
 
     private static PersonLifeProfile? FindHeir(
         PersonLifeProfile deceased,
