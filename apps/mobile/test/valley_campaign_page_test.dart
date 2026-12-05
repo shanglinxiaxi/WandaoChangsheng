@@ -2,12 +2,39 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wandao_changsheng/domain/core_game_repository.dart';
 import 'package:wandao_changsheng/domain/valley_world_engine.dart';
+import 'package:wandao_changsheng/domain/society_simulation.dart';
 import 'package:wandao_changsheng/valley_campaign_page.dart';
 
 class _FakeValleyRepository extends CoreGameRepository {
   ValleyWorldState state = const ValleyWorldState();
   final List<Map<String, Object?>> ledger = [];
   final List<Map<String, Object?>> events = [];
+  SocietyWorldState society = const SocietyWorldState(
+    people: [
+      SocietyPerson(id: 'farmer_1', name: '田户·周', role: SocietyRole.farmer, skill: 2),
+      SocietyPerson(id: 'merchant_1', name: '行商·沈', role: SocietyRole.merchant, skill: 2),
+      SocietyPerson(id: 'carrier_1', name: '运夫·赵', role: SocietyRole.carrier),
+      SocietyPerson(id: 'official_1', name: '书吏·顾', role: SocietyRole.official),
+    ],
+    households: [
+      SocietyHousehold(id: 'house_a', regionId: 'river', population: 8, grain: 40, farmland: 6, taxRate: 10),
+      SocietyHousehold(id: 'house_b', regionId: 'river', population: 5, grain: 24, farmland: 3, taxRate: 15),
+    ],
+    regions: [SocietyRegion(id: 'river', name: '河谷州'), SocietyRegion(id: 'harbor', name: '东港')],
+  );
+
+  @override
+  Future<SocietyWorldState> loadSocietyWorldState({String worldId = 'hegu_zhou'}) async => society;
+
+  @override
+  Future<void> saveSocietyWorldState(SocietyWorldState state, {String worldId = 'hegu_zhou'}) async { society = state; }
+
+  @override
+  Future<SocietySettlement> settleSocietyDay({required String settlementId, required SocietyWorldState initialState, String worldId = 'hegu_zhou'}) async {
+    final result = const SocietySimulationEngine().settleDay(society);
+    society = result.state;
+    return result;
+  }
 
   @override
   Future<ValleyWorldState> loadValleyWorldState({String worldId = 'hegu_zhou'}) async => state;
@@ -58,6 +85,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('第一课：观察田间、仓廪、市场、官库与主事人物。'), findsOneWidget);
+    expect(find.text('河谷州社会运行面板'), findsOneWidget);
+    expect(find.textContaining('田户·周'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('组织生产'), 250, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('组织生产'));
     await tester.pumpAndSettle();
@@ -73,5 +102,10 @@ void main() {
     expect(repository.state.fieldGrain, 30);
     expect(repository.state.grain, 120);
     expect(repository.ledger.any((row) => row['resource'] == 'grain' && row['delta'] == 20), isTrue);
+
+    await tester.scrollUntilVisible(find.text('推进社会运行一日'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('推进社会运行一日'));
+    await tester.pumpAndSettle();
+    expect(repository.society.day, 2);
   });
 }
