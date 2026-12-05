@@ -692,7 +692,7 @@ void main() {
       people: [SocietyPerson(id: 'o', name: '官吏', role: SocietyRole.official)],
       tasks: [
         SocietyTask(id: 'move', action: SocietyAction.migrate, actorIds: ['o'],
-          regionId: 'river', householdId: 'h', targetRegionId: 'harbor', routeDistance: 1),
+          regionId: 'river', householdId: 'h', targetRegionId: 'harbor', routeCost: 1),
       ]);
     final next = const SocietySimulationEngine().settleDay(state).state;
     final home = next.households.single;
