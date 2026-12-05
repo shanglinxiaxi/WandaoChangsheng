@@ -38,6 +38,9 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
             .Where(project => !project.Defaulted && project.Progress < 100)
             .SelectMany(project => project.WorkerIds ?? [])
             .ToHashSet(StringComparer.Ordinal);
+        foreach (var traveler in candidate.WorldTravelItems.Where(item =>
+            item.Status is WorldTravelStatus.Traveling or WorldTravelStatus.Interrupted))
+            foreach (var actorId in traveler.ActorIds) occupied.Add(actorId);
 
         int HouseholdIndex(string id) => households.FindIndex(item => item.Id == id);
         int RegionIndex(string id) => regions.FindIndex(item => item.Id == id);
