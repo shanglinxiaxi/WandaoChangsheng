@@ -107,17 +107,12 @@ public sealed class WorldTransactionCoordinator<TState>
         string transactionId,
         long expectedRevision,
         WorldDay day,
-        Func<TState, TState> calculate,
-        IReadOnlyList<WorldEvent>? events = null)
+        Func<TState, (TState State, IReadOnlyList<WorldEvent> Events)> calculate)
     {
         ArgumentNullException.ThrowIfNull(calculate);
         lock (_gate)
         {
-            return CommitCandidate(transactionId, expectedRevision, [transactionId], day, candidate =>
-            {
-                var next = calculate(candidate);
-                return (next, events ?? []);
-            });
+            return CommitCandidate(transactionId, expectedRevision, [transactionId], day, calculate);
         }
     }
 
