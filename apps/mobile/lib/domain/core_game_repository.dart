@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import 'character.dart';
+import 'cultivation_system.dart';
 import 'faction.dart';
 import 'dungeon.dart';
 import 'game_database.dart';
@@ -59,6 +60,24 @@ class CoreGameRepository {
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+  }
+
+  Future<void> saveCharacterAndCultivation(
+    PlayerCharacter character,
+    CultivationState state,
+  ) async {
+    final db = await _database.database;
+    await db.transaction((txn) async {
+      await txn.insert('characters', {
+        'id': character.id,
+        'payload': jsonEncode(character.toJson()),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      await txn.insert('app_meta', {
+        'key': 'cultivation:${character.id}',
+        'value': jsonEncode(state.toJson()),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
   }
 
   Future<PlayerCharacter?> loadCharacter(String id) async {
