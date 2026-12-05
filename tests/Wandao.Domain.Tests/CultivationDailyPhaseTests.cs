@@ -31,7 +31,7 @@ public sealed class CultivationDailyPhaseTests
         Assert.Equal(2, profile.LastPracticeDay);
         Assert.Equal(1, profile.InsightCount);
         Assert.Equal(140, profile.Technique!.Proficiency);
-        Assert.Equal(100, initial.CultivationProfileItems.Single().Technique!.Proficiency);
+        Assert.Equal(0, initial.CultivationProfileItems.Single().Technique!.Proficiency);
         Assert.Equal(initial.Society, next.Society);
     }
 
