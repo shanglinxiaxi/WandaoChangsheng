@@ -9,6 +9,8 @@ import 'domain/game_inventory.dart';
 import 'domain/game_inventory_repository.dart';
 import 'domain/game_item.dart';
 import 'domain/world_calendar.dart';
+import 'domain/progression_names.dart';
+import 'domain/progression_names_repository.dart';
 
 class DungeonAdventurePage extends StatefulWidget {
   const DungeonAdventurePage({
@@ -30,6 +32,7 @@ class _DungeonAdventurePageState extends State<DungeonAdventurePage> {
   late Dungeon _dungeon;
   late PlayerCharacter _player;
   int _worldDay = 1;
+  ProgressionNames _names = const ProgressionNames();
   bool _busy = false;
   String _message = '秘境分为五层：探查、守境、悟道、宝藏与核心守护者。';
 
@@ -45,6 +48,7 @@ class _DungeonAdventurePageState extends State<DungeonAdventurePage> {
     try {
       final world = await _repository.loadIntegratedWorldState();
       _worldDay = world.society.day;
+      _names = await ProgressionNamesRepository().load();
       if (!_dungeon.entered) {
         _dungeon = _engine.enter(_dungeon);
         await _repository.saveDungeon(_dungeon);
@@ -244,7 +248,7 @@ class _DungeonAdventurePageState extends State<DungeonAdventurePage> {
       Text('${_dungeon.ecology} · 危险度 ${_dungeon.danger}/10'),
       const SizedBox(height: 10),
       Text('探索者：${_player.name} · ${_player.realm}'),
-      Text(const WorldCalendar().format(_worldDay), style: const TextStyle(color: Colors.white70)),
+      Text(WorldCalendar(eraName: _names.eraName).format(_worldDay), style: const TextStyle(color: Colors.white70)),
     ]),
   );
 
