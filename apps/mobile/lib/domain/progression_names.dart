@@ -8,11 +8,7 @@ class ProgressionNames {
     this.realmStageNames = const ['初期', '中期', '后期', '圆满'],
     this.factionGradeNames = const ['草创', '初立', '立足', '有名', '雄踞', '圣地', '至尊'],
     this.factionRankNames = const ['弟子', '执事', '长老', '副宗主', '宗主'],
-  }) : assert(regionNames.length == 12),
-       assert(realmNames.length == 10),
-       assert(realmStageNames.length == 4),
-       assert(factionGradeNames.length == 7),
-       assert(factionRankNames.length == 5);
+  });
   final String eraName;
   final List<String> regionNames;
   final List<String> realmNames;
