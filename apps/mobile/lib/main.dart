@@ -4,9 +4,6 @@ import 'package:flutter/material.dart';
 import 'domain/dungeon.dart';
 import 'domain/dungeon_forge.dart';
 import 'domain/dungeon_generator.dart';
-import 'domain/archive_library.dart';
-import 'domain/civilization_chronicle.dart';
-import 'domain/philosophy.dart';
 import 'domain/battle_arena.dart';
 import 'domain/battle_reward_ledger.dart';
 import 'sign_in_page.dart';
@@ -59,6 +56,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
   final _forge = const DungeonForge();
   final List<Dungeon> _archives = [];
   PlayerCharacter? _player;
+  IntegratedWorldState? _integratedState;
+  int _worldDay = 1;
   Dungeon? _current;
   bool _loadingWorld = true;
   bool _savingWorldAction = false;
@@ -76,9 +75,11 @@ class _ChroniclePageState extends State<ChroniclePage> {
       final results = await Future.wait([
         _repository.loadDungeons(),
         _repository.loadCharacters(),
+        _repository.loadIntegratedWorldState(),
       ]);
       final saved = results[0] as List<Dungeon>;
       final characters = results[1] as List<PlayerCharacter>;
+      final integrated = results[2] as IntegratedWorldState;
       if (!mounted) return;
       setState(() {
         _archives
@@ -87,6 +88,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
             (item) => item.disposition == DungeonDisposition.preserved,
           ));
         _player = characters.isEmpty ? null : characters.first;
+        _integratedState = integrated;
+        _worldDay = integrated.society.day;
         _loadingWorld = false;
       });
     } catch (error) {
@@ -96,6 +99,32 @@ class _ChroniclePageState extends State<ChroniclePage> {
           _message = '读取本地世界存档失败：$error';
         });
       }
+    }
+  }
+
+  Future<void> _advanceDay() async {
+    if (_loadingWorld || _savingWorldAction) return;
+    setState(() => _savingWorldAction = true);
+    try {
+      final initial = _integratedState ?? await _repository.loadIntegratedWorldState();
+      final result = await _repository.executeIntegratedWorldTick(
+        tickId: 'player-day-${DateTime.now().microsecondsSinceEpoch}',
+        initialState: initial,
+        intents: const [],
+        advanceDay: true,
+      );
+      if (!mounted) return;
+      setState(() {
+        _integratedState = result.state;
+        _worldDay = result.state.society.day;
+        _message = result.summaries.isEmpty
+            ? '世界时间已推进。'
+            : result.summaries.join('；');
+      });
+    } catch (error) {
+      if (mounted) setState(() => _message = '世界时间推进失败：$error');
+    } finally {
+      if (mounted) setState(() => _savingWorldAction = false);
     }
   }
 
@@ -256,9 +285,11 @@ class _ChroniclePageState extends State<ChroniclePage> {
           padding: const EdgeInsets.all(18),
           children: [
             const Text(
-              '万界纪年 · 源初篇',
+              '万道长生 · 修行世界',
               style: TextStyle(color: Color(0xFFD7BD88), letterSpacing: 2),
             ),
+            const SizedBox(height: 12),
+            _worldTimePanel(),
             const SizedBox(height: 12),
             _panel(
               child: _loadingWorld
@@ -505,77 +536,40 @@ class _ChroniclePageState extends State<ChroniclePage> {
         ),
       );
 
-  Widget _knowledgeSection() => Column(
+  Widget _worldTimePanel() {
+    final date = const WorldCalendar().dateAt(_worldDay);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF3B382B), Color(0xFF1C2028), Color(0xFF171A20)],
+        ),
+        border: Border.all(color: const Color(0xFF8E774C).withValues(alpha: .55)),
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('华夏典籍与万文明鉴',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          _panel(
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('华夏藏书 · 核心典籍'),
-              subtitle: const Text('以中国思想与文献传统为主轴'),
-              children: ArchiveLibrary.chineseCore.take(6).map((book) {
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(book.title),
-                  subtitle: Text('${book.category}\n${book.gameUse}'),
-                  isThreeLine: true,
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _panel(
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('诸子思想 · 治世与修身'),
-              subtitle: const Text('每条道路都有收益，也有代价'),
-              children: PhilosophySystem.doctrines.map((doctrine) {
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(doctrine.name),
-                  subtitle: Text('${doctrine.principle}\n得：${doctrine.benefit}\n失：${doctrine.cost}'),
-                  isThreeLine: true,
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _panel(
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('华夏历史主线'),
-              subtitle: const Text('从商周到秦汉，按时代理解制度演变'),
-              children: CivilizationChronicle.chineseMainline.map((era) {
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(era.name),
-                  subtitle: Text('${era.periodLabel}\n${era.development}\n知识遗产：${era.knowledgeLegacy}'),
-                  isThreeLine: true,
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _panel(
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('四大文明比较档案'),
-              subtitle: const Text('两河、埃及、印度河与古印度；与中国主线对照'),
-              children: CivilizationChronicle.comparisonCultures.map((era) {
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(era.name),
-                  subtitle: Text('${era.periodLabel}\n${era.development}\n史料边界：${era.confidenceNote}'),
-                  isThreeLine: true,
-                );
-              }).toList(),
+          const Text('天地纪年', style: TextStyle(color: Color(0xFFD9C18D), letterSpacing: 2)),
+          const SizedBox(height: 6),
+          Text(date.display, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          Text('${date.season}季 · 世界第$_worldDay日', style: const TextStyle(color: Colors.white60)),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _loadingWorld || _savingWorldAction ? null : _advanceDay,
+              icon: const Icon(Icons.wb_sunny_outlined),
+              label: const Text('推进一日 · 结算世界事务'),
             ),
           ),
         ],
-      );
+      ),
+    );
+  }
 
   Widget _panel({required Widget child}) => Material(
         color: const Color(0xFF1D202A),
