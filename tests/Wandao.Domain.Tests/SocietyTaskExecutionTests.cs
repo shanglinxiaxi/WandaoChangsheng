@@ -49,7 +49,7 @@ public sealed class SocietyTaskExecutionTests
         {
             TaskAssignments =
             [
-                new SocietyTaskAssignment("migrate-family", 11, ["p1"])
+                new SocietyTaskAssignment("migrate-family", 7199, ["p1"])
             ]
         };
 
@@ -218,6 +218,7 @@ public sealed class SocietyTaskExecutionTests
         {
             Society = MigrationState().Society with
             {
+                Day = 7199,
                 Regions =
                 [
                     new Region("river", "河谷"),
@@ -233,12 +234,12 @@ public sealed class SocietyTaskExecutionTests
         };
         var kernel = new IntegratedWorldKernel(initial);
 
-        var migration = kernel.RunWorldTick("migration-settlement", 0, new WorldDay(12));
+        var migration = kernel.RunWorldTick("migration-settlement", 0, new WorldDay(7200));
         Assert.True(migration.Committed, migration.RejectionReason);
         Assert.Equal("coast", kernel.State.Society.Households.Single().RegionId);
         Assert.Equal(4, Assert.Single(kernel.State.MigrationRecordItems).Population);
 
-        var feedback = kernel.RunWorldTick("migration-feedback-next-day", 1, new WorldDay(13));
+        var feedback = kernel.RunWorldTick("migration-feedback-next-day", 1, new WorldDay(7201));
         Assert.True(feedback.Committed, feedback.RejectionReason);
         var coast = kernel.State.Society.Regions.Single(region => region.Id == "coast");
         Assert.Equal(4, coast.MigrationInflow);
