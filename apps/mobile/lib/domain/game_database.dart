@@ -17,7 +17,7 @@ class GameDatabase {
     final root = testPath == null ? await getDatabasesPath() : p.dirname(testPath!);
     final db = await openDatabase(
       testPath ?? p.join(root, 'wandao_game.db'),
-      version: 6,
+      version: 7,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
       },
@@ -43,6 +43,7 @@ class GameDatabase {
         await _createWorldTables(database);
         await _createSimulationTables(database);
         await _createSocietyTables(database);
+        await _createWorldTickTables(database);
       },
       onUpgrade: (database, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createCoreTables(database);
@@ -53,6 +54,7 @@ class GameDatabase {
           await _upgradeActorLedger(database);
         }
         if (oldVersion < 6) await _createSocietyTables(database);
+        if (oldVersion < 7) await _createWorldTickTables(database);
       },
     );
     _database = db;
@@ -97,6 +99,12 @@ class GameDatabase {
       world_id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)''');
     await database.execute('''CREATE TABLE IF NOT EXISTS society_day_receipts(
       settlement_id TEXT PRIMARY KEY, world_id TEXT NOT NULL,
+      result_payload TEXT NOT NULL, created_at TEXT NOT NULL)''');
+  }
+
+  Future<void> _createWorldTickTables(DatabaseExecutor database) async {
+    await database.execute('''CREATE TABLE IF NOT EXISTS world_tick_receipts(
+      tick_id TEXT PRIMARY KEY, world_id TEXT NOT NULL,
       result_payload TEXT NOT NULL, created_at TEXT NOT NULL)''');
   }
 
