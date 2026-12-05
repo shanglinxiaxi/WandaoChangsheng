@@ -84,6 +84,174 @@ public sealed class IntegratedWorldKernel
     }
 
     /// <summary>
+    /// Starts a construction project after validating land, prerequisites, labor, skills,
+    /// materials and fiscal funding. Land reservation and all payments are atomic.
+    /// </summary>
+    public WorldKernelResult<IntegratedWorldState> StartConstruction(
+        string transactionId,
+        long expectedRevision,
+        WorldDay day,
+        string projectId,
+        string requesterId,
+        string regionId,
+        BuildingType type,
+        string parcelId,
+        IReadOnlyList<string> workerIds,
+        bool delegated = false,
+        string? contractorId = null,
+        bool authorized = false,
+        int contractDueDay = 0)
+    {
+        ArgumentNullException.ThrowIfNull(workerIds);
+        return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
+        {
+            if (string.IsNullOrWhiteSpace(projectId) || string.IsNullOrWhiteSpace(requesterId) ||
+                candidate.ProjectItems.Any(project => project.Id == projectId) ||
+                candidate.BuildingItems.Any(building => building.Id == projectId))
+                throw new InvalidOperationException("建设项目编号为空、重复或已经竣工");
+            var region = candidate.Society.Regions.FirstOrDefault(item => item.Id == regionId)
+                ?? throw new InvalidOperationException("建设地区不存在：" + regionId);
+            var parcel = candidate.LandItems.FirstOrDefault(item => item.Id == parcelId)
+                ?? throw new InvalidOperationException("建设地块不存在：" + parcelId);
+            var blueprint = ConstructionBlueprints.Get(type);
+            if (parcel.RegionId != regionId || parcel.Area < blueprint.MinimumLandArea ||
+                parcel.ReservedByProjectId is not null || parcel.Use == LandUse.ConstructionSite)
+                throw new InvalidOperationException("建设地块地区、面积或占用状态不符合蓝图要求");
+            if (parcel.Title == LandTitle.Private
+                ? parcel.OwnerId != requesterId
+                : !authorized)
+                throw new InvalidOperationException("建设缺少地块权利人许可或公共土地审批");
+            if (contractDueDay != 0 && contractDueDay <= day.Value)
+                throw new InvalidOperationException("工程合同截止日期必须晚于开工日期");
+
+            var population = candidate.Society.Households
+                .Where(home => home.RegionId == regionId).Sum(home => home.Population);
+            if (population < blueprint.MinimumPopulation || region.Order < blueprint.MinimumOrder)
+                throw new InvalidOperationException("地区人口或秩序未达到该建筑的营造门槛");
+            var existingTypes = candidate.BuildingItems
+                .Where(building => building.RegionId == regionId)
+                .Select(building => building.Type).ToHashSet();
+            if (blueprint.Prerequisites.Any(required => !existingTypes.Contains(required)))
+                throw new InvalidOperationException("缺少前置建筑：" +
+                    string.Join(",", blueprint.Prerequisites.Where(required => !existingTypes.Contains(required))));
+
+            var treasuryId = region.TreasuryAccountId
+                ?? throw new InvalidOperationException("建设地区尚未配置统一财政账户");
+            var expenseId = region.FiscalExpenseAccountId
+                ?? throw new InvalidOperationException("建设地区尚未配置财政支出账户");
+            var accounts = candidate.EconomicAccountItems;
+            var ledger = candidate.EconomicLedgerItems;
+            IReadOnlyList<string> committedWorkerIds;
+            IReadOnlyDictionary<SocietySkill, int> contractorSkillSnapshot = new Dictionary<SocietySkill, int>();
+            string? assignedContractorId = null;
+            var contractTotal = 0;
+            var contractPaid = 0;
+            var materials = candidate.StockItems.ToArray();
+
+            if (delegated)
+            {
+                if (!authorized || workerIds.Count != 0 || string.IsNullOrWhiteSpace(contractorId))
+                    throw new InvalidOperationException("委托建设必须具有正式授权、承包方且不得同时指定自营工人");
+                var contractor = candidate.ContractorItems.FirstOrDefault(item =>
+                    item.Id == contractorId && item.RegionId == regionId && item.Active)
+                    ?? throw new InvalidOperationException("承包方不存在、停用或不属于建设地区");
+                if (contractor.AvailableLabor < blueprint.MinimumLabor || contractor.AccountId is null)
+                    throw new InvalidOperationException("承包方劳动力不足或未配置结算账户");
+                foreach (var requirement in blueprint.MinimumSkills)
+                    if (contractor.Skills.GetValueOrDefault(requirement.Key.ToString()) < requirement.Value)
+                        throw new InvalidOperationException("承包方技能不足：" + requirement.Key);
+                contractTotal = checked(blueprint.TreasuryCost * 2);
+                contractPaid = checked((contractTotal * 30 + 99) / 100);
+                var deposit = EconomicLedgerEngine.Transfer(
+                    accounts, ledger, $"construction:{projectId}:deposit", day.Value,
+                    treasuryId, contractor.AccountId, contractPaid,
+                    "construction_deposit", projectId);
+                if (!deposit.Success)
+                    throw new InvalidOperationException(deposit.RejectionReason);
+                accounts = deposit.Accounts;
+                ledger = deposit.Entries;
+                assignedContractorId = contractor.Id;
+                contractorSkillSnapshot = Enum.GetValues<SocietySkill>()
+                    .Where(skill => contractor.Skills.ContainsKey(skill.ToString()))
+                    .ToDictionary(skill => skill, skill => contractor.Skills[skill.ToString()]);
+                committedWorkerIds = [];
+            }
+            else
+            {
+                if (workerIds.Count != workerIds.Distinct(StringComparer.Ordinal).Count() ||
+                    workerIds.Count < blueprint.MinimumLabor)
+                    throw new InvalidOperationException("自营建设人员数量不足或编号重复");
+                if (candidate.ProjectItems.Where(project => !project.Defaulted && project.Progress < 100)
+                    .SelectMany(project => project.WorkerIds ?? [])
+                    .Intersect(workerIds, StringComparer.Ordinal).Any())
+                    throw new InvalidOperationException("施工人员已经被其他未完工项目占用");
+                var workers = workerIds.Select(id => candidate.Society.People.FirstOrDefault(person =>
+                    person.Id == id && person.Active && person.RegionId == regionId && person.Energy > 0)
+                    ?? throw new InvalidOperationException("施工人员不存在、未在岗或不属于建设地区：" + id)).ToArray();
+                foreach (var requirement in blueprint.MinimumSkills)
+                    if (workers.Sum(worker => worker.SkillRank(requirement.Key)) < requirement.Value)
+                        throw new InvalidOperationException("自营施工技能不足：" + requirement.Key);
+
+                var stockIndex = Array.FindIndex(materials, stock => stock.RegionId == regionId);
+                if (stockIndex < 0)
+                    throw new InvalidOperationException("建设地区没有材料库存账");
+                var stock = materials[stockIndex];
+                var remaining = stock.Items.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+                foreach (var requirement in blueprint.MaterialCost)
+                {
+                    if (remaining.GetValueOrDefault(requirement.Key) < requirement.Value)
+                        throw new InvalidOperationException("建筑材料不足：" + requirement.Key);
+                    remaining[requirement.Key] -= requirement.Value;
+                }
+                materials[stockIndex] = stock with { Items = remaining };
+                var payment = EconomicLedgerEngine.Transfer(
+                    accounts, ledger, $"construction:{projectId}:self-build", day.Value,
+                    treasuryId, expenseId, blueprint.TreasuryCost,
+                    "construction_self_build", projectId);
+                if (!payment.Success)
+                    throw new InvalidOperationException(payment.RejectionReason);
+                accounts = payment.Accounts;
+                ledger = payment.Entries;
+                committedWorkerIds = workerIds.ToArray();
+            }
+
+            var project = new ConstructionProject(
+                projectId, regionId, type,
+                Delegated: delegated,
+                ContractorSkills: contractorSkillSnapshot,
+                MaterialsCommitted: !delegated,
+                LandParcelId: parcelId,
+                ContractorId: assignedContractorId,
+                WorkerIds: committedWorkerIds,
+                ContractTotal: contractTotal,
+                ContractPaid: contractPaid,
+                ContractStartDay: day.Value,
+                ContractDueDay: contractDueDay);
+            var reservedParcel = parcel with
+            {
+                Use = LandUse.ConstructionSite,
+                ReservedByProjectId = projectId
+            };
+            var eventId = $"construction:{projectId}:started";
+            var worldEvent = new WorldEvent(
+                eventId, day, "construction_started", projectId,
+                $"建设项目 {projectId} 已开工，地块、材料与资金已锁定");
+            var next = candidate with
+            {
+                Land = candidate.LandItems.Select(item =>
+                    item.Id == parcelId ? reservedParcel : item).ToArray(),
+                Projects = candidate.ProjectItems.Append(project).ToArray(),
+                Stocks = materials,
+                EconomicAccounts = accounts,
+                EconomicLedger = ledger,
+                Events = candidate.EventItems.Append(new WorldEventRecord(
+                    eventId, day.Value, worldEvent.EventType, worldEvent.Payload, projectId)).ToArray()
+            };
+            return (next, (IReadOnlyList<WorldEvent>)[worldEvent]);
+        });
+    }
+
+    /// <summary>
     /// Accepts a completed construction project after an engineering/governance inspection.
     /// Building creation, quality acceptance, final contract payment and event publication are atomic.
     /// </summary>
