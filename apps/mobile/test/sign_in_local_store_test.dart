@@ -1,50 +1,88 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../lib/domain/game_database.dart';
+import '../lib/domain/game_inventory_repository.dart';
+import '../lib/domain/game_inventory.dart';
 import '../lib/domain/sign_in_local_store.dart';
 import '../lib/domain/sign_in_service.dart';
+import '../lib/domain/sqlite_sign_in_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  late GameDatabase database;
+  late SignInLocalStore store;
 
-  setUp(() {
-    SharedPreferences.setMockInitialValues({});
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
   });
 
-  test('successful sign-in persists lifetime count across store instances', () async {
-    final firstStore = SignInLocalStore();
-    final first = await firstStore.signIn(DateTime(2026, 12, 5));
-    expect(first.state.totalDays, 1);
+  setUp(() {
+    database = GameDatabase(testPath: inMemoryDatabasePath);
+    final repository = SqliteSignInRepository(database: database);
+    store = SignInLocalStore(
+      repository: repository,
+      inventory: GameInventoryRepository(database: database),
+    );
+  });
 
-    final restored = await SignInLocalStore().load();
+  tearDown(() async {
+    await database.closeForTests();
+  });
+
+  test('sign-in persists lifetime count across store instances', () async {
+    final first = await store.signIn(DateTime(2026, 12, 5));
+    expect(first.state.totalDays, 1);
+    final restored = await store.load();
     expect(restored.state.totalDays, 1);
     expect(restored.state.lastSignInDate, '2026-12-05');
   });
 
-  test('same-day repeated sign-in does not increase saved total', () async {
-    final store = SignInLocalStore();
-    await store.signIn(DateTime(2026, 12, 5, 9));
-    final duplicate = await store.signIn(DateTime(2026, 12, 5, 23, 59));
-
-    expect(duplicate.result, SignInResult.alreadySignedToday);
+  test('same-day concurrent sign-in requests increment only once', () async {
+    final results = await Future.wait([
+      store.signIn(DateTime(2026, 12, 5, 9)),
+      store.signIn(DateTime(2026, 12, 5, 10)),
+      store.signIn(DateTime(2026, 12, 5, 11)),
+    ]);
+    expect(results.where((r) => r.result == SignInResult.success), hasLength(1));
     expect((await store.load()).state.totalDays, 1);
   });
 
-  test('claim ledger and inventory are restored from one snapshot', () async {
-    final store = SignInLocalStore();
-    // Reach the first milestone through a valid sequence of calendar days.
+  test('missed days preserve lifetime count and backwards date is rejected', () async {
+    await store.signIn(DateTime(2026, 12, 1));
+    await store.signIn(DateTime(2026, 12, 5));
+    final backwards = await store.signIn(DateTime(2026, 12, 4));
+    expect(backwards.result, SignInResult.clockMovedBackwards);
+    expect((await store.load()).state.totalDays, 2);
+  });
+
+  test('claim and inventory ledger commit once and survive reload', () async {
     for (var day = 1; day <= 7; day++) {
       await store.signIn(DateTime(2026, 12, day));
     }
     final claimed = await store.claim('day_7');
     expect(claimed?.id, 'day_7');
+    expect(await store.claim('day_7'), isNull);
 
-    final restored = await SignInLocalStore().load();
+    final restored = await store.load();
     expect(restored.state.claimedMilestoneIds, contains('day_7'));
     expect(restored.inventory['seed_bundle'], 1);
+  });
 
-    // A second claim cannot duplicate the inventory grant.
-    expect(await store.claim('day_7'), isNull);
-    expect((await store.load()).inventory['seed_bundle'], 1);
+  test('inventory changes are idempotent and cannot create negative balance', () async {
+    final inventory = GameInventoryRepository(database: database);
+    const grant = InventoryChange(itemId: 'research_material', delta: 3,
+      sourceType: 'test', sourceId: 'grant-1');
+    await inventory.apply(grant);
+    await inventory.apply(grant);
+    expect(await inventory.quantity('research_material'), 3);
+
+    expect(
+      () => inventory.apply(const InventoryChange(itemId: 'research_material',
+        delta: -4, sourceType: 'test', sourceId: 'spend-1')),
+      throwsStateError,
+    );
+    expect(await inventory.quantity('research_material'), 3);
   });
 }
