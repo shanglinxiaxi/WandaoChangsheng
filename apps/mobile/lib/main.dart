@@ -18,6 +18,7 @@ import 'beginner_journey_page.dart';
 import 'valley_campaign_page.dart';
 import 'cultivation_page.dart';
 import 'update_page.dart';
+import 'market_page.dart';
 
 void main() => runApp(const WandaoApp());
 
@@ -334,6 +335,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
             const SizedBox(height: 10),
             _inventoryEntry(),
             const SizedBox(height: 10),
+            _marketEntry(),
+            const SizedBox(height: 10),
             _journeyEntry(),
             const SizedBox(height: 10),
             _historyCampaignEntry(),
@@ -464,6 +467,19 @@ class _ChroniclePageState extends State<ChroniclePage> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const SignInPage()),
+          ),
+        ),
+      );
+
+  Widget _marketEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.storefront_outlined, color: Color(0xFFD7BD88)),
+          title: const Text('万界交易 · 河谷集市'),
+          subtitle: const Text('发布买卖订单、查看订单簿、管理账户与交易流水'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const MarketPage()),
           ),
         ),
       );
