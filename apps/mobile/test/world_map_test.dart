@@ -1,0 +1,137 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wandao_changsheng/domain/society_simulation.dart';
+import 'package:wandao_changsheng/domain/world_map.dart';
+import 'package:wandao_changsheng/domain/world_transaction_engine.dart';
+
+void main() {
+  const map = WorldMapState(
+    width: 100,
+    height: 100,
+    nodes: [
+      WorldMapNode(id: 'a', regionId: 'river', name: '河谷', x: 20, y: 50),
+      WorldMapNode(id: 'b', regionId: 'harbor', name: '东港', x: 80, y: 50),
+      WorldMapNode(id: 'c', regionId: 'north', name: '北林', x: 50, y: 10),
+    ],
+    routes: [
+      WorldMapRoute(
+        id: 'river-harbor', fromRegionId: 'river', toRegionId: 'harbor',
+        distance: 8, roadLevel: 0, toll: 2, danger: 20,
+      ),
+      WorldMapRoute(
+        id: 'river-north', fromRegionId: 'river', toRegionId: 'north',
+        distance: 3, roadLevel: 2, toll: 1, danger: 5,
+      ),
+      WorldMapRoute(
+        id: 'north-harbor', fromRegionId: 'north', toRegionId: 'harbor',
+        distance: 3, roadLevel: 2, toll: 1, danger: 5,
+      ),
+    ],
+  );
+
+  test('map topology serializes and shortest route selects lower travel cost', () {
+    final restored = WorldMapState.fromJson(map.toJson());
+    expect(restored.toJson(), map.toJson());
+    final quote = restored.shortestRoute('river', 'harbor');
+    expect(quote, isNotNull);
+    expect(quote!.routeIds, ['river-north', 'north-harbor']);
+    expect(quote.distance, 6);
+    expect(quote.travelCost, 4);
+    expect(quote.toll, 2);
+  });
+
+  test('disabled roads disconnect regions without inventing a path', () {
+    const disconnected = WorldMapState(
+      nodes: [
+        WorldMapNode(id: 'a', regionId: 'river', name: '河谷', x: 10, y: 10),
+        WorldMapNode(id: 'b', regionId: 'harbor', name: '东港', x: 90, y: 90),
+      ],
+      routes: [
+        WorldMapRoute(
+          id: 'closed-road', fromRegionId: 'river', toRegionId: 'harbor',
+          distance: 5, enabled: false,
+        ),
+      ],
+    );
+    expect(disconnected.shortestRoute('river', 'harbor'), isNull);
+  });
+
+  test('regional transport is charged by map route cost and toll', () {
+    const state = IntegratedWorldState(
+      society: SocietyWorldState(
+        day: 2,
+        people: [
+          SocietyPerson(id: 'carrier', name: '运夫', role: SocietyRole.carrier),
+        ],
+        regions: [
+          SocietyRegion(id: 'river', name: '河谷', warehouse: 10, treasury: 100),
+          SocietyRegion(id: 'harbor', name: '东港', capacity: 30),
+        ],
+      ),
+      map: map,
+    );
+    final scheduled = const WorldTransactionEngine().execute(
+      initial: state,
+      transactionId: 'schedule-road-transport',
+      advanceDay: false,
+      intents: const [
+        WorldIntent(
+          id: 'schedule', type: WorldIntentType.scheduleSocietyTask,
+          regionId: 'river', actorIds: ['carrier'],
+          societyTask: SocietyTask(
+            id: 'transport-task', action: SocietyAction.transport,
+            actorIds: ['carrier'], regionId: 'river', targetRegionId: 'harbor',
+            amount: 2,
+          ),
+        ),
+      ],
+    ).state;
+    expect(scheduled.society.tasks.single.routeDistance, 4);
+    final settled = const WorldTransactionEngine().execute(
+      initial: scheduled,
+      transactionId: 'settle-road-transport',
+      intents: const [],
+      advanceDay: true,
+    ).state;
+    expect(settled.society.regions.firstWhere((item) => item.id == 'river').warehouse, 8);
+    expect(settled.society.regions.firstWhere((item) => item.id == 'river').treasury, 83);
+    expect(settled.society.regions.firstWhere((item) => item.id == 'harbor').market, 2);
+  });
+
+  test('cross-region tasks cannot be scheduled without a connected road', () {
+    const state = IntegratedWorldState(
+      society: SocietyWorldState(
+        people: [
+          SocietyPerson(id: 'carrier', name: '运夫', role: SocietyRole.carrier),
+        ],
+        regions: [
+          SocietyRegion(id: 'river', name: '河谷'),
+          SocietyRegion(id: 'harbor', name: '东港'),
+        ],
+      ),
+      map: WorldMapState(
+        nodes: [
+          WorldMapNode(id: 'a', regionId: 'river', name: '河谷', x: 10, y: 10),
+          WorldMapNode(id: 'b', regionId: 'harbor', name: '东港', x: 90, y: 90),
+        ],
+      ),
+    );
+    expect(
+      () => const WorldTransactionEngine().execute(
+        initial: state,
+        transactionId: 'no-road',
+        advanceDay: false,
+        intents: const [
+          WorldIntent(
+            id: 'schedule', type: WorldIntentType.scheduleSocietyTask,
+            regionId: 'river', actorIds: ['carrier'],
+            societyTask: SocietyTask(
+              id: 'transport-task', action: SocietyAction.transport,
+              actorIds: ['carrier'], regionId: 'river', targetRegionId: 'harbor',
+            ),
+          ),
+        ],
+      ),
+      throwsA(isA<StateError>()),
+    );
+  });
+}
