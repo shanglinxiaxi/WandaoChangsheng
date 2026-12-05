@@ -6,6 +6,7 @@ import 'domain/archive_library.dart';
 import 'domain/civilization_chronicle.dart';
 import 'domain/philosophy.dart';
 import 'domain/battle_arena.dart';
+import 'domain/battle_reward_ledger.dart';
 
 void main() => runApp(const WandaoApp());
 
@@ -325,6 +326,8 @@ class BattlePage extends StatefulWidget {
 
 class _BattlePageState extends State<BattlePage> {
   final _arena = const BattleArena();
+  final _rewardLedger = BattleRewardLedger();
+  BattleRewardQuote? _rewardQuote;
   BattleTactic _tactic = BattleTactic.flanking;
   int _stage = 1;
   int _attempt = 0;
@@ -352,6 +355,12 @@ class _BattlePageState extends State<BattlePage> {
           tactic: _tactic,
         ),
       );
+      _rewardQuote = _result!.outcome == BattleOutcome.victory
+          ? _rewardLedger.recordVictory(
+              stage: _stage,
+              baseReward: _result!.reward,
+            )
+          : null;
     });
   }
 
@@ -438,7 +447,13 @@ class _BattlePageState extends State<BattlePage> {
                     Text('回合：${result.rounds}  |  敌方战术：${_tacticName(result.enemyTactic)}'),
                     Text('己方剩余兵力：${result.playerRemainingHealth}'),
                     Text('敌方剩余兵力：${result.enemyRemainingHealth}'),
-                    Text('本次奖励：${result.reward} 演武点'),
+                    if (_rewardQuote != null) ...[
+                      Text('本次奖励：${_rewardQuote!.finalReward} 演武点'),
+                      Text(_rewardQuote!.exemptionApplied
+                          ? '本次触发豁免：奖励不受递减影响'
+                          : '本关第${_rewardQuote!.attemptNumber}次胜利 · 奖励倍率 ${_rewardQuote!.multiplierPercent}%'),
+                    ] else
+                      const Text('本次奖励：0 演武点（失败或平局）'),
                     const Divider(),
                     const Text('战斗记录', style: TextStyle(fontWeight: FontWeight.bold)),
                     ...result.log.map((entry) => Padding(
@@ -457,7 +472,7 @@ class _BattlePageState extends State<BattlePage> {
           ],
           const SizedBox(height: 16),
           const Text(
-            '当前为规则验证原型：军队属性暂用测试编组，奖励暂不写入正式资源。后续接入角色、伙伴、军备、补给和持久化存档。',
+            '奖励规则：同一层级重复胜利逐步递减；每第五次胜利获得一次全额豁免。当前记录仅在本页面会话内有效，正式存档持久化将在后续接入。',
             style: TextStyle(color: Colors.white60),
           ),
         ],
