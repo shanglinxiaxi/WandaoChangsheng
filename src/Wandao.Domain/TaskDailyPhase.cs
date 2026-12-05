@@ -407,7 +407,8 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
             if (unavailableActor)
             {
                 var requiredRole = RequiredRole(task.Action);
-                var requiredSkill = RequiredSkill(task.Action);
+                var requiredSkill = task.Action == SocietyAction.TrainSkill
+                    ? task.TrainingSkill : RequiredSkill(task.Action);
                 var replacements = people.Where(person =>
                         IsEligible(person, task, candidate.PersonProfileItems, occupied) &&
                         (requiredRole is null || person.Role == requiredRole))
