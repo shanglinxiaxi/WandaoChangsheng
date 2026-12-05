@@ -32,6 +32,24 @@ public sealed class SocietyDynamicsDailyPhaseTests
     }
 
     [Fact]
+    public void Individual_life_stage_advances_from_child_to_adult_by_world_calendar()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(5759,
+                [new Person("resident", "成长者", SocietyRole.Farmer, "river")],
+                [], [new Region("river", "河谷")], [], []),
+            PersonProfiles: [new PersonLifeProfile("resident", PersonSex.Unknown, BirthDay: 1)]);
+
+        var child = new SocietyDynamicsDailyPhase().Execute(initial,
+            new WorldTickContext("life-stage-child", new WorldDay(5760), 0));
+        Assert.Equal(LifeStage.Child, child.PersonProfileItems.Single().Stage);
+
+        var adult = new SocietyDynamicsDailyPhase().Execute(child,
+            new WorldTickContext("life-stage-adult", new WorldDay(6120), 0));
+        Assert.Equal(LifeStage.Adult, adult.PersonProfileItems.Single().Stage);
+    }
+
+    [Fact]
     public void Adult_marriage_forms_a_family_union_and_updates_both_person_profiles()
     {
         var initial = new IntegratedWorldState(
