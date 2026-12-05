@@ -135,14 +135,39 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
           .allocateSkills({SocietySkill.craftsmanship.name: 3, SocietySkill.construction.name: 2}),
       SocietyPerson(id: 'guard_1', name: '守备·陆', role: SocietyRole.official)
           .allocateSkills({SocietySkill.fortification.name: 3, SocietySkill.tactics.name: 2}),
+      SocietyPerson(id: 'forester_1', name: '林户·程', role: SocietyRole.farmer, regionId: 'northwood')
+          .allocateSkills({SocietySkill.agriculture.name: 2, SocietySkill.craftsmanship.name: 1}),
+      SocietyPerson(id: 'miner_1', name: '矿工·石', role: SocietyRole.carrier, regionId: 'ironridge')
+          .allocateSkills({SocietySkill.engineering.name: 2, SocietySkill.logistics.name: 2}),
+      SocietyPerson(id: 'farmer_2', name: '农户·田', role: SocietyRole.farmer, regionId: 'southplain')
+          .allocateSkills({SocietySkill.agriculture.name: 3}),
+      SocietyPerson(id: 'pass_guard_1', name: '关守·魏', role: SocietyRole.official, regionId: 'westpass')
+          .allocateSkills({SocietySkill.fortification.name: 3, SocietySkill.tactics.name: 2}),
+      SocietyPerson(id: 'merchant_4', name: '商贾·乔', role: SocietyRole.merchant, regionId: 'eastmarket')
+          .allocateSkills({SocietySkill.commerce.name: 3}),
+      SocietyPerson(id: 'fisher_1', name: '渔户·苏', role: SocietyRole.carrier, regionId: 'lakeland')
+          .allocateSkills({SocietySkill.logistics.name: 2, SocietySkill.medicine.name: 1}),
     ],
     households: [
       SocietyHousehold(id: 'house_a', regionId: 'river', population: 60, grain: 240, farmland: 3, taxRate: 10, lastHarvestDay: valley.lastHarvestDay, lastTaxDay: valley.lastTaxDay, ownerId: 'house_a', childCount: 18, adultCount: 36, elderCount: 6),
       SocietyHousehold(id: 'house_b', regionId: 'river', population: 40, grain: 160, farmland: 2, taxRate: 15, lastHarvestDay: valley.lastHarvestDay, lastTaxDay: valley.lastTaxDay, ownerId: 'house_b', childCount: 12, adultCount: 24, elderCount: 4),
+      const SocietyHousehold(id: 'house_harbor', regionId: 'harbor', population: 20, grain: 60, ownerId: 'house_harbor', childCount: 5, adultCount: 12, elderCount: 3),
+      const SocietyHousehold(id: 'house_northwood', regionId: 'northwood', population: 18, grain: 70, farmland: 1, ownerId: 'house_northwood', childCount: 4, adultCount: 12, elderCount: 2),
+      const SocietyHousehold(id: 'house_ironridge', regionId: 'ironridge', population: 14, grain: 48, ownerId: 'house_ironridge', childCount: 3, adultCount: 9, elderCount: 2),
+      const SocietyHousehold(id: 'house_southplain', regionId: 'southplain', population: 35, grain: 140, farmland: 4, ownerId: 'house_southplain', childCount: 9, adultCount: 22, elderCount: 4),
+      const SocietyHousehold(id: 'house_westpass', regionId: 'westpass', population: 12, grain: 42, ownerId: 'house_westpass', childCount: 2, adultCount: 8, elderCount: 2),
+      const SocietyHousehold(id: 'house_eastmarket', regionId: 'eastmarket', population: 25, grain: 90, farmland: 1, ownerId: 'house_eastmarket', childCount: 6, adultCount: 16, elderCount: 3),
+      const SocietyHousehold(id: 'house_lakeland', regionId: 'lakeland', population: 20, grain: 78, farmland: 2, ownerId: 'house_lakeland', childCount: 5, adultCount: 13, elderCount: 2),
     ],
     regions: [
       SocietyRegion(id: 'river', name: '河谷州', warehouse: valley.grain, capacity: valley.granaryCapacity, market: valley.marketGrain, fieldGrain: valley.fieldGrain, basePrice: valley.grainPrice, price: valley.grainPrice, treasury: valley.treasury, order: valley.order, demandBonus: 8),
       SocietyRegion(id: 'harbor', name: '东港', warehouse: 20, capacity: 160, market: 5, basePrice: 14, price: 14, transportCost: 3, demandBonus: 16),
+      const SocietyRegion(id: 'northwood', name: '北林郡', warehouse: 40, capacity: 180, basePrice: 12, price: 12, treasury: 35, demandBonus: 4),
+      const SocietyRegion(id: 'ironridge', name: '铁岭郡', warehouse: 35, capacity: 140, basePrice: 18, price: 18, treasury: 45, demandBonus: 3),
+      const SocietyRegion(id: 'southplain', name: '南原郡', warehouse: 60, capacity: 220, basePrice: 9, price: 9, treasury: 50, demandBonus: 8),
+      const SocietyRegion(id: 'westpass', name: '西陉关', warehouse: 20, capacity: 120, basePrice: 15, price: 15, treasury: 70, demandBonus: 3),
+      const SocietyRegion(id: 'eastmarket', name: '东市郡', warehouse: 50, capacity: 180, market: 12, basePrice: 11, price: 11, treasury: 65, demandBonus: 12),
+      const SocietyRegion(id: 'lakeland', name: '泽湖郡', warehouse: 45, capacity: 200, market: 6, basePrice: 10, price: 10, treasury: 40, demandBonus: 5),
     ],
   );
 
