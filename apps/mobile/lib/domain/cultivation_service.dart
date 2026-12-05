@@ -57,9 +57,10 @@ class CultivationService {
         ? player.gainExperience(result.gainedExperience)
         : player;
     if (result.gainedExperience > 0) {
-      await _characters.saveCharacter(updatedPlayer);
+      await _characters.saveCharacterAndCultivation(updatedPlayer, result.state);
+    } else {
+      await _cultivation.save(player.id, result.state);
     }
-    await _cultivation.save(player.id, result.state);
     return result.gainedExperience > 0 ? updatedPlayer : null;
   }
 }
