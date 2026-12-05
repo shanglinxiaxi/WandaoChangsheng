@@ -506,9 +506,9 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                 continue;
             }
 
-            foreach (var actorId in assignment.ActorIds) occupied.Add(actorId);
             if (TryExecute(task, out var reason, out var permanent))
             {
+                foreach (var actorId in assignment.ActorIds) occupied.Add(actorId);
                 completed.Add(task.Id);
                 SetAssignment(index, assignment with
                 {
