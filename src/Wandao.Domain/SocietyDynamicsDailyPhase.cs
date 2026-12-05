@@ -72,7 +72,8 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
 
             var ageYears = Math.Max(0, (day - profile.BirthDay) / 360);
             var shouldDie = profile.DeathDay is null &&
-                (profile.Health == 0 || ageYears >= 95);
+                (ageYears >= 95 || profile.Health == 0 &&
+                    (health is null || health.DiseaseBurden < 85));
             if (shouldDie)
             {
                 profile = profile with
@@ -95,33 +96,55 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                         ElderCount = Math.Max(0, home.ElderCount - elder)
                     };
                 }
-                var heir = FindHeir(profile, profiles, day);
-                if (heir is not null && person.EconomicAccountId is not null &&
-                    people.TryGetValue(heir.PersonId, out var heirPerson) &&
-                    heirPerson.EconomicAccountId is not null)
-                {
-                    var source = accounts.FirstOrDefault(account => account.Id == person.EconomicAccountId);
-                    if (source is not null && source.Balance > 0)
-                    {
-                        var transfer = EconomicLedgerEngine.Transfer(
-                            accounts, ledger, $"inheritance:{person.Id}:{heir.PersonId}:{day}",
-                            day, source.Id, heirPerson.EconomicAccountId, source.Balance,
-                            "inheritance", person.Id);
-                        if (transfer.Success)
-                        {
-                            accounts = transfer.Accounts.ToArray();
-                            ledger = transfer.Entries.ToArray();
-                            inheritances.Add(new InheritanceRecord(
-                                $"inheritance:{person.Id}:{heir.PersonId}:{day}", person.Id,
-                                heir.PersonId, source.Id, heirPerson.EconomicAccountId,
-                                source.Balance, day));
-                        }
-                    }
-                }
                 newEvents.Add(Event(context, $"death:{person.Id}", "person_died",
                     person.Id, $"{person.Name} 于第 {day} 日去世"));
             }
             profiles[person.Id] = profile;
+        }
+
+        foreach (var deceased in profiles.Values.Where(profile => profile.DeathDay == day)
+            .OrderBy(profile => profile.PersonId, StringComparer.Ordinal).ToArray())
+        {
+            var heir = FindHeir(deceased, profiles, day);
+            if (heir is null || !people.TryGetValue(deceased.PersonId, out var deceasedPerson) ||
+                deceasedPerson.EconomicAccountId is null ||
+                !people.TryGetValue(heir.PersonId, out var heirPerson) ||
+                heirPerson.EconomicAccountId is null ||
+                inheritances.Any(record => record.DeceasedPersonId == deceased.PersonId))
+                continue;
+            var source = accounts.FirstOrDefault(account => account.Id == deceasedPerson.EconomicAccountId);
+            if (source is null || source.Balance == 0) continue;
+            var amount = source.Balance > 0 ? source.Balance :
+                source.Balance == long.MinValue ? long.MaxValue : Math.Abs(source.Balance);
+            var liability = source.Balance < 0;
+            var entryId = "inheritance:" + deceased.PersonId + ":" + heir.PersonId + ":" + day;
+            var transfer = liability
+                ? EconomicLedgerEngine.Transfer(accounts, ledger, entryId, day,
+                    heirPerson.EconomicAccountId, source.Id, amount,
+                    "inheritance_liability", deceased.PersonId)
+                : EconomicLedgerEngine.Transfer(accounts, ledger, entryId, day,
+                    source.Id, heirPerson.EconomicAccountId, amount,
+                    "inheritance_asset", deceased.PersonId);
+            if (!transfer.Success) continue;
+            accounts = transfer.Accounts.ToArray();
+            ledger = transfer.Entries.ToArray();
+            inheritances.Add(new InheritanceRecord(
+                entryId, deceased.PersonId, heir.PersonId, source.Id,
+                heirPerson.EconomicAccountId, amount, day, liability));
+        }
+
+        foreach (var union in unions.Where(item => item.Status == FamilyUnionStatus.Active &&
+            (profiles.GetValueOrDefault(item.FirstPersonId)?.DeathDay is not null ||
+             profiles.GetValueOrDefault(item.SecondPersonId)?.DeathDay is not null)).ToArray())
+        {
+            var index = unions.FindIndex(item => item.Id == union.Id);
+            unions[index] = union with { Status = FamilyUnionStatus.Dissolved, EndDay = day };
+            var survivorId = profiles[union.FirstPersonId].DeathDay is null
+                ? union.FirstPersonId : union.SecondPersonId;
+            if (profiles.TryGetValue(survivorId, out var survivor))
+                profiles[survivorId] = survivor with { SpouseId = null };
+            newEvents.Add(Event(context, "union-dissolved:" + union.Id, "family_union_dissolved",
+                union.Id, "家庭关系 " + union.Id + " 因成员去世而解除"));
         }
 
         if (day % 360 == 0)
