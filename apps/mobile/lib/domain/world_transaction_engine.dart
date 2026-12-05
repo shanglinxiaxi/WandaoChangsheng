@@ -592,7 +592,8 @@ class WorldTransactionEngine {
         day: society.day,
         type: type,
         summary: summary,
-        subjectId: intent.projectId ?? intent.buildingId ?? intent.parcelId,
+        subjectId: intent.projectId ?? intent.buildingId ?? intent.parcelId ??
+            intent.societyTask?.id ?? intent.personId,
       ));
       summaries.add(summary);
     }
@@ -609,7 +610,9 @@ class WorldTransactionEngine {
         case WorldIntentType.scheduleSocietyTask:
           final task = intent.societyTask;
           if (task == null || task.regionId != intent.regionId ||
-              task.actorIds.isEmpty || task.actorIds.toSet().length != task.actorIds.length) {
+              task.actorIds.isEmpty || task.actorIds.toSet().length != task.actorIds.length ||
+              task.actorIds.toSet().difference(intent.actorIds.toSet()).isNotEmpty ||
+              intent.actorIds.toSet().difference(task.actorIds.toSet()).isNotEmpty) {
             throw StateError('任务意图缺少有效任务、地区或人员');
           }
           if (tasks.any((item) => item.id == task.id) ||
@@ -619,7 +622,8 @@ class WorldTransactionEngine {
           for (final actorId in task.actorIds) {
             final person = people.firstWhere((item) => item.id == actorId,
                 orElse: () => throw StateError('任务人员不存在：$actorId'));
-            if (!person.active || person.regionId != task.regionId) {
+            if (!person.active || person.regionId != task.regionId || person.energy <= 0 ||
+                (task.action == SocietyAction.trainSkill && person.energy < 2)) {
               throw StateError('任务人员不在岗或不属于任务地区：$actorId');
             }
           }
