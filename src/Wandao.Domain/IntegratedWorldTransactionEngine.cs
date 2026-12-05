@@ -662,6 +662,12 @@ public sealed class WorldTransactionEngine
                     state.Society.CompletedTaskIds.Contains(assignment.TaskId, StringComparer.Ordinal) ||
                 !Enum.IsDefined(assignment.Status))
                 throw new InvalidOperationException($"任务分派记录无效：{assignment.TaskId}");
+        var taskReservedWorkers = state.TaskAssignmentItems
+            .Where(item => item.Status is TaskAssignmentStatus.Assigned or TaskAssignmentStatus.InProgress)
+            .SelectMany(item => item.ActorIds)
+            .ToHashSet(StringComparer.Ordinal);
+        if (taskReservedWorkers.Overlaps(activeWorkerAssignments))
+            throw new InvalidOperationException("同一人员不能同时执行社会任务和未完工建设项目");
         var assignedActorDays = new HashSet<string>(StringComparer.Ordinal);
         foreach (var assignment in state.TaskAssignmentItems.Where(item =>
             item.Status is TaskAssignmentStatus.Assigned or TaskAssignmentStatus.InProgress or TaskAssignmentStatus.Completed))
