@@ -99,7 +99,14 @@ public sealed record IntegratedWorldState(
     IReadOnlyList<LandLeaseContract>? LandLeases = null,
     IReadOnlyList<EconomicDebtContract>? EconomicDebts = null,
     IReadOnlyList<CultivationProfile>? CultivationProfiles = null,
-    IReadOnlyList<SocietyTaskAssignment>? TaskAssignments = null) : IWorldState<IntegratedWorldState>
+    IReadOnlyList<SocietyTaskAssignment>? TaskAssignments = null,
+    IReadOnlyList<PersonLifeProfile>? PersonProfiles = null,
+    IReadOnlyList<FamilyUnion>? FamilyUnions = null,
+    IReadOnlyList<InheritanceRecord>? InheritanceRecords = null,
+    IReadOnlyList<EmploymentContract>? EmploymentContracts = null,
+    IReadOnlyList<RegionalLaborMarket>? LaborMarkets = null,
+    IReadOnlyList<MedicalTreatment>? MedicalTreatments = null,
+    IReadOnlyList<MigrationRecord>? MigrationRecords = null) : IWorldState<IntegratedWorldState>
 {
     public IntegratedWorldState DeepClone() => this with
     {
@@ -149,6 +156,13 @@ public sealed record IntegratedWorldState(
         {
             ActorIds = assignment.ActorIds.ToArray()
         }).ToArray(),
+        PersonProfiles = PersonProfileItems.ToArray(),
+        FamilyUnions = FamilyUnionItems.ToArray(),
+        InheritanceRecords = InheritanceRecordItems.ToArray(),
+        EmploymentContracts = EmploymentContractItems.ToArray(),
+        LaborMarkets = LaborMarketItems.ToArray(),
+        MedicalTreatments = MedicalTreatmentItems.ToArray(),
+        MigrationRecords = MigrationRecordItems.ToArray(),
         CultivationProfiles = CultivationProfileItems.Select(profile => profile with
         {
             Technique = profile.Technique is null ? null : profile.Technique with
@@ -195,7 +209,64 @@ public sealed record IntegratedWorldState(
     public IReadOnlyList<EconomicDebtContract> EconomicDebtItems => EconomicDebts ?? [];
     public IReadOnlyList<CultivationProfile> CultivationProfileItems => CultivationProfiles ?? [];
     public IReadOnlyList<SocietyTaskAssignment> TaskAssignmentItems => TaskAssignments ?? [];
+    public IReadOnlyList<PersonLifeProfile> PersonProfileItems => PersonProfiles ?? [];
+    public IReadOnlyList<FamilyUnion> FamilyUnionItems => FamilyUnions ?? [];
+    public IReadOnlyList<InheritanceRecord> InheritanceRecordItems => InheritanceRecords ?? [];
+    public IReadOnlyList<EmploymentContract> EmploymentContractItems => EmploymentContracts ?? [];
+    public IReadOnlyList<RegionalLaborMarket> LaborMarketItems => LaborMarkets ?? [];
+    public IReadOnlyList<MedicalTreatment> MedicalTreatmentItems => MedicalTreatments ?? [];
+    public IReadOnlyList<MigrationRecord> MigrationRecordItems => MigrationRecords ?? [];
 }
+
+public enum PersonSex { Unknown, Male, Female }
+public enum LifeStage { Child, Adult, Elder, Deceased }
+public enum EmploymentStatus { Unemployed, Employed, SelfEmployed, Retired }
+public enum FamilyUnionStatus { Active, Dissolved }
+public enum MedicalTreatmentStatus { Pending, Completed, Failed }
+
+/// <summary>Canonical individual life-history record. Age is derived from the world calendar.</summary>
+public sealed record PersonLifeProfile(
+    string PersonId,
+    PersonSex Sex = PersonSex.Unknown,
+    int BirthDay = 1,
+    string? FatherId = null,
+    string? MotherId = null,
+    string? SpouseId = null,
+    int? DeathDay = null,
+    string? DeathCause = null,
+    EmploymentStatus Employment = EmploymentStatus.Unemployed,
+    int EducationLevel = 0,
+    int Health = 100,
+    int Fertility = 50,
+    int LastAgedDay = 0);
+
+public sealed record FamilyUnion(
+    string Id, string FirstPersonId, string SecondPersonId,
+    string HouseholdId, int StartDay, int? EndDay = null,
+    FamilyUnionStatus Status = FamilyUnionStatus.Active);
+
+public sealed record InheritanceRecord(
+    string Id, string DeceasedPersonId, string HeirPersonId,
+    string? SourceAccountId, string? HeirAccountId, long Amount, int Day);
+
+public sealed record EmploymentContract(
+    string Id, string PersonId, string RegionId, string EmployerAccountId,
+    long DailyWage, SocietySkill PrimarySkill, int StartDay,
+    int? EndDay = null, bool Active = true);
+
+public sealed record RegionalLaborMarket(
+    string RegionId, int LaborSupply, int Employed, int Vacancies,
+    int Unemployment, long AverageDailyWage, int HousingDemand,
+    int MigrationPressure, int UpdatedDay);
+
+public sealed record MedicalTreatment(
+    string Id, string HouseholdId, string RegionId, string MedicineId,
+    int Quantity, int DiseaseRelief, int SanitationRelief, int ScheduledDay,
+    MedicalTreatmentStatus Status = MedicalTreatmentStatus.Pending);
+
+public sealed record MigrationRecord(
+    string Id, string HouseholdId, string OriginRegionId, string DestinationRegionId,
+    int Day, int Population, int RouteDanger, int HousingPressure);
 
 public sealed record DomainWorldIntent(
     string Id, DomainWorldIntentType Type, string RegionId,
