@@ -24,8 +24,8 @@ class SqliteSignInRepository implements SignInRepository {
     final db = await _database.database;
     await _inventory.seedCatalog();
     const legacyKey = 'wandao.sign_in.snapshot.v1';
-    final preferences = SharedPreferencesAsync();
-    final legacyRaw = await preferences.getString(legacyKey);
+    final preferences = await SharedPreferences.getInstance();
+    final legacyRaw = preferences.getString(legacyKey);
     await db.transaction((txn) async {
       final existing = await txn.query('sign_in_state', where: 'id = 1');
       if (existing.isNotEmpty) return;
