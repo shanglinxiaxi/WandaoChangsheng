@@ -101,6 +101,7 @@ public sealed class ConstructionDailyPhase : IWorldSnapshotTickPhase<IntegratedW
             var blueprint = ConstructionBlueprints.Get(project.Type);
             int availableLabor;
             int skillTotal = 0;
+            Person[] workers = [];
             Contractor? contractor = null;
 
             if (project.Delegated)
@@ -127,14 +128,13 @@ public sealed class ConstructionDailyPhase : IWorldSnapshotTickPhase<IntegratedW
             else
             {
                 var workerIds = project.WorkerIds ?? [];
-                var workers = workerIds.Select(id => snapshot.Society.People.FirstOrDefault(person =>
+                workers = workerIds.Select(id => snapshot.Society.People.FirstOrDefault(person =>
                     person.Id == id && person.Active && person.RegionId == project.RegionId && person.Energy > 0))
                     .Where(person => person is not null)
                     .Cast<Person>()
                     .Where(person => !assignedWorkers.Contains(person.Id))
                     .ToArray();
                 availableLabor = workers.Length;
-                foreach (var worker in workers) assignedWorkers.Add(worker.Id);
                 foreach (var requirement in blueprint.MinimumSkills)
                 {
                     var actual = workers.Sum(worker => worker.SkillRank(requirement.Key));
@@ -152,6 +152,8 @@ public sealed class ConstructionDailyPhase : IWorldSnapshotTickPhase<IntegratedW
                 projects[project.Id] = updated;
                 continue;
             }
+            if (!project.Delegated)
+                foreach (var worker in workers) assignedWorkers.Add(worker.Id);
 
             var laborFactor = Math.Clamp(availableLabor / blueprint.MinimumLabor, 1, 3);
             var progress = Math.Min(100, checked(project.Progress + (10 + skillTotal / 3) * laborFactor));
