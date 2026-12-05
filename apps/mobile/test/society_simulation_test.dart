@@ -223,6 +223,7 @@ void main() {
 
     await repository.saveSocietyWorldState(const SocietyWorldState(
       day: 8,
+      couplingVersion: SocietyValleyCoupler.currentCouplingVersion,
       households: [
         SocietyHousehold(id: 'h', regionId: 'river', population: 10, grain: 1000, farmland: 2),
       ],
