@@ -78,25 +78,27 @@ public sealed class WorldTransactionCoordinator<TState>
 {
     private readonly object _gate = new();
     private readonly IReadOnlyDictionary<string, IWorldIntentHandler<TState>> _handlers;
-    private readonly HashSet<string> _receipts = new(StringComparer.Ordinal);
-    private readonly List<WorldEvent> _eventLog = [];
+    private HashSet<string> _receipts = new(StringComparer.Ordinal);
+    private WorldEvent[] _eventLog = [];
+    private TState _state;
+    private long _revision;
 
     public WorldTransactionCoordinator(
         TState initialState,
         IEnumerable<IWorldIntentHandler<TState>> handlers)
     {
-        State = initialState ?? throw new ArgumentNullException(nameof(initialState));
+        _state = initialState ?? throw new ArgumentNullException(nameof(initialState));
         _handlers = handlers.ToDictionary(x => x.IntentType, StringComparer.Ordinal);
-        var violations = State.ValidateInvariants();
+        var violations = _state.ValidateInvariants();
         if (violations.Count > 0)
             throw new ArgumentException("初始世界状态不满足约束：" + string.Join("；", violations), nameof(initialState));
     }
 
-    public TState State { get; private set; }
-    public long Revision { get; private set; }
+    public TState State { get { lock (_gate) return _state; } }
+    public long Revision { get { lock (_gate) return _revision; } }
     public IReadOnlyList<WorldEvent> EventLog
     {
-        get { lock (_gate) return _eventLog.ToArray(); }
+        get { lock (_gate) return Array.AsReadOnly(_eventLog.ToArray()); }
     }
 
     /// <summary>Commits an already-calculated domain mutation through the sole write boundary.</summary>
@@ -132,7 +134,7 @@ public sealed class WorldTransactionCoordinator<TState>
         {
             if (context.Day.Value < 1)
                 return Rejected("world_day_invalid");
-            if (context.ExpectedRevision != Revision)
+            if (context.ExpectedRevision != _revision)
                 return Rejected("world_revision_conflict");
             if (string.IsNullOrWhiteSpace(context.TickId))
                 return Rejected("world_tick_id_required");
@@ -204,7 +206,7 @@ public sealed class WorldTransactionCoordinator<TState>
     {
         if (string.IsNullOrWhiteSpace(transactionId))
             return Rejected("transaction_id_required");
-        if (expectedRevision != Revision)
+        if (expectedRevision != _revision)
             return Rejected("world_revision_conflict");
         if (receiptIds.Any(string.IsNullOrWhiteSpace) || receiptIds.Distinct(StringComparer.Ordinal).Count() != receiptIds.Count)
             return Rejected("invalid_or_duplicate_receipt");
@@ -213,7 +215,7 @@ public sealed class WorldTransactionCoordinator<TState>
 
         try
         {
-            var candidate = State.DeepClone();
+            var candidate = _state.DeepClone();
             var calculated = calculate(candidate);
             var next = calculated.State ?? throw new InvalidOperationException("事务返回了空世界状态");
             var violations = next.ValidateInvariants();
@@ -229,14 +231,18 @@ public sealed class WorldTransactionCoordinator<TState>
                     return Rejected("invalid_or_duplicate_world_event");
             }
 
-            var nextRevision = checked(Revision + 1);
-            // Single commit point: no code that can fail is allowed after these assignments.
-            State = next;
-            _eventLog.AddRange(pendingEvents);
-            foreach (var id in receiptIds) _receipts.Add(id);
-            _receipts.Add(transactionId);
-            Revision = nextRevision;
-            return new WorldKernelResult<TState>(true, null, State, Revision, pendingEvents.ToArray());
+            var nextRevision = checked(_revision + 1);
+            var nextEventLog = _eventLog.Concat(pendingEvents).ToArray();
+            var nextReceipts = new HashSet<string>(_receipts, StringComparer.Ordinal);
+            foreach (var id in receiptIds) nextReceipts.Add(id);
+            nextReceipts.Add(transactionId);
+
+            // Prepare every allocation before swapping the committed references under the lock.
+            _state = next;
+            _eventLog = nextEventLog;
+            _receipts = nextReceipts;
+            _revision = nextRevision;
+            return new WorldKernelResult<TState>(true, null, _state, _revision, pendingEvents.ToArray());
         }
         catch (OverflowException)
         {
@@ -249,7 +255,7 @@ public sealed class WorldTransactionCoordinator<TState>
     }
 
     private WorldKernelResult<TState> Rejected(string reason) =>
-        new(false, reason, State, Revision, []);
+        new(false, reason, _state, _revision, []);
 
     private static IReadOnlyList<IWorldTickPhase<TState>> OrderPhases(
         IReadOnlyList<IWorldTickPhase<TState>> phases)
