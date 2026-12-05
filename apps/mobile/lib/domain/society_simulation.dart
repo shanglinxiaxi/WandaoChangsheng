@@ -214,8 +214,8 @@ class SocietyValleyCoupler {
       order: primary.order,
       population: population,
       farmland: farmland,
-      lastHarvestDay: lastHarvestDay > 0 ? lastHarvestDay : valley.lastHarvestDay,
-      lastTaxDay: lastTaxDay > 0 ? lastTaxDay : valley.lastTaxDay,
+      lastHarvestDay: lastHarvestDay > valley.lastHarvestDay ? lastHarvestDay : valley.lastHarvestDay,
+      lastTaxDay: lastTaxDay > valley.lastTaxDay ? lastTaxDay : valley.lastTaxDay,
     );
   }
 
