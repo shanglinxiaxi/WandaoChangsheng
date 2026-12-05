@@ -2,6 +2,16 @@ enum BattleTactic { assault, defense, flanking, ambush, formation }
 
 enum BattleOutcome { victory, defeat, draw }
 
+extension BattleTacticChinese on BattleTactic {
+  String get chineseName => switch (this) {
+    BattleTactic.assault => '强攻',
+    BattleTactic.defense => '固守',
+    BattleTactic.flanking => '侧翼迂回',
+    BattleTactic.ambush => '伏击',
+    BattleTactic.formation => '阵法推进',
+  };
+}
+
 class BattleUnit {
   const BattleUnit({
     required this.name,
@@ -120,7 +130,7 @@ class BattleArena {
         log.add(BattleLogEntry(
           round: round,
           actor: player.name,
-          description: '${player.tactic.name}发动攻势，造成${playerDamage.damage}点伤害。',
+          description: '我方采用${player.tactic.chineseName}，集中力量发动攻势，造成${playerDamage.damage}点伤害。',
           damage: playerDamage.damage,
         ));
       }
@@ -132,7 +142,7 @@ class BattleArena {
           log.add(BattleLogEntry(
             round: round,
             actor: enemy.name,
-            description: '${enemyTactic.name}反击，造成${enemyDamage.damage}点伤害。',
+            description: '敌方采用${enemyTactic.chineseName}，组织反击，造成${enemyDamage.damage}点伤害。',
             damage: enemyDamage.damage,
           ));
         }
