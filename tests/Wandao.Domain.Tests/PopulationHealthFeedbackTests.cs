@@ -86,9 +86,9 @@ public sealed class PopulationHealthFeedbackTests
         var next = new PopulationDailyPhase().Execute(initial,
             new WorldTickContext("individual-mortality", new WorldDay(11), 0));
 
-        Assert.False(next.Society.People.Single().Active);
-        var profile = Assert.Single(next.PersonProfileItems);
-        Assert.Equal(11, profile.DeathDay);
+        Assert.Equal(10, next.Society.People.Count);
+        Assert.Single(next.Society.People, person => !person.Active);
+        var profile = Assert.Single(next.PersonProfileItems, item => item.DeathDay == 11);
         Assert.Equal("疾病", profile.DeathCause);
         Assert.Contains(next.EventItems, item => item.Type == "person_died");
         Assert.Empty(initial.PersonProfileItems);
