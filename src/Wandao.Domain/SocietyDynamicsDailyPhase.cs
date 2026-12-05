@@ -592,8 +592,15 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
     private static int BestSkill(Person person) =>
         Enum.GetValues<SocietySkill>().Select(person.SkillRank).DefaultIfEmpty(0).Max();
 
-    private static SocietySkill PrimarySkill(Person person) =>
-        person.Role switch
+    private static SocietySkill PrimarySkill(Person person)
+    {
+        var strongest = Enum.GetValues<SocietySkill>()
+            .Select(skill => (Skill: skill, Rank: person.SkillRank(skill)))
+            .OrderByDescending(item => item.Rank)
+            .ThenBy(item => item.Skill)
+            .First();
+        if (strongest.Rank > 0) return strongest.Skill;
+        return person.Role switch
         {
             SocietyRole.Farmer => SocietySkill.Agriculture,
             SocietyRole.Merchant => SocietySkill.Commerce,
@@ -601,6 +608,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
             SocietyRole.Official => SocietySkill.Governance,
             _ => SocietySkill.Agriculture
         };
+    }
 
     private static SocietyRole RoleForSkill(SocietySkill skill) =>
         skill switch
