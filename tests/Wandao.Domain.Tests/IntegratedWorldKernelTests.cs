@@ -102,7 +102,7 @@ public sealed class IntegratedWorldKernelTests
         var kernel = new IntegratedWorldKernel(MakeState());
 
         Assert.Equal(IntegratedWorldKernel.RequiredTickPhaseIds,
-            kernel.TickPhases.Select(phase => phase.PhaseId));
+            kernel.TickPhases.Select(phase => phase.PhaseId).ToArray());
         Assert.All(kernel.TickPhases,
             phase => Assert.IsAssignableFrom<IWorldSnapshotTickPhase<IntegratedWorldState>>(phase));
 
