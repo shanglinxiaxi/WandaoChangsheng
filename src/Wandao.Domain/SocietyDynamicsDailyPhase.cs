@@ -331,25 +331,30 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
         var regionChanges = snapshot.Society.Regions.ToDictionary(region => region.Id, region =>
         {
             var market = marketByRegion[region.Id];
-            var wagePressure = (int)Math.Clamp((long)(market.Vacancies - market.Unemployment) * 2 /
-                Math.Max(1, market.LaborSupply), -5, 5);
             var netMigration = market.MigrationPressure;
             var inflow = recentPopulation(migration, region.Id, day, true);
             var outflow = recentPopulation(migration, region.Id, day, false);
             var landDemand = (int)Math.Clamp((long)inflow + market.Vacancies - outflow, 0L, 100000L);
-            var landPriceIndex = Math.Clamp(region.LandPriceIndex +
-                Math.Clamp(netMigration / 2 + market.HousingDemand / 4, -5, 5), 25, 500);
+            var wageTarget = (int)Math.Clamp(100L +
+                (market.Vacancies - market.Unemployment) * 5L - (long)netMigration * 2L, 25L, 500L);
+            var wagePressure = Math.Clamp((wageTarget - region.WageIndex) / 5, -5, 5);
+            var housingTarget = (int)Math.Clamp(100L + (long)inflow * 2 +
+                market.Vacancies - outflow, 10L, 10000L);
             var housingPrice = Math.Clamp(region.HousingPrice +
-                Math.Clamp(netMigration + market.HousingDemand / 2, -5, 5), 10, 10000);
-            var orderDelta = (int)Math.Clamp((long)market.Vacancies - inflow, -5L, 3L);
+                Math.Clamp((housingTarget - region.HousingPrice) / 5, -5, 5), 10, 10000);
+            var landTarget = (int)Math.Clamp(100L + (long)landDemand * 2 - outflow, 25L, 500L);
+            var landPriceIndex = Math.Clamp(region.LandPriceIndex +
+                Math.Clamp((landTarget - region.LandPriceIndex) / 5, -5, 5), 25, 500);
+            var orderTarget = (int)Math.Clamp(60L + market.Vacancies / 2L -
+                inflow - market.Unemployment / 2L, 0L, 100L);
+            var orderDelta = Math.Clamp((orderTarget - region.Order) / 5, -3, 3);
             return region with
             {
                 HousingDemand = market.HousingDemand,
                 HousingPrice = housingPrice,
                 LandDemand = landDemand,
                 LandPriceIndex = landPriceIndex,
-                WageIndex = Math.Clamp(region.WageIndex + wagePressure -
-                    Math.Clamp(netMigration / 2, -3, 3), 25, 500),
+                WageIndex = Math.Clamp(region.WageIndex + wagePressure, 25, 500),
                 LaborSupply = market.LaborSupply,
                 LaborDemand = (int)Math.Clamp(
                     snapshot.LandItems.Where(parcel => parcel.RegionId == region.Id &&
@@ -363,7 +368,9 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 MigrationInflow = inflow,
                 MigrationOutflow = outflow,
                 Order = Math.Clamp(region.Order + orderDelta, 0, 100),
-                DemandBonus = Math.Clamp(region.DemandBonus + netMigration, 0, 100000)
+                DemandBonus = Math.Clamp(region.DemandBonus +
+                    Math.Clamp(Math.Max(0, netMigration + market.Vacancies / 2) - region.DemandBonus,
+                        -5, 5), 0, 100000)
             };
         }, StringComparer.Ordinal);
 
