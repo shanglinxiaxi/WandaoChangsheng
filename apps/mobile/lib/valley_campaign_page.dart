@@ -808,7 +808,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     final state = _state;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('万道长生 · 河谷州'),
+        title: const Text('万道长生 · 河谷诸郡'),
         actions: [
           IconButton(
             tooltip: '刷新世界状态',
@@ -899,7 +899,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     final state = _society;
     if (state == null) return const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('社会模拟载入中')));
     return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('河谷州社会运行面板', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      const Text('河谷诸郡社会运行面板', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
       Text('社会日 ${state.day} · ${state.season.name} · ${state.weather.name} · 人口 ${state.households.fold<int>(0, (sum, h) => sum + h.population)}'),
       const Divider(),
       const Text('独立人物'),
