@@ -28,7 +28,7 @@ class SqliteSignInRepository implements SignInRepository {
     await db.transaction((txn) async {
       final existing = await txn.query('sign_in_state', where: 'id = 1');
       if (existing.isNotEmpty) return;
-      var state = const SignInState();
+      final SignInState state;
       var inventory = <String, int>{};
       if (legacyRaw != null && legacyRaw.isNotEmpty) {
         final decoded = jsonDecode(legacyRaw);
