@@ -8,12 +8,12 @@ namespace Wandao.Infrastructure;
 /// </summary>
 public sealed class WorldSessionService
 {
-    private readonly JsonWorldSaveStore _saveStore;
+    private readonly IWorldSaveStore _saveStore;
     private readonly long _revisionBase;
 
     private WorldSessionService(
         IntegratedWorldState initialState,
-        JsonWorldSaveStore saveStore,
+        IWorldSaveStore saveStore,
         long revisionBase)
     {
         ArgumentNullException.ThrowIfNull(initialState);
@@ -33,7 +33,7 @@ public sealed class WorldSessionService
 
     public static WorldSessionService StartNew(
         IntegratedWorldState initialState,
-        JsonWorldSaveStore saveStore) =>
+        IWorldSaveStore saveStore) =>
         new(initialState, saveStore, revisionBase: 0);
 
     public static async Task<WorldSessionService> LoadLatestAsync(
