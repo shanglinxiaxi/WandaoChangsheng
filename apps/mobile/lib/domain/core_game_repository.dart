@@ -388,9 +388,19 @@ class CoreGameRepository {
               jsonDecode(societyRows.single['payload'] as String)
                   as Map<String, dynamic>);
 
+      const coupler = SocietyValleyCoupler();
+      String? migrationSummary;
+      if (societyRows.isNotEmpty &&
+          society.couplingVersion < SocietyValleyCoupler.currentCouplingVersion) {
+        society = coupler.migrateLegacyState(society, valley);
+        migrationSummary = '旧版河谷与社会经济数据已合并，原有库存、财政、人口与土地未静默丢弃';
+      } else {
+        society = coupler.markCoupled(society);
+      }
+
       // Repair date drift left by the old two-call UI flow inside this same
       // transaction. Missing social days are simulated; missing valley days
-      // are advanced through the engine's non-destructive rest action.
+      // advance only the calendar marker, without inventing player actions.
       final socialEngine = const SocietySimulationEngine();
       var reconciliationDay = 0;
       while (society.day < valley.day) {
@@ -413,7 +423,6 @@ class CoreGameRepository {
       }
 
       final societyBeforeTick = society;
-      const coupler = SocietyValleyCoupler();
       valley = coupler.projectSocietyToValley(valley, society);
       final actionResult = const ValleyWorldEngine().apply(
         valley,
@@ -423,7 +432,13 @@ class CoreGameRepository {
       );
       society = coupler.applyValleyToSociety(society, actionResult.state, action: action);
       final societyAfterAction = society;
-      final societyResult = socialEngine.settleDay(society);
+      final baseSocietyResult = socialEngine.settleDay(society);
+      final societyResult = migrationSummary == null
+          ? baseSocietyResult
+          : SocietySettlement(
+              baseSocietyResult.state,
+              [migrationSummary, ...baseSocietyResult.summaries],
+            );
       final coupledValleyState = coupler.projectSocietyToValley(
         actionResult.state,
         societyResult.state,
