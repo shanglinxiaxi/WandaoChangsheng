@@ -1721,6 +1721,7 @@ class WorldTransactionEngine {
       events: [...state.events, ...notes],
       schemaVersion: state.schemaVersion,
       map: state.map,
+      economy: state.economy,
     );
   }
 
