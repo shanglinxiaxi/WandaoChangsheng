@@ -128,7 +128,7 @@ void main() {
         type: SocietyBuildingType.granary,
         context: context(),
         delegated: true,
-        contractorSkill: 50,
+        contractorSkills: const {SocietySkill.construction: 50},
       ),
       throwsA(isA<StateError>()),
     );
@@ -137,7 +137,7 @@ void main() {
       type: SocietyBuildingType.granary,
       context: context(authorization: true),
       delegated: true,
-      contractorSkill: 3,
+      contractorSkills: const {SocietySkill.construction: 3},
     );
     expect(result.project.delegated, isTrue);
     expect(result.treasuryAfter, 480);
@@ -148,7 +148,12 @@ void main() {
         type: SocietyBuildingType.castle,
         context: context(authorization: true, population: 60),
         delegated: true,
-        contractorSkill: 10,
+        contractorSkills: const {
+          SocietySkill.construction: 20,
+          SocietySkill.fortification: 2,
+          SocietySkill.engineering: 10,
+          SocietySkill.governance: 10,
+        },
       ),
       throwsA(isA<StateError>()),
     );
