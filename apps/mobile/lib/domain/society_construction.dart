@@ -293,7 +293,6 @@ class SocietyConstructionEngine {
         .where((building) => building.regionId == context.regionId)
         .map((building) => building.type)
         .toSet();
-    if (completed.contains(type)) throw StateError('该地区已存在此类建筑，需走扩建或升级流程');
     final missing = blueprint.prerequisites.difference(completed);
     if (missing.isNotEmpty) {
       throw StateError('缺少前置建筑：${missing.map((item) => item.name).join(',')}');
