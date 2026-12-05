@@ -100,13 +100,13 @@ public sealed class CultivationDailyPhase : IWorldSnapshotTickPhase<IntegratedWo
             var environmentBonus = environmentQuality / 5;
             var rawGain = (long)25 * (100 + rootBonus) *
                 (100 + techniqueBonus) * (100 + environmentBonus) / 1_000_000;
-            var gain = (int)Math.Clamp(rawGain, 0, remainingDaily);
+            var gain = (int)Math.Clamp(rawGain, 0L, (long)remainingDaily);
 
             var techniqueProficiency = technique?.Proficiency ?? 0;
-            var insightChance = Math.Clamp(
-                rested.Comprehension * 50 + techniqueProficiency / 10 +
-                environmentQuality * 15 + person.Level * 25,
-                0, 3500);
+            var insightChance = (int)Math.Clamp(
+                (long)rested.Comprehension * 50 + techniqueProficiency / 10 +
+                (long)environmentQuality * 15 + (long)person.Level * 25,
+                0L, 3500L);
             var codeSum = rested.PersonId.Sum(character => (int)character);
             var insightRoll = (int)(((long)day * 97 + codeSum +
                 (long)rested.InsightCount * 31 + (long)rested.DailyExperience * 17 +
