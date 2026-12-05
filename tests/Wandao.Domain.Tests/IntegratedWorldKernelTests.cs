@@ -125,7 +125,7 @@ public sealed class IntegratedWorldKernelTests
 
         Assert.Equal(IntegratedWorldKernel.RequiredTickPhaseIds.ToArray(),
             kernel.TickPhases.Select(phase => phase.PhaseId).ToArray());
-        Assert.All(kernel.TickPhases.Take(7),
+        Assert.All(kernel.TickPhases.Take(8),
             phase => Assert.IsAssignableFrom<IWorldSnapshotTickPhase<IntegratedWorldState>>(phase));
         Assert.IsAssignableFrom<IWorldSequentialTickPhase<IntegratedWorldState>>(kernel.TickPhases.Last());
 
@@ -134,7 +134,7 @@ public sealed class IntegratedWorldKernelTests
         Assert.True(result.Committed, result.RejectionReason);
         Assert.Equal(91, kernel.State.Society.Day);
         Assert.Equal(1, kernel.Revision);
-        Assert.Equal(9, kernel.EventLog.Count);
+        Assert.Equal(10, kernel.EventLog.Count);
         Assert.NotNull(kernel.State.Environment);
         Assert.Equal(91, kernel.State.Environment!.Day);
     }
