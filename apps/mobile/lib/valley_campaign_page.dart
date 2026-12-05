@@ -129,6 +129,8 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     int priority = 0,
     String regionId = 'river',
     List<String> dependsOn = const [],
+    Map<SocietyRole, int>? crewOverride,
+    SocietySkill? trainingSkill,
   }) async {
     final state = _society;
     if (_busy || state == null) return;
@@ -139,7 +141,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         taskId: 'task-${state.day}-${action.name}-${state.tasks.length}',
         action: action,
         regionId: regionId,
-        crew: {role: 1},
+        crew: crewOverride ?? {role: 1},
         householdId: householdId,
         targetRegionId: targetRegionId,
         amount: amount,
@@ -158,6 +160,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         amount: task.amount,
         priority: priority,
         dependsOn: dependsOn,
+        trainingSkill: trainingSkill,
       );
       final updated = SocietyWorldState(
         day: state.day,
@@ -346,6 +349,94 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     );
   }
 
+  Future<void> _editPersonSkills(SocietyPerson person) async {
+    final state = _society;
+    if (state == null || _busy) return;
+    var selectedSkill = SocietySkill.agriculture;
+    var allocation = Map<String, int>.from(person.skills);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refreshDialog) {
+          final currentRank = allocation[selectedSkill.name] ?? 0;
+          final used = allocation.values.fold<int>(0, (sum, value) => sum + value);
+          return AlertDialog(
+            title: Text('技能配置 · ${person.name}'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('可分配技能点：${person.skillPointBudget - used}/${person.skillPointBudget}'),
+                DropdownButton<SocietySkill>(
+                  value: selectedSkill,
+                  isExpanded: true,
+                  items: SocietySkill.values.map((skill) => DropdownMenuItem(
+                    value: skill,
+                    child: Text(skill.name),
+                  )).toList(),
+                  onChanged: (value) {
+                    if (value != null) refreshDialog(() => selectedSkill = value);
+                  },
+                ),
+                Slider(
+                  value: currentRank.toDouble(),
+                  min: 0,
+                  max: 100,
+                  divisions: 100,
+                  label: '$currentRank',
+                  onChanged: (value) {
+                    refreshDialog(() {
+                      final next = Map<String, int>.from(allocation);
+                      next[selectedSkill.name] = value.round();
+                      final points = next.values.fold<int>(0, (sum, rank) => sum + rank);
+                      if (points <= person.skillPointBudget) allocation = next;
+                    });
+                  },
+                ),
+                Text('当前技能等级：$currentRank · 总分配：$used'),
+                const Text('技能不能凭空提升：等级受人物经验与成长额度约束，专业任务还需要训练或导师指导。'),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  try {
+                    final updatedPerson = person.allocateSkills(allocation);
+                    final updated = SocietyWorldState(
+                      day: state.day,
+                      people: state.people.map((item) =>
+                          item.id == person.id ? updatedPerson : item).toList(),
+                      households: state.households,
+                      regions: state.regions,
+                      tasks: state.tasks,
+                      completedTaskIds: state.completedTaskIds,
+                      weatherSeed: state.weatherSeed,
+                      taxCost: state.taxCost,
+                      version: state.version,
+                      couplingVersion: state.couplingVersion,
+                    );
+                    await _repository.saveSocietyWorldState(updated);
+                    if (mounted) setState(() {
+                      _society = updated;
+                      _societyMessage = '已保存 ${person.name} 的技能配置';
+                    });
+                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  } catch (error) {
+                    if (mounted) setState(() => _societyMessage = '技能配置未保存：$error');
+                  }
+                },
+                child: const Text('保存配置'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildSocietyPanel() {
     final state = _society;
     if (state == null) return const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('社会模拟载入中')));
@@ -354,7 +445,17 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       Text('社会日 ${state.day} · ${state.season.name} · ${state.weather.name} · 人口 ${state.households.fold<int>(0, (sum, h) => sum + h.population)}'),
       const Divider(),
       const Text('独立人物'),
-      ...state.people.map((p) => ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('${p.name} · ${p.role.name}'), subtitle: Text('技能 ${p.skill} · 精力 ${p.energy}/10 · 等级 ${p.level} · 经验 ${p.experience}'))),
+      ...state.people.map((p) => ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        title: Text('${p.name} · ${p.role.name}'),
+        subtitle: Text('基础技能 ${p.skill} · 专项技能 ${p.skills.entries.map((e) => '${e.key}:${e.value}').join(' / ')} · 精力 ${p.energy}/10 · 等级 ${p.level} · 经验 ${p.experience}'),
+        trailing: IconButton(
+          tooltip: '编辑技能',
+          icon: const Icon(Icons.tune),
+          onPressed: _busy ? null : () => _editPersonSkills(p),
+        ),
+      )),
       const Divider(),
       const Text('家庭与土地税册'),
       ...state.households.map((h) => ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('${h.id} · ${h.regionId} · 人口 ${h.population}'), subtitle: Text('口粮 ${h.grain} 石 · 耕地 ${h.farmland} 亩 · 税率 ${h.taxRate}% · 土地权属 ${h.ownerId} · 年龄结构 ${h.childCount}/${h.adultCount}/${h.elderCount}'))),
@@ -373,6 +474,16 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.migrate, SocietyRole.official, householdId: 'house_b', targetRegionId: 'harbor', priority: 1), child: const Text('排入迁徙')),
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.splitHousehold, SocietyRole.official, householdId: 'house_a', amount: 2, priority: 2), child: const Text('家庭分化')),
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.transferLand, SocietyRole.official, householdId: 'house_a', targetRegionId: 'house_b', amount: 1, priority: 2), child: const Text('转让土地')),
+        OutlinedButton(
+          onPressed: _busy ? null : () => _scheduleSocietyTask(
+            SocietyAction.trainSkill,
+            SocietyRole.official,
+            priority: 6,
+            crewOverride: {SocietyRole.official: 1, SocietyRole.farmer: 1},
+            trainingSkill: SocietySkill.agriculture,
+          ),
+          child: const Text('导师训练农学'),
+        ),
       ]),
       const SizedBox(height: 8),
       SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _advanceSocietyDay, child: const Text('推进社会运行一日'))),
