@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wandao_changsheng/beginner_guide_page.dart';
 
 void main() {
-  setUp(() {});
   testWidgets('beginner guide explains core actions and current save limits',
       (tester) async {
     tester.view.physicalSize = const Size(900, 2400);
