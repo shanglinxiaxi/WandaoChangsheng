@@ -117,6 +117,30 @@ public sealed class IntegratedWorldKernelTests
         Assert.Single(kernel.EventLog);
     }
 
+    private sealed class LegacyMutablePhase : IWorldTickPhase<IntegratedWorldState>
+    {
+        public string PhaseId => "environment";
+        public int Order => 0;
+        public IReadOnlyList<string> DependsOn => [];
+        public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) => candidate;
+        public IReadOnlyList<WorldEvent> Events(WorldTickContext context) => [];
+    }
+
+    [Fact]
+    public void Integrated_tick_rejects_mutable_candidate_phase_contracts()
+    {
+        var phases = AllPhases().ToArray();
+        phases[0] = new LegacyMutablePhase();
+        var kernel = new IntegratedWorldKernel(MakeState(), phases);
+
+        var result = kernel.RunWorldTick("legacy-phase", 0, new WorldDay(91));
+
+        Assert.False(result.Committed);
+        Assert.Contains("world_tick_phase_not_snapshot_only:environment", result.RejectionReason);
+        Assert.Equal(90, kernel.State.Society.Day);
+        Assert.Equal(0, kernel.Revision);
+    }
+
     [Fact]
     public void Integrated_tick_requires_all_domain_phases_before_advancing_day()
     {
