@@ -84,6 +84,86 @@ public sealed class IntegratedWorldKernel
     }
 
     /// <summary>
+    /// Performs a deterministic, explicitly requested cultivation breakthrough.
+    /// The profile, consumed energy/spirit stones and event commit atomically.
+    /// </summary>
+    public WorldKernelResult<IntegratedWorldState> AttemptBreakthrough(
+        string transactionId,
+        long expectedRevision,
+        WorldDay day,
+        string personId,
+        int roll,
+        int energyCost = 40,
+        int spiritStoneCost = 3)
+    {
+        return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
+        {
+            var profile = candidate.CultivationProfileItems.FirstOrDefault(item => item.PersonId == personId)
+                ?? throw new InvalidOperationException("修行档案不存在：" + personId);
+            if (day.Value < profile.LastPracticeDay)
+                throw new InvalidOperationException("纪年不能倒退，突破尚未结算");
+            if (roll is < 0 or >= 100)
+                throw new ArgumentOutOfRangeException(nameof(roll));
+            if (energyCost < 0 || spiritStoneCost < 0)
+                throw new ArgumentOutOfRangeException(nameof(energyCost));
+
+            var required = 100 + (int)profile.Realm * 150 + profile.RealmStage * 100;
+            if (profile.RealmProgress < required)
+                throw new InvalidOperationException("修为积累不足，尚未达到突破条件");
+            if (profile.Energy < energyCost)
+                throw new InvalidOperationException("精力不足，无法承受突破");
+            if (profile.SpiritStones < spiritStoneCost)
+                throw new InvalidOperationException("灵石不足，无法稳定突破");
+
+            var techniqueBonus = (profile.Technique?.EffectiveBonusPercent ?? 0) / 2;
+            var chance = Math.Clamp(
+                40 + profile.Comprehension * 2 / 5 + profile.Constitution / 5 +
+                techniqueBonus - (int)profile.Realm * 4 - profile.RealmStage * 3,
+                5, 95);
+            var success = roll < chance;
+            var nextRealm = profile.Realm;
+            var nextStage = profile.RealmStage;
+            if (success)
+            {
+                if (profile.RealmStage < 3)
+                    nextStage++;
+                else if ((int)profile.Realm < Enum.GetValues<CultivationRealm>().Length - 1)
+                {
+                    nextRealm = (CultivationRealm)((int)profile.Realm + 1);
+                    nextStage = 0;
+                }
+            }
+
+            var nextProfile = profile with
+            {
+                Realm = nextRealm,
+                RealmStage = nextStage,
+                RealmProgress = success ? 0 :
+                    Math.Clamp(profile.RealmProgress - required / 10, 0, profile.RealmProgress),
+                Energy = profile.Energy - energyCost,
+                SpiritStones = profile.SpiritStones - spiritStoneCost,
+                DailyExperience = 0,
+                LastPracticeDay = day.Value
+            };
+            var eventId = $"cultivation:breakthrough:{personId}:{day.Value}";
+            var outcome = success
+                ? $"人物 {personId} 突破成功，境界提升为 {nextRealm}，阶段 {nextStage}"
+                : $"人物 {personId} 突破失败，损失部分修为进度";
+            var worldEvent = new WorldEvent(
+                eventId, day, success ? "cultivation_breakthrough_succeeded" : "cultivation_breakthrough_failed",
+                personId, outcome);
+            var next = candidate with
+            {
+                CultivationProfiles = candidate.CultivationProfileItems.Select(item =>
+                    item.PersonId == personId ? nextProfile : item).ToArray(),
+                Events = candidate.EventItems.Append(new WorldEventRecord(
+                    eventId, day.Value, worldEvent.EventType, worldEvent.Payload, personId)).ToArray()
+            };
+            return (next, (IReadOnlyList<WorldEvent>)[worldEvent]);
+        });
+    }
+
+    /// <summary>
     /// Starts a construction project after validating land, prerequisites, labor, skills,
     /// materials and fiscal funding. Land reservation and all payments are atomic.
     /// </summary>
