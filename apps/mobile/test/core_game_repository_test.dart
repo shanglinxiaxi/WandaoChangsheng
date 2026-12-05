@@ -216,11 +216,11 @@ void main() {
   test('database schema upgrade preserves existing inventory and sign-in data', () async {
     final db = await database.database;
     final version = await db.getVersion();
-    expect(version, 3);
+    expect(version, 4);
     final tables = await db.rawQuery(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
     );
     final names = tables.map((row) => row['name']).toSet();
-    expect(names, containsAll(['items', 'inventory', 'sign_in_state', 'characters', 'factions', 'world_archives']));
+    expect(names, containsAll(['items', 'inventory', 'sign_in_state', 'characters', 'factions', 'world_archives', 'valley_world_state', 'world_action_receipts', 'world_resource_ledger', 'world_events']));
   });
 }
