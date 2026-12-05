@@ -25,6 +25,8 @@ class ValleyWorldState {
     this.grainPrice = 10,
     this.population = 100,
     this.farmland = 5,
+    this.lastHarvestDay = 0,
+    this.lastTaxDay = 0,
     this.actorId = 'governor_1',
     this.actorName = '河谷州主事',
     this.actorRole = 'governor',
@@ -43,6 +45,8 @@ class ValleyWorldState {
         assert(grainPrice > 0),
         assert(population >= 0),
         assert(farmland >= 0),
+        assert(lastHarvestDay >= 0),
+        assert(lastTaxDay >= 0),
         assert(actorId != ''),
         assert(actorName != ''),
         assert(actorRole != ''),
@@ -62,6 +66,8 @@ class ValleyWorldState {
   final int grainPrice;
   final int population;
   final int farmland;
+  final int lastHarvestDay;
+  final int lastTaxDay;
   final String actorId;
   final String actorName;
   final String actorRole;
@@ -82,6 +88,8 @@ class ValleyWorldState {
         'grainPrice': grainPrice,
         'population': population,
         'farmland': farmland,
+        'lastHarvestDay': lastHarvestDay,
+        'lastTaxDay': lastTaxDay,
         'actorId': actorId,
         'actorName': actorName,
         'actorRole': actorRole,
@@ -104,6 +112,8 @@ class ValleyWorldState {
         grainPrice: json['grainPrice'] as int? ?? 10,
         population: json['population'] as int? ?? 100,
         farmland: json['farmland'] as int? ?? 5,
+        lastHarvestDay: json['lastHarvestDay'] as int? ?? 0,
+        lastTaxDay: json['lastTaxDay'] as int? ?? 0,
         actorId: json['actorId'] as String? ?? 'governor_1',
         actorName: json['actorName'] as String? ?? '河谷州主事',
         actorRole: json['actorRole'] as String? ?? 'governor',
@@ -124,6 +134,8 @@ class ValleyWorldState {
     int? grainPrice,
     int? population,
     int? farmland,
+    int? lastHarvestDay,
+    int? lastTaxDay,
     int? actorSkill,
     int? actorEnergy,
     int? tutorialStep,
@@ -141,6 +153,8 @@ class ValleyWorldState {
         grainPrice: grainPrice ?? this.grainPrice,
         population: population ?? this.population,
         farmland: farmland ?? this.farmland,
+        lastHarvestDay: lastHarvestDay ?? this.lastHarvestDay,
+        lastTaxDay: lastTaxDay ?? this.lastTaxDay,
         actorSkill: actorSkill ?? this.actorSkill,
         actorEnergy: actorEnergy ?? this.actorEnergy,
         tutorialStep: tutorialStep ?? this.tutorialStep,
@@ -197,10 +211,14 @@ class ValleyWorldEngine {
     switch (action) {
       case ValleyActionType.harvest:
         if (state.farmland == 0) throw StateError('没有可耕作土地');
+        if (state.lastHarvestDay > 0 && state.day - state.lastHarvestDay < 30) {
+          throw StateError('距离上次收获不足一个生产周期');
+        }
         if (state.fieldGrain > 0) throw StateError('田间仍有未入仓粮食，请先安排入仓');
         final produced = state.farmland * (8 + state.actorSkill);
         next = state.copyWith(
           fieldGrain: state.fieldGrain + produced,
+          lastHarvestDay: state.day,
           actorEnergy: state.actorEnergy - 1,
         );
         deltas.add(ValleyResourceDelta('field_grain', produced));
@@ -255,10 +273,14 @@ class ValleyWorldEngine {
         summary = '售出市场粮食 $sold 石，按当前价格收入 $revenue 两';
         break;
       case ValleyActionType.collectTax:
+        if (state.lastTaxDay > 0 && state.day - state.lastTaxDay < 30) {
+          throw StateError('本期税粮已经征收，需等待下一征收周期');
+        }
         final tax = (state.population + 19) ~/ 20;
         if (tax <= 0) throw StateError('当前人口不足以形成税粮');
         next = state.copyWith(
           grain: state.grain + tax,
+          lastTaxDay: state.day,
           order: (state.order - 1).clamp(0, 100).toInt(),
           actorEnergy: state.actorEnergy - 1,
         );
