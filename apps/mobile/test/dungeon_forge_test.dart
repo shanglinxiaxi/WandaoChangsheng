@@ -32,6 +32,7 @@ void main() {
     expect(ab.parentIds, ba.parentIds);
     expect(ab.resources, ['木灵', '火晶', '青苔']);
     expect(ab.danger, 3);
+    expect(ab.disposition, DungeonDisposition.preserved);
   });
 
   test('the same world cannot be fused with itself', () {
