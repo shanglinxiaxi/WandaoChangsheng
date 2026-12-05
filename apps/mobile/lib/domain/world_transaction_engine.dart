@@ -1333,7 +1333,7 @@ class WorldTransactionEngine {
         weatherSeed: state.society.weatherSeed,
         taxCost: state.society.taxCost,
         version: state.society.version,
-        couplingVersion: state.society.couplingVersion + 1,
+        couplingVersion: state.society.couplingVersion,
       ),
       land: state.land,
       buildings: buildings,
