@@ -728,7 +728,7 @@ class WorldTransactionEngine {
             throw StateError('承包方不在目标地区，尚无跨地区施工合同');
           }
           final requiredLabor = _construction.quote(intent.buildingType!).minimumLabor;
-          if (!intent.delegated && crew.any((person) => !person.active || person.energy < 2)) {
+          if (!intent.delegated && (crew.length < requiredLabor || crew.any((person) => !person.active || person.energy < 2))) {
             throw StateError('自建工程人员精力不足');
           }
           if (intent.delegated) {
@@ -816,6 +816,10 @@ class WorldTransactionEngine {
           final assignedWorkers = assignedWorkerIds.map((id) =>
               people.firstWhere((person) => person.id == id,
                   orElse: () => throw StateError('施工人员不存在：$id'))).toList();
+          if (!project.delegated && (assignedWorkers.length < _construction.quote(project.type).minimumLabor ||
+              assignedWorkers.any((person) => !person.active || person.energy < 2))) {
+            throw StateError('工程分配人员不足、离岗或精力不足');
+          }
           final workerSkills = project.delegated
               ? {for (final skill in SocietySkill.values) skill: contractor!.skills[skill.name] ?? 0}
               : _skillTotals(people, assignedWorkerIds);
@@ -909,9 +913,12 @@ class WorldTransactionEngine {
           if (building == null) throw StateError('待升级建筑不存在');
           if (building.regionId != intent.regionId) throw StateError('建筑不属于当前升级地区');
           final stock = stockByRegion(intent.regionId);
+          if (crew.any((person) => !person.active || person.energy < 2)) {
+            throw StateError('升级人员必须在岗且精力不少于2');
+          }
           final result = _construction.upgrade(
             building,
-            availableLabor: crew.where((person) => person.energy >= 2).length,
+            availableLabor: crew.length,
             constructionSkill: crewSkills[SocietySkill.construction] ?? 0,
             treasury: region.treasury,
             materials: stock.items,
