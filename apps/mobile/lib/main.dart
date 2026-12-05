@@ -7,6 +7,7 @@ import 'domain/civilization_chronicle.dart';
 import 'domain/philosophy.dart';
 import 'domain/battle_arena.dart';
 import 'domain/battle_reward_ledger.dart';
+import 'sign_in_page.dart';
 
 void main() => runApp(const WandaoApp());
 
@@ -134,6 +135,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
               ),
             ),
             const SizedBox(height: 14),
+            _signInEntry(),
+            const SizedBox(height: 12),
             _panel(
               child: Text(_message, style: const TextStyle(fontSize: 16, height: 1.7)),
             ),
@@ -216,6 +219,19 @@ class _ChroniclePageState extends State<ChroniclePage> {
       ),
     );
   }
+
+  Widget _signInEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.calendar_month, color: Color(0xFFD7BD88)),
+          title: const Text('累计签到 · 长伴万界'),
+          subtitle: const Text('永久累计天数，领取阶段纪念奖励'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const SignInPage()),
+          ),
+        ),
+      );
 
   Widget _battleEntry() => _panel(
         child: ListTile(
