@@ -141,8 +141,47 @@ void main() {
     );
     expect(replay.valley.state.toJson(), first.valley.state.toJson());
     expect(replay.society.state.toJson(), first.society.state.toJson());
+    expect(replay.ledger.length, first.ledger.length);
+    expect(replay.events.length, first.events.length);
     expect((await repository.loadValleyWorldState()).day, 2);
     expect((await repository.loadSocietyWorldState()).day, 2);
+  });
+
+  test('world tick reconciles legacy date drift in either direction atomically', () async {
+    await repository.saveValleyWorldState(const ValleyWorldState(day: 5));
+    await repository.saveSocietyWorldState(const SocietyWorldState(
+      day: 2,
+      households: [
+        SocietyHousehold(id: 'h', regionId: 'river', population: 10, grain: 1000, farmland: 2),
+      ],
+      regions: [
+        SocietyRegion(id: 'river', name: '河谷州', warehouse: 20, capacity: 100),
+      ],
+    ));
+    final caughtUpSociety = await repository.settleWorldTick(
+      tickId: 'date-drift-social-behind',
+      action: ValleyActionType.harvest,
+      initialSocietyState: const SocietyWorldState(),
+    );
+    expect(caughtUpSociety.valley.state.day, 6);
+    expect(caughtUpSociety.society.state.day, 6);
+
+    await repository.saveSocietyWorldState(const SocietyWorldState(
+      day: 8,
+      households: [
+        SocietyHousehold(id: 'h', regionId: 'river', population: 10, grain: 1000, farmland: 2),
+      ],
+      regions: [
+        SocietyRegion(id: 'river', name: '河谷州', warehouse: 20, capacity: 100),
+      ],
+    ));
+    final caughtUpValley = await repository.settleWorldTick(
+      tickId: 'date-drift-valley-behind',
+      action: ValleyActionType.rest,
+      initialSocietyState: const SocietyWorldState(),
+    );
+    expect(caughtUpValley.valley.state.day, 9);
+    expect(caughtUpValley.society.state.day, 9);
   });
 
   test('society market decisions flow back into the valley world projection', () async {
