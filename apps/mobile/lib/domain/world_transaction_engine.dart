@@ -425,7 +425,24 @@ class WorldTransactionEngine {
         throw StateError('建设进度越界：${project.id}');
       }
     }
-    final regionIds = state.society.regions.map((region) => region.id).toSet();
+    final peopleIds = <String>{};
+    for (final person in state.society.people) {
+      if (person.id.trim().isEmpty || !peopleIds.add(person.id)) {
+        throw StateError('人物编号为空或重复：${person.id}');
+      }
+    }
+    final householdIds = <String>{};
+    for (final home in state.society.households) {
+      if (home.id.trim().isEmpty || !householdIds.add(home.id)) {
+        throw StateError('家庭编号为空或重复：${home.id}');
+      }
+    }
+    final regionIds = <String>{};
+    for (final region in state.society.regions) {
+      if (region.id.trim().isEmpty || !regionIds.add(region.id)) {
+        throw StateError('地区编号为空或重复：${region.id}');
+      }
+    }
     for (final region in state.society.regions) {
       if (region.storageProtection < 0 || region.storageProtection > 100 ||
           region.constructionDemand < 0) {
@@ -434,6 +451,9 @@ class WorldTransactionEngine {
     }
     if (state.map.width <= 0 || state.map.height <= 0) {
       throw StateError('世界地图尺寸无效');
+    }
+    if (state.map.nodes.isEmpty && state.map.routes.isNotEmpty) {
+      throw StateError('地图道路不能脱离地图节点存在');
     }
     if (state.map.nodes.isNotEmpty) {
       final mapRegionIds = <String>{};
@@ -470,7 +490,18 @@ class WorldTransactionEngine {
         throw StateError('任务路线参数无效：${task.id}');
       }
     }
-    final householdIds = state.society.households.map((home) => home.id).toSet();
+    if (state.society.regions.isNotEmpty) {
+      for (final person in state.society.people) {
+        if (!regionIds.contains(person.regionId)) {
+          throw StateError('人物所在地区不存在：${person.id}');
+        }
+      }
+      for (final home in state.society.households) {
+        if (!regionIds.contains(home.regionId)) {
+          throw StateError('家庭所在地区不存在：${home.id}');
+        }
+      }
+    }
     for (final parcel in state.land) {
       if (!regionIds.contains(parcel.regionId)) {
         throw StateError('地块引用了不存在的地区：${parcel.id}');
@@ -517,10 +548,12 @@ class WorldTransactionEngine {
         throw StateError('人口健康记录无效：${record.householdId}');
       }
     }
+    final contractorIds = <String>{};
     for (final contractor in state.contractors) {
-      if (!regionIds.contains(contractor.regionId) || contractor.availableLabor < 0 ||
+      if (contractor.id.trim().isEmpty || !contractorIds.add(contractor.id) ||
+          !regionIds.contains(contractor.regionId) || contractor.availableLabor < 0 ||
           contractor.skills.values.any((rank) => rank < 0 || rank > 100)) {
-        throw StateError('承包方资质或地区数据无效：${contractor.id}');
+        throw StateError('承包方编号、资质或地区数据无效：${contractor.id}');
       }
     }
   }
