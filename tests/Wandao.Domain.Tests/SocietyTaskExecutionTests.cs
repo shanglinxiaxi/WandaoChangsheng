@@ -178,6 +178,7 @@ public sealed class SocietyTaskExecutionTests
         Assert.True(result.Committed, result.RejectionReason);
         Assert.Equal("coast", kernel.State.Society.Households.Single().RegionId);
         Assert.All(kernel.State.Society.People, person => Assert.Equal("coast", person.RegionId));
+        Assert.Single(kernel.State.MigrationRecordItems);
         Assert.Contains(kernel.EventLog, item => item.EventType == "society_task_completed");
         Assert.Equal(1, kernel.Revision);
         Assert.Equal(12, kernel.State.Society.Day);
@@ -208,6 +209,44 @@ public sealed class SocietyTaskExecutionTests
         Assert.Contains(kernel.EventLog, item => item.EventType == "society_task_completed");
         Assert.Equal(1, kernel.Revision);
         Assert.Equal(12, kernel.State.Society.Day);
+    }
+
+    [Fact]
+    public void Completed_migration_drives_next_day_housing_land_market_wage_and_order_feedback()
+    {
+        var initial = MigrationState() with
+        {
+            Society = MigrationState().Society with
+            {
+                Regions =
+                [
+                    new Region("river", "河谷"),
+                    new Region("coast", "海滨")
+                ],
+                Tasks =
+                [
+                    new SocietyTask("migrate-family", SocietyAction.Migrate, ["p1"],
+                        "river", HouseholdId: "home", TargetRegionId: "coast", RouteDanger: 10)
+                ]
+            },
+            TaskAssignments: [new SocietyTaskAssignment("migrate-family", 11, ["p1"])]
+        };
+        var kernel = new IntegratedWorldKernel(initial);
+
+        var migration = kernel.RunWorldTick("migration-settlement", 0, new WorldDay(12));
+        Assert.True(migration.Committed, migration.RejectionReason);
+        Assert.Equal("coast", kernel.State.Society.Households.Single().RegionId);
+        Assert.Equal(4, Assert.Single(kernel.State.MigrationRecordItems).Population);
+
+        var feedback = kernel.RunWorldTick("migration-feedback-next-day", 1, new WorldDay(13));
+        Assert.True(feedback.Committed, feedback.RejectionReason);
+        var coast = kernel.State.Society.Regions.Single(region => region.Id == "coast");
+        Assert.Equal(4, coast.MigrationInflow);
+        Assert.True(coast.HousingDemand > 0);
+        Assert.True(coast.HousingPrice > 100);
+        Assert.True(coast.LandPriceIndex > 100);
+        Assert.True(coast.LandDemand > 0);
+        Assert.True(coast.DemandBonus > 0);
     }
 
     [Fact]
