@@ -1483,6 +1483,45 @@ class WorldTransactionEngine {
           ));
         }
       }
+      for (var projectIndex = 0; projectIndex < projects.length; projectIndex++) {
+        final project = projects[projectIndex];
+        if (!project.delegated || project.defaulted || project.progress >= 100 ||
+            project.contractDueDay <= 0 || societyAfter.day <= project.contractDueDay) {
+          continue;
+        }
+        final penaltyAmount = ((project.contractTotal * 10 + 99) ~/ 100).clamp(1, 999999);
+        projects[projectIndex] = project.copyWith(
+          defaulted: true,
+          defaultedDay: societyAfter.day,
+          penaltyAmount: penaltyAmount,
+          rectificationRequired: project.qualityScore < 70,
+        );
+        if (project.contractorId != null &&
+            !economy.contractPenalties.any((item) => item.projectId == project.id)) {
+          economy = economy.copyWith(contractPenalties: [
+            ...economy.contractPenalties,
+            WorldContractPenalty(
+              id: 'construction-penalty:${project.id}',
+              projectId: project.id, contractorId: project.contractorId!,
+              regionId: project.regionId, amount: penaltyAmount,
+              dueDay: societyAfter.day + 30,
+            ),
+          ]);
+          final contractorIndex = contractors.indexWhere((item) => item.id == project.contractorId);
+          if (contractorIndex >= 0) {
+            contractors[contractorIndex] = contractors[contractorIndex].copyWith(
+              reputation: contractors[contractorIndex].reputation - 10,
+            );
+          }
+        }
+        final summary = '工程${project.id}超过合同期限，已登记违约赔偿${penaltyAmount}并更新承包方信誉';
+        summaries.add(summary);
+        dailyEvents.add(WorldEventRecord(
+          id: '$transactionId:contract-default:${project.id}',
+          day: societyAfter.day, type: 'construction_defaulted',
+          summary: summary, subjectId: project.id,
+        ));
+      }
       working = IntegratedWorldState(
         society: societyAfter,
         land: working.land,
