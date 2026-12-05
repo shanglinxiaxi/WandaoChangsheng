@@ -18,6 +18,7 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
     {
         var households = new List<Household>(candidate.Society.Households.Count);
         var healthUpdates = new Dictionary<string, HealthRecord>(StringComparer.Ordinal);
+        var healthEvents = new List<WorldEvent>();
         var environment = WorldEnvironmentRules.ForDay(candidate.Society.WeatherSeed, context.Day.Value);
         foreach (var home in candidate.Society.Households.OrderBy(x => x.Id, StringComparer.Ordinal))
         {
@@ -76,9 +77,28 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
             var nutritionPressure = nutrition < 25 ? 3 : nutrition < 50 ? 1 : -1;
             var sanitationPressure = priorHealth.Sanitation < 30 ? 2 :
                 priorHealth.Sanitation < 60 ? 1 : -1;
+            var regionalDisease = candidate.Society.Households
+                .Where(other => other.RegionId == home.RegionId)
+                .Select(other => candidate.HealthItems.FirstOrDefault(record =>
+                    record.HouseholdId == other.Id)?.DiseaseBurden ?? 10)
+                .DefaultIfEmpty(10).Average();
+            var contagionPressure = regionalDisease >= 70 ? 2 : regionalDisease >= 50 ? 1 : 0;
+            var outbreakRoll = (int)(((long)home.Id.Sum(character => (int)character) +
+                (long)candidate.Society.WeatherSeed * 17 + (long)context.Day.Value * 13) % 100);
+            var outbreakRisk = Math.Clamp(priorHealth.DiseaseBurden - 30 +
+                (50 - priorHealth.Sanitation) / 2, 0, 60);
+            var outbreak = context.Day.Value % 180 == 0 &&
+                priorHealth.LastOutbreakDay < context.Day.Value && outbreakRoll < outbreakRisk;
+            var outbreakPressure = outbreak ? 8 : 0;
             var medicalRelief = Math.Min(4, infirmaryCount * 2 + medicalSkill / 3);
             var diseaseBurden = Math.Clamp(priorHealth.DiseaseBurden +
-                weatherPressure + nutritionPressure + sanitationPressure - medicalRelief, 0, 100);
+                weatherPressure + nutritionPressure + sanitationPressure +
+                contagionPressure + outbreakPressure - medicalRelief, 0, 100);
+            if (outbreak)
+                healthEvents.Add(new WorldEvent(
+                    $"tick:{context.TickId}:health-outbreak:{home.Id}", context.Day,
+                    "health_outbreak_detected", home.Id,
+                    $"家庭 {home.Id} 出现季节性疾病暴发，疾病负担上升"));
             var sanitation = Math.Clamp(priorHealth.Sanitation +
                 (infirmaryCount > 0 ? 1 : 0) +
                 (candidate.Society.People.Any(person => person.Active &&
@@ -117,7 +137,8 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
                 DiseaseBurden = diseaseBurden,
                 Sanitation = sanitation,
                 Nutrition = nutrition,
-                LastUpdatedDay = context.Day.Value
+                LastUpdatedDay = context.Day.Value,
+                LastOutbreakDay = outbreak ? context.Day.Value : priorHealth.LastOutbreakDay
             };
         }
 
