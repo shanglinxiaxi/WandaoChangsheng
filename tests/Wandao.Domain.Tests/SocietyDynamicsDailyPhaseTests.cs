@@ -173,6 +173,37 @@ public sealed class SocietyDynamicsDailyPhaseTests
     }
 
     [Fact]
+    public void Medicine_production_on_one_day_funds_a_scheduled_treatment_on_the_next_day()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(10,
+                [new Person("herbalist", "药师", SocietyRole.Official, "river",
+                    Skills: new Dictionary<SocietySkill, int> { [SocietySkill.Herbalism] = 6 })],
+                [new Household("home", "river")],
+                [new Region("river", "河谷")], [], []),
+            Buildings: [new Building("workshop", "river", BuildingType.Workshop)],
+            Stocks: [new ResourceStock("river", new Dictionary<string, int> { ["药草"] = 10 })],
+            Health: [new HealthRecord("home", DiseaseBurden: 80, Sanitation: 30)],
+            MedicalTreatments:
+            [
+                new MedicalTreatment("treat-next", "home", "river", "药品",
+                    2, 10, 2, 12)
+            ]);
+
+        var phase = new SocietyDynamicsDailyPhase();
+        var day11 = phase.Execute(initial,
+            new WorldTickContext("medicine-day-11", new WorldDay(11), 0));
+        Assert.Equal(4, day11.StockItems.Single().Items["药品"]);
+        Assert.Equal(MedicalTreatmentStatus.Pending, day11.MedicalTreatmentItems.Single().Status);
+
+        var day12 = phase.Execute(day11,
+            new WorldTickContext("medicine-day-12", new WorldDay(12), 0));
+        Assert.Equal(2, day12.StockItems.Single().Items["药品"]);
+        Assert.Equal(60, day12.HealthItems.Single().DiseaseBurden);
+        Assert.Equal(MedicalTreatmentStatus.Completed, day12.MedicalTreatmentItems.Single().Status);
+    }
+
+    [Fact]
     public void Migration_records_feed_housing_prices_wages_and_market_demand()
     {
         var initial = new IntegratedWorldState(
