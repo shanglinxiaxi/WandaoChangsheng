@@ -82,7 +82,7 @@ class _CharacterPageState extends State<CharacterPage> {
       }
     } finally {
       controller.dispose();
-      if (mounted) setState(() => busy = false);
+      if (mounted) { setState(() => busy = false); }
     }
   }
   Future<void> _renameCharacter() async {
