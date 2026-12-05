@@ -423,7 +423,9 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
                       _society = updated;
                       _societyMessage = '已保存 ${person.name} 的技能配置';
                     });
-                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                    if (dialogContext.mounted) {
+                      Navigator.pop(dialogContext);
+                    }
                   } catch (error) {
                     if (mounted) setState(() => _societyMessage = '技能配置未保存：$error');
                   }
