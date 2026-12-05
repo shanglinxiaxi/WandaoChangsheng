@@ -110,8 +110,7 @@ class _InventoryPageState extends State<InventoryPage> {
     'research_material' => '自创功法与推演材料',
     'legacy_relic' => '完善功法、修复缺陷的传承材料',
     'keepsake_token' => '人物赠礼，影响好感与信任',
-    'seed_bundle' => '农业种植材料',
-    'legacy_relic' => '秘境传承遗物',
+    'seed_bundle' => '农业种植材料（农事系统接入后可播种）',
     _ => '可在对应系统中使用',
   };
 
