@@ -56,7 +56,10 @@ class CharacterRelationship {
   final int interactionsToday;
   final List<RelationshipEvent> history;
 
-  String get key => [personAId, personBId]..sort().join('|');
+  String get key {
+    final ids = [personAId, personBId]..sort();
+    return ids.join('|');
+  }
 
   Map<String, Object?> toJson() => {
     'personAId': personAId, 'personBId': personBId,
@@ -109,7 +112,7 @@ class RelationshipEngine {
     final stage = affinity <= -40 ? RelationshipStage.rival
       : affinity >= 80 && trust >= 70 ? RelationshipStage.confidant
       : affinity >= 50 && trust >= 35 ? RelationshipStage.friend
-      : affinity >= 20 ? RelationshipStage.familiar
+      : affinity >= 10 ? RelationshipStage.familiar
       : familiarity > 0 ? RelationshipStage.acquaintance
       : RelationshipStage.stranger;
     final event = RelationshipEvent(
