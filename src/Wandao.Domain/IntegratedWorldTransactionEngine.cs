@@ -390,7 +390,7 @@ public sealed class WorldTransactionEngine
         return new WorldTransactionResult(state, summaries.AsReadOnly());
     }
 
-    private static IntegratedWorldState SyncLand(IntegratedWorldState state)
+    internal static IntegratedWorldState SyncLand(IntegratedWorldState state)
     {
         if (state.LandItems.Count == 0) return state;
         var households = state.Society.Households.Select(home =>
@@ -549,7 +549,7 @@ public sealed class WorldTransactionEngine
         ids.Clear();
         foreach (var item in state.EventItems)
             if (string.IsNullOrWhiteSpace(item.Id) || !ids.Add(item.Id) ||
-                string.IsNullOrWhiteSpace(item.Type) || item.Day < 1 || item.Day > state.Society.Day)
+                string.IsNullOrWhiteSpace(item.Type) || item.Day < 1 || item.Day > state.Society.Day + 1)
                 throw new InvalidOperationException($"世界事件数据无效：{item.Id}");
         if (state.Environment is not null &&
             (!Enum.IsDefined(state.Environment.Season) || !Enum.IsDefined(state.Environment.Weather) ||
