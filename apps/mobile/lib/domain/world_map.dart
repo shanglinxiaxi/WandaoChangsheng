@@ -166,7 +166,8 @@ class WorldMapState {
       String? current;
       for (final candidate in remaining) {
         if (distances.containsKey(candidate) &&
-            (current == null || distances[candidate]! < distances[current]!)) {
+            (current == null || costs[candidate]! < costs[current]! ||
+              (costs[candidate] == costs[current] && distances[candidate]! < distances[current]!))) {
           current = candidate;
         }
       }
@@ -182,9 +183,11 @@ class WorldMapState {
             : route.fromRegionId;
         if (!remaining.contains(next)) continue;
         final nextDistance = distances[current]! + route.distance;
-        if (!distances.containsKey(next) || nextDistance < distances[next]!) {
+        final nextCost = costs[current]! + route.travelCost;
+        if (!costs.containsKey(next) || nextCost < costs[next]! ||
+            (nextCost == costs[next] && nextDistance < distances[next]!)) {
           distances[next] = nextDistance;
-          costs[next] = costs[current]! + route.travelCost;
+          costs[next] = nextCost;
           tolls[next] = tolls[current]! + route.toll;
           dangers[next] = dangers[current]! + route.danger;
           previousRegion[next] = current;
