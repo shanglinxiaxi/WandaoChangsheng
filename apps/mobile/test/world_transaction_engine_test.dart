@@ -305,6 +305,50 @@ void main() {
     expect(result.state.land.single.reservedByProjectId, result.state.projects.single.id);
   });
 
+  test('planner exposes both self-build and delegated options when both are viable', () {
+    final builder = const SocietyPerson(
+      id: 'builder', name: '工匠', role: SocietyRole.official,
+    ).allocateSkills({SocietySkill.construction.name: 3});
+    const state = IntegratedWorldState(
+      society: SocietyWorldState(
+        people: [
+          SocietyPerson(id: 'builder', name: '工匠', role: SocietyRole.official,
+            skills: {'construction': 3}),
+          SocietyPerson(id: 'worker-2', name: '劳工乙', role: SocietyRole.farmer),
+          SocietyPerson(id: 'worker-3', name: '劳工丙', role: SocietyRole.carrier),
+        ],
+        households: [
+          SocietyHousehold(id: 'family', regionId: 'river', population: 30),
+        ],
+        regions: [
+          SocietyRegion(id: 'river', name: '河谷', warehouse: 10, capacity: 20, treasury: 100),
+        ],
+      ),
+      land: [
+        WorldLandParcel(
+          id: 'site', regionId: 'river', area: 10, quality: 60,
+          ownerId: 'player', use: WorldLandUse.wilderness,
+        ),
+      ],
+      stocks: [
+        WorldResourceStock(regionId: 'river', items: {'timber': 20, 'stone': 10}),
+      ],
+      contractors: [
+        WorldContractor(
+          id: 'guild', regionId: 'river', name: '营造行会',
+          skills: {'construction': 3}, availableLabor: 6,
+        ),
+      ],
+    );
+    final proposals = const WorldAutoPlanner().propose(
+      state,
+      requesterId: 'player',
+    );
+    expect(proposals, hasLength(2));
+    expect(proposals.map((proposal) => proposal.intent.delegated).toSet(),
+        containsAll([true, false]));
+  });
+
   test('active construction reserves local workforce and creates market demand', () {
     const initial = IntegratedWorldState(
       society: SocietyWorldState(
