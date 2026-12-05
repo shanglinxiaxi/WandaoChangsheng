@@ -1,31 +1,50 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:wandao_changsheng/domain/game_database.dart';
+import 'package:wandao_changsheng/domain/character.dart';
 import 'package:wandao_changsheng/domain/core_game_repository.dart';
+import 'package:wandao_changsheng/domain/dungeon.dart';
 import 'package:wandao_changsheng/main.dart';
 
-Future<void> _pumpInitialLoad(WidgetTester tester) async {
-  for (var i = 0; i < 20; i++) {
-    await tester.pump(const Duration(milliseconds: 100));
+class _FakeCoreGameRepository extends CoreGameRepository {
+  final List<Dungeon> archives = [];
+
+  @override
+  Future<List<Dungeon>> loadDungeons() async => List.unmodifiable(archives);
+
+  @override
+  Future<List<PlayerCharacter>> loadCharacters() async => const [];
+
+  @override
+  Future<PlayerCharacter?> preserveDungeonAndReward(
+    Dungeon dungeon, {
+    String? characterId,
+    int experienceReward = 30,
+  }) async {
+    if (archives.any((item) => item.id == dungeon.id)) {
+      throw StateError('duplicate archive');
+    }
+    archives.add(dungeon);
+    return null;
+  }
+
+  @override
+  Future<void> replaceDungeonsWithFusion(
+    List<String> consumedIds,
+    Dungeon fused,
+  ) async {
+    if (consumedIds.any((id) => !archives.any((item) => item.id == id))) {
+      throw StateError('missing parent archive');
+    }
+    archives.removeWhere((item) => consumedIds.contains(item.id));
+    archives.add(fused);
   }
 }
 
 void main() {
-  late GameDatabase testDatabase;
+  late _FakeCoreGameRepository repository;
 
-  setUpAll(() {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  });
-
-  setUp(() async {
-    testDatabase = GameDatabase(testPath: inMemoryDatabasePath);
-    await testDatabase.database;
-  });
-
-  tearDown(() async {
-    await testDatabase.closeForTests();
+  setUp(() {
+    repository = _FakeCoreGameRepository();
   });
 
   testWidgets('player can explore and preserve a generated world', (tester) async {
@@ -33,19 +52,15 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(WandaoApp(
-      repository: CoreGameRepository(database: testDatabase),
-    ));
-    await _pumpInitialLoad(tester);
+    await tester.pumpWidget(WandaoApp(repository: repository));
+    await tester.pumpAndSettle();
 
     expect(find.text('万道长生'), findsOneWidget);
+    expect(find.text('尚未创建角色'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('探索随机秘境'), 300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('探索随机秘境'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('探索随机秘境'));
     await tester.tap(find.text('探索随机秘境'));
     await tester.pump();
 
@@ -54,17 +69,15 @@ void main() {
 
     await tester.ensureVisible(find.text('保留秘境'));
     await tester.tap(find.text('保留秘境'));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    await tester.pumpAndSettle();
 
+    expect(repository.archives, hasLength(1));
     await tester.scrollUntilVisible(
       find.text('世界档案（1）'), 400,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('世界档案（1）'), findsOneWidget);
-    await tester.scrollUntilVisible(find.textContaining('秘境已纳入'), 250, scrollable: find.byType(Scrollable).first);
-    expect(find.textContaining('秘境已纳入'), findsOneWidget);
+    expect(find.textContaining('秘境已纳入本地世界档案'), findsOneWidget);
   });
 
   testWidgets('fusion requires two archived worlds', (tester) async {
@@ -72,19 +85,15 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(WandaoApp(
-      repository: CoreGameRepository(database: testDatabase),
-    ));
-    await _pumpInitialLoad(tester);
+    await tester.pumpWidget(WandaoApp(repository: repository));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('融合最近两处已保存秘境'), 400,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.ensureVisible(find.text('融合最近两处已保存秘境'));
     await tester.tap(find.text('融合最近两处已保存秘境'));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(find.textContaining('融合需要至少两处已保存的秘境'), 250, scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('融合需要至少两处已保存的秘境'), findsOneWidget);
   });
 }
