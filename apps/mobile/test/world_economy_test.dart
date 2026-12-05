@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wandao_changsheng/domain/world_economy.dart';
-import 'package:wandao_changsheng/domain/society_construction.dart';
 import 'package:wandao_changsheng/domain/society_simulation.dart';
 import 'package:wandao_changsheng/domain/world_map.dart';
 import 'package:wandao_changsheng/domain/world_transaction_engine.dart';
@@ -532,7 +531,7 @@ void main() {
       society: SocietyWorldState(
         people: [
           SocietyPerson(
-            id: 'worker', name: '工匠', role: SocietyRole.worker,
+            id: 'worker', name: '工匠', role: SocietyRole.farmer,
             regionId: 'river',
           ),
         ],
