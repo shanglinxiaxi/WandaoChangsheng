@@ -25,9 +25,11 @@ void main() {
   test('realm and faction progression names are independent and customizable', () {
     const defaults = ProgressionNames();
     final custom = defaults.copyWith(
+      eraName: '太初纪元',
       realmNames: ['凡俗', '灵息', '立基', '金丹', '元神', '神游', '虚境', '合道', '天关', '仙位'],
       factionGradeNames: ['散修', '小门', '宗门', '名门', '巨擘', '圣宗', '道统'],
     );
+    expect(custom.eraName, '太初纪元');
     expect(custom.realm(1), '灵息');
     expect(custom.factionGrade(1), '小门');
     expect(custom.factionRank(4), '宗主');
