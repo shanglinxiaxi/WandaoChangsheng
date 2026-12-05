@@ -5,6 +5,7 @@ import 'domain/dungeon_generator.dart';
 import 'domain/archive_library.dart';
 import 'domain/civilization_chronicle.dart';
 import 'domain/philosophy.dart';
+import 'domain/battle_arena.dart';
 
 void main() => runApp(const WandaoApp());
 
@@ -184,6 +185,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
               label: const Text('融合最近两处已保存秘境'),
             ),
             const SizedBox(height: 18),
+            _battleEntry(),
+            const SizedBox(height: 12),
             _knowledgeSection(),
             const SizedBox(height: 18),
             Text(
@@ -212,6 +215,19 @@ class _ChroniclePageState extends State<ChroniclePage> {
       ),
     );
   }
+
+  Widget _battleEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.shield_outlined, color: Color(0xFFD7BD88)),
+          title: const Text('万界征战 · 演武挑战'),
+          subtitle: const Text('选择战术，与智能军阵进行可重复推演'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const BattlePage()),
+          ),
+        ),
+      );
 
   Widget _knowledgeSection() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,4 +314,169 @@ class _ChroniclePageState extends State<ChroniclePage> {
         ),
         child: child,
       );
+}
+
+class BattlePage extends StatefulWidget {
+  const BattlePage({super.key});
+
+  @override
+  State<BattlePage> createState() => _BattlePageState();
+}
+
+class _BattlePageState extends State<BattlePage> {
+  final _arena = const BattleArena();
+  BattleTactic _tactic = BattleTactic.flanking;
+  int _stage = 1;
+  int _attempt = 0;
+  BattleResult? _result;
+
+  static const _army = BattleSide(
+    name: '玩家演武队',
+    tactic: BattleTactic.flanking,
+    units: [
+      BattleUnit(name: '剑卫', attack: 24, defense: 15, health: 120, speed: 9),
+      BattleUnit(name: '术士', attack: 28, defense: 8, health: 85, speed: 7),
+      BattleUnit(name: '医者', attack: 12, defense: 12, health: 95, speed: 5),
+    ],
+  );
+
+  void _startBattle() {
+    setState(() {
+      _attempt++;
+      _result = _arena.resolve(
+        seed: 20261205 + _attempt,
+        stage: _stage,
+        player: BattleSide(
+          name: _army.name,
+          units: _army.units,
+          tactic: _tactic,
+        ),
+      );
+    });
+  }
+
+  String _outcomeLabel(BattleOutcome outcome) {
+    switch (outcome) {
+      case BattleOutcome.victory:
+        return '挑战胜利';
+      case BattleOutcome.defeat:
+        return '挑战失败';
+      case BattleOutcome.draw:
+        return '战局未分胜负';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final result = _result;
+    return Scaffold(
+      appBar: AppBar(title: const Text('万界征战 · 演武挑战')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text('选择战术，观察敌方应对，再根据战报调整策略。'),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('挑战层数：第$_stage重',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  Slider(
+                    value: _stage.toDouble(),
+                    min: 1,
+                    max: 20,
+                    divisions: 19,
+                    label: '$_stage',
+                    onChanged: (value) => setState(() {
+                      _stage = value.round();
+                      _result = null;
+                    }),
+                  ),
+                  DropdownButtonFormField<BattleTactic>(
+                    value: _tactic,
+                    decoration: const InputDecoration(labelText: '本次战术'),
+                    items: BattleTactic.values.map((tactic) {
+                      return DropdownMenuItem(
+                        value: tactic,
+                        child: Text(_tacticName(tactic)),
+                      );
+                    }).toList(),
+                    onChanged: (value) => setState(() {
+                      if (value != null) _tactic = value;
+                      _result = null;
+                    }),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('参战编组：剑卫、术士、医者'),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _startBattle,
+                      icon: const Icon(Icons.sports_martial_arts),
+                      label: const Text('开始智能推演'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (result != null) ...[
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_outcomeLabel(result.outcome),
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    Text('回合：${result.rounds}  |  敌方战术：${_tacticName(result.enemyTactic)}'),
+                    Text('己方剩余兵力：${result.playerRemainingHealth}'),
+                    Text('敌方剩余兵力：${result.enemyRemainingHealth}'),
+                    Text('本次奖励：${result.reward} 演武点'),
+                    const Divider(),
+                    const Text('战斗记录', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ...result.log.map((entry) => Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Text('第${entry.round}回合 · ${entry.description}'),
+                        )),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: _startBattle,
+                      child: const Text('再次挑战（重新推演）'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          const Text(
+            '当前为规则验证原型：军队属性暂用测试编组，奖励暂不写入正式资源。后续接入角色、伙伴、军备、补给和持久化存档。',
+            style: TextStyle(color: Colors.white60),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _tacticName(BattleTactic tactic) {
+    switch (tactic) {
+      case BattleTactic.assault:
+        return '强攻';
+      case BattleTactic.defense:
+        return '固守';
+      case BattleTactic.flanking:
+        return '侧翼';
+      case BattleTactic.ambush:
+        return '伏击';
+      case BattleTactic.formation:
+        return '阵法';
+    }
+  }
 }
