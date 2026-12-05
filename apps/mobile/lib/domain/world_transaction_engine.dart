@@ -546,6 +546,16 @@ class WorldTransactionEngine {
               parcel.reservedByProjectId == project.id)) {
         throw StateError('建设项目与预留地块不一致：${project.id}');
       }
+      if (project.contractorId != null &&
+          !state.contractors.any((contractor) => contractor.id == project.contractorId)) {
+        throw StateError('建设项目引用了不存在的承包方：${project.id}');
+      }
+      for (final workerId in project.workerIds) {
+        final worker = state.society.people.where((person) => person.id == workerId).firstOrNull;
+        if (worker == null || worker.regionId != project.regionId) {
+          throw StateError('建设项目引用了不存在或不在本地区的施工人员：${project.id}/$workerId');
+        }
+      }
     }
     final stockRegionIds = <String>{};
     for (final stock in state.stocks) {
