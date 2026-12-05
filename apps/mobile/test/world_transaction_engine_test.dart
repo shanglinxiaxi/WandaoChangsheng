@@ -742,8 +742,8 @@ void main() {
       }
       if (index == 1) {
         return person.allocateSkills({
-        'construction': 3,
-        'engineering': 2,
+          'construction': 3,
+          'engineering': 2,
         });
       }
       if (index == 2) {
