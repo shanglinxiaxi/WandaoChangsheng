@@ -511,7 +511,10 @@ public sealed class WorldTransactionEngine
             initial.HealthItems, contractors.AsReadOnly(), events.AsReadOnly(), initial.SchemaVersion, initial.Map, initial.Environment,
             initial.EconomicAccountItems, initial.EconomicLedgerItems, initial.EconomicInventoryItems,
             initial.MarketOrderItems, initial.LandLeaseItems, initial.EconomicDebtItems,
-            initial.CultivationProfileItems, initial.TaskAssignmentItems);
+            initial.CultivationProfileItems, initial.TaskAssignmentItems,
+            initial.PersonProfileItems, initial.FamilyUnionItems, initial.InheritanceRecordItems,
+            initial.EmploymentContractItems, initial.LaborMarketItems, initial.MedicalTreatmentItems,
+            initial.MigrationRecordItems, initial.InheritedInventoryItems, initial.WorldTravelItems);
         state = SyncLand(state);
         Validate(state);
         return new WorldTransactionResult(state, summaries.AsReadOnly());
