@@ -61,10 +61,12 @@ class _MarketPageState extends State<MarketPage> {
         _loading = false;
       });
     } catch (error) {
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _loading = false;
         _message = '交易市场读取失败：$error';
-      });
+        });
+      }
     }
   }
 
