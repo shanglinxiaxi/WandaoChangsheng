@@ -309,6 +309,7 @@ class CoreGameRepository {
         'state': result.state.toJson(),
         'actionId': result.actionId,
         'action': result.action.name,
+        'actorId': result.actorId,
         'summary': result.summary,
         'eventId': result.eventId,
         'deltas': result.deltas
@@ -334,6 +335,7 @@ class CoreGameRepository {
       state: ValleyWorldState.fromJson(state),
       actionId: json['actionId'] as String,
       action: action,
+      actorId: json['actorId'] as String? ?? 'governor_1',
       summary: json['summary'] as String,
       eventId: json['eventId'] as String,
       deltas: deltas.map((item) {
