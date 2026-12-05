@@ -17,6 +17,7 @@ class CharacterPage extends StatefulWidget {
 class _CharacterPageState extends State<CharacterPage> {
   final repo = CoreGameRepository();
   PlayerCharacter? player;
+  ProgressionNames names = const ProgressionNames();
   int worldDay = 1;
   bool loading = true;
   bool busy = false;
@@ -25,11 +26,12 @@ class _CharacterPageState extends State<CharacterPage> {
   void initState() { super.initState(); _load(); }
   Future<void> _load() async {
     try {
-      final results = await Future.wait([repo.loadCharacters(), repo.loadIntegratedWorldState()]);
+      final results = await Future.wait([repo.loadCharacters(), repo.loadIntegratedWorldState(), ProgressionNamesRepository().load()]);
       final all = results[0] as List<PlayerCharacter>;
       final world = results[1] as IntegratedWorldState;
+      final loadedNames = results[2] as ProgressionNames;
       if (!mounted) return;
-      setState(() { player = all.isEmpty ? null : all.first; worldDay = world.society.day; loading = false; });
+      setState(() { player = all.isEmpty ? null : all.first; names = loadedNames; worldDay = world.society.day; loading = false; });
     } catch (e) { if (mounted) setState(() { loading = false; message = '读取失败：' + e.toString(); }); }
   }
   Future<void> _create() async {
@@ -117,7 +119,7 @@ class _CharacterPageState extends State<CharacterPage> {
       if (p == null) ...[const Text('天地初开，你尚未留下姓名。创建角色，开始修行。'), const SizedBox(height: 12), FilledButton(onPressed: busy ? null : _create, child: const Text('创建角色'))]
       else ...[
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(p.name, style: Theme.of(context).textTheme.headlineSmall), Text(p.realm + ' · ' + p.title + ' · ' + p.ageAtWorldDay(worldDay).toString() + '岁'),
+          Text(p.name, style: Theme.of(context).textTheme.headlineSmall), Text(names.realm(names.realmIndex(p.realm)) + ' · ' + p.title + ' · ' + p.ageAtWorldDay(worldDay).toString() + '岁'),
           Text('等级 ' + p.level.toString() + '   修为 ' + p.experience.toString() + '/' + p.experienceToNextLevel.toString()),
           const SizedBox(height: 8), LinearProgressIndicator(value: p.experience / p.experienceToNextLevel),
           Text('可分配属性点：' + p.unspentAttributePoints.toString())
