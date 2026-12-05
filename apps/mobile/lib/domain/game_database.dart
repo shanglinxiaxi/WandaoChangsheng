@@ -39,13 +39,24 @@ class GameDatabase {
           last_sign_in_date TEXT, claimed_milestones TEXT NOT NULL)''');
         await database.execute('''CREATE TABLE app_meta(
           key TEXT PRIMARY KEY, value TEXT NOT NULL)''');
+        await _createCoreTables(database);
+      },
+      onUpgrade: (database, oldVersion, newVersion) async {
+        if (oldVersion < 2) await _createCoreTables(database);
       },
     );
     _database = db;
     return db;
   }
 
-  Future<void> _createCoreTables(DatabaseExecutor database) async {\n    await database.execute('''CREATE TABLE IF NOT EXISTS characters(\n      id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)''');\n    await database.execute('''CREATE TABLE IF NOT EXISTS factions(\n      id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)''');\n  }\n\n  Future<void> closeForTests() async {
+  Future<void> _createCoreTables(DatabaseExecutor database) async {
+    await database.execute('''CREATE TABLE IF NOT EXISTS characters(
+      id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)''');
+    await database.execute('''CREATE TABLE IF NOT EXISTS factions(
+      id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)''');
+  }
+
+  Future<void> closeForTests() async {
     await _database?.close();
     _database = null;
     _opening = null;
