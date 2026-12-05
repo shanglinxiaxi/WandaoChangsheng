@@ -30,6 +30,7 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
                 ?? new HealthRecord(home.Id);
             var population = home.Population;
             var deaths = 0;
+            var famineDeaths = 0;
             var children = Math.Clamp(home.ChildCount, 0, population);
             var elders = Math.Clamp(home.ElderCount, 0, population - children);
             var adults = population - children - elders;
@@ -45,7 +46,7 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
 
             if (shortage > 0)
             {
-                var famineDeaths = (int)Math.Clamp(((long)shortage + 2) / 3, 0L, (long)population);
+                famineDeaths = (int)Math.Clamp(((long)shortage + 2) / 3, 0L, (long)population);
                 population -= famineDeaths;
                 deaths += famineDeaths;
                 var removed = DistributeDeathsProportionally(famineDeaths, children, adults, elders);
@@ -137,9 +138,10 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
                         with
                         {
                             DeathDay = context.Day.Value,
-                            DeathCause = shortage > 0 ? "饥荒" : "疾病",
+                            DeathCause = famineDeaths > 0 ? "饥荒" : "疾病",
                             Employment = EmploymentStatus.Retired,
-                            LastAgedDay = context.Day.Value
+                            LastAgedDay = context.Day.Value,
+                            Stage = LifeStage.Deceased
                         };
                     personUpdates[resident.Id] = resident with { Active = false, Energy = 0 };
                     profileUpdates[resident.Id] = deceasedProfile;
