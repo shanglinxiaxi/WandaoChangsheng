@@ -30,7 +30,7 @@ void main() {
     expect(ab.id, ba.id);
     expect(ab.seed, ba.seed);
     expect(ab.parentIds, ba.parentIds);
-    expect(ab.resources, ['火晶', '木灵', '青苔']);
+    expect(ab.resources, ['木灵', '火晶', '青苔']);
     expect(ab.danger, 3);
   });
 
