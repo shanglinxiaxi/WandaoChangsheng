@@ -243,9 +243,61 @@ class SocietyValleyCoupler {
   }
 }
 
+class SocietyTaskGraph {
+  const SocietyTaskGraph();
+
+  void validate(SocietyWorldState state) {
+    final byId = <String, SocietyTask>{};
+    for (final task in state.tasks) {
+      if (byId.containsKey(task.id)) {
+        throw StateError('任务编号重复：' + task.id);
+      }
+      byId[task.id] = task;
+    }
+    final completed = state.completedTaskIds.toSet();
+    for (final task in state.tasks) {
+      for (final dependency in task.dependsOn) {
+        if (dependency == task.id) {
+          throw StateError('任务不能依赖自身：' + task.id);
+        }
+        if (!completed.contains(dependency) && !byId.containsKey(dependency)) {
+          throw StateError('任务前置条件不存在：' + dependency);
+        }
+      }
+    }
+
+    final visiting = <String>{};
+    final visited = <String>{};
+    void visit(String id) {
+      if (visited.contains(id) || completed.contains(id)) return;
+      if (!visiting.add(id)) {
+        throw StateError('任务依赖存在循环：' + id);
+      }
+      final task = byId[id];
+      if (task != null) {
+        for (final dependency in task.dependsOn) {
+          if (byId.containsKey(dependency) && !completed.contains(dependency)) {
+            visit(dependency);
+          }
+        }
+      }
+      visiting.remove(id);
+      visited.add(id);
+    }
+
+    for (final id in byId.keys) {
+      visit(id);
+    }
+  }
+
+  bool isReady(SocietyTask task, Set<String> completedTaskIds) =>
+      task.dependsOn.every(completedTaskIds.contains);
+}
+
 class SocietySimulationEngine {
   const SocietySimulationEngine();
   SocietySettlement settleDay(SocietyWorldState state) {
+    const SocietyTaskGraph().validate(state);
     final people={for(final p in state.people)p.id:p};
     final homes={for(final h in state.households)h.id:h};
     final regions={for(final r in state.regions)r.id:r};
@@ -254,6 +306,11 @@ class SocietySimulationEngine {
     final completed=<String>{...state.completedTaskIds};
     final tasks=[...state.tasks]..sort((a,b){final p=b.priority.compareTo(a.priority);return p!=0?p:a.id.compareTo(b.id);});
     for(final task in tasks) {
+      if (!const SocietyTaskGraph().isReady(task, completed)) {
+        notes.add(task.id + ':前置任务未完成，任务延期');
+        deferred.add(task);
+        continue;
+      }
       final actors=task.actorIds.map((id)=>people[id]).toList();
       if(actors.isEmpty||actors.any((p)=>p==null||!p.active||p.energy<1)) {
         notes.add(task.id+':行动者不可用，任务延期'); deferred.add(task); continue;
@@ -318,8 +375,9 @@ class SocietySimulationEngine {
           note='核征 '+gross.toString()+' 石，执行成本 '+cost.toString()+'，净入仓 '+net.toString();ok=true;break;
         case SocietyAction.relief:
           if(!roles.contains(SocietyRole.official)||home==null){note='赈济需官吏与家庭';break;}
-          final issued=region.warehouse<home.population?region.warehouse:home.population;
-          if(issued<=0){note='仓廪无粮';break;}
+          final affordable=region.treasury~/2;
+          final issued=[region.warehouse,home.population,affordable].reduce((a,b)=>a<b?a:b);
+          if(issued<=0){note='仓廪粮食或赈济财政不足';break;}
           homes[home.id]=home.copyWith(grain:home.grain+issued);
           regions[region.id]=region.copyWith(warehouse:region.warehouse-issued,treasury:region.treasury-issued*2);
           note='发放赈粮 '+issued.toString()+' 石';ok=true;break;
@@ -366,8 +424,14 @@ class SocietySimulationEngine {
       } else if(h.grain-eaten>=h.population*3&&state.day%90==0) {
         pop+=h.population~/20;
       }
-      final aged=h.ageYears+(state.day%360==0?1:0);
-      homes[h.id]=h.copyWith(grain:h.grain-eaten,population:pop,ageYears:aged);
+      final yearEnd = state.day % 360 == 0;
+      final matured = yearEnd && h.childCount > 0 ? (h.childCount + 19) ~/ 20 : 0;
+      final becameElder = yearEnd && h.adultCount > 0 ? (h.adultCount + 49) ~/ 50 : 0;
+      final aged=h.ageYears+(yearEnd?1:0);
+      homes[h.id]=h.copyWith(grain:h.grain-eaten,population:pop,ageYears:aged,
+        childCount:h.childCount-matured,
+        adultCount:h.adultCount+matured-becameElder,
+        elderCount:h.elderCount+becameElder);
       if(shortage>0)notes.add(h.id+':口粮短缺 '+shortage.toString());
     }
     // Seasonal/weather spoilage and regional supply-demand price convergence.
