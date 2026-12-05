@@ -263,7 +263,7 @@ public sealed class IntegratedWorldKernelTests
         Assert.Equal(91, kernel.State.Society.Day);
         Assert.Equal(2, kernel.State.Society.Version);
         Assert.Equal(1, kernel.Revision);
-        Assert.Equal(9, kernel.EventLog.Select(x => x.EventId).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(10, kernel.EventLog.Select(x => x.EventId).Distinct(StringComparer.Ordinal).Count());
         Assert.Contains(kernel.State.EventItems, x => x.Type == "world_day_advanced");
     }
 
