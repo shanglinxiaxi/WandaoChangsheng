@@ -16,9 +16,9 @@ public static class CultivationRebuildEngine
         if (!string.IsNullOrWhiteSpace(inheritedTechniqueId))
         {
             inherited = (current.Techniques ?? [])
-                .Append(current.Technique).Where(item => item is not null)
-                .Select(item => item!)
                 .FirstOrDefault(item => item.Id == inheritedTechniqueId);
+            if (inherited is null && current.Technique?.Id == inheritedTechniqueId)
+                inherited = current.Technique;
             if (inherited is null)
                 throw new InvalidOperationException("所选传承功法不属于该人物");
             inherited = inherited with { Source = "转生传承" };
