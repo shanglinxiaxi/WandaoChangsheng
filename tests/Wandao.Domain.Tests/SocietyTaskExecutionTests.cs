@@ -295,7 +295,7 @@ public sealed class SocietyTaskExecutionTests
             new WorldTickContext("rest-task", new WorldDay(12), 0)).State;
         var worker = next.Society.People.Single();
 
-        Assert.Equal(21, worker.Energy);
+        Assert.Equal(20, worker.Energy);
         Assert.Equal(3, worker.Workload);
         Assert.Contains("rest", next.Society.CompletedTaskIds);
     }
