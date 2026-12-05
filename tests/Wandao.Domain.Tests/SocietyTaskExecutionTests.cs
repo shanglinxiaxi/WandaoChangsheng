@@ -107,6 +107,30 @@ public sealed class SocietyTaskExecutionTests
     }
 
     [Fact]
+    public void Construction_workers_are_reserved_and_pending_society_tasks_are_deferred()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(11,
+                [new Person("worker", "营造者", SocietyRole.Official, "river")],
+                [], [new Region("river", "河谷")],
+                [new SocietyTask("rest", SocietyAction.Rest, ["worker"], "river")], []),
+            Projects:
+            [
+                new ConstructionProject("project", "river", BuildingType.Workshop,
+                    Progress: 50, MaterialsCommitted: true, WorkerIds: ["worker"])
+            ],
+            TaskAssignments: [new SocietyTaskAssignment("rest", 11, ["worker"]) ]);
+
+        var next = new TaskDailyPhase().ExecuteWithEvents(initial,
+            new WorldTickContext("worker-exclusive", new WorldDay(12), 0)).State;
+
+        Assert.Equal(TaskAssignmentStatus.Deferred, next.TaskAssignmentItems.Single().Status);
+        Assert.Empty(next.Society.CompletedTaskIds);
+        Assert.Equal(11, next.Society.People.Single().Energy);
+        Assert.Empty(next.ValidateInvariants());
+    }
+
+    [Fact]
     public void Household_split_allocates_existing_debt_without_minting_or_erasing_liabilities()
     {
         var initial = SplitState() with
