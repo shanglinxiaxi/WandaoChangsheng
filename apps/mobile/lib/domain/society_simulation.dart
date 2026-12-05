@@ -5,31 +5,57 @@ import 'dart:convert';
 import 'valley_world_engine.dart';
 
 enum SocietyRole { farmer, merchant, carrier, official }
-enum SocietyAction { harvest, store, transport, trade, assessTax, relief, rest, migrate, splitHousehold, transferLand }
+enum SocietyAction { harvest, store, transport, trade, assessTax, relief, rest, migrate, splitHousehold, transferLand, trainSkill }
+enum SocietySkill { agriculture, commerce, logistics, governance, medicine, construction, fortification, tactics, engineering, craftsmanship }
 enum ValleySeason { spring, summer, autumn, winter }
 enum ValleyWeather { clear, rain, drought, storm }
 
 class SocietyPerson {
   const SocietyPerson({required this.id, required this.name, required this.role,
     this.skill = 1, this.energy = 10, this.experience = 0, this.level = 1,
-    this.regionId = 'river', this.active = true, this.workload = 0});
+    this.regionId = 'river', this.active = true, this.workload = 0,
+    this.skills = const <String, int>{}});
   final String id, name, regionId;
   final SocietyRole role;
   final int skill, energy, experience, level, workload;
   final bool active;
-  SocietyPerson copyWith({int? skill, int? energy, int? experience, int? level, int? workload}) =>
+  final Map<String, int> skills;
+
+  int get skillPointBudget => 3 + level * 2 + experience ~/ 5;
+  int get allocatedSkillPoints => skills.values.fold<int>(0, (sum, rank) => sum + rank);
+  int skillRank(SocietySkill skill) => skills[skill.name] ?? 0;
+
+  SocietyPerson allocateSkills(Map<String, int> allocation) {
+    for (final entry in allocation.entries) {
+      if (!SocietySkill.values.any((item) => item.name == entry.key) ||
+          entry.value < 0 || entry.value > 100) {
+        throw StateError('技能类别或等级不合法：${entry.key}');
+      }
+    }
+    final points = allocation.values.fold<int>(0, (sum, rank) => sum + rank);
+    if (points > skillPointBudget) {
+      throw StateError('技能点不足：已分配 $points，当前上限 $skillPointBudget');
+    }
+    return copyWith(skills: Map.unmodifiable(allocation));
+  }
+
+  SocietyPerson copyWith({int? skill, int? energy, int? experience, int? level,
+    int? workload, Map<String, int>? skills}) =>
       SocietyPerson(id:id,name:name,role:role,regionId:regionId,active:active,
         skill:skill??this.skill,energy:energy??this.energy,
-        experience:experience??this.experience,level:level??this.level,workload:workload??this.workload);
+        experience:experience??this.experience,level:level??this.level,
+        workload:workload??this.workload,skills:skills??this.skills);
   Map<String,Object?> toJson()=>{'id':id,'name':name,'role':role.name,
     'regionId':regionId,'skill':skill,'energy':energy,'experience':experience,
-    'level':level,'workload':workload,'active':active};
+    'level':level,'workload':workload,'active':active,'skills':skills};
   factory SocietyPerson.fromJson(Map<String,dynamic> j)=>SocietyPerson(
     id:j['id'] as String,name:j['name'] as String,
     role:SocietyRole.values.byName(j['role'] as String),
     regionId:j['regionId'] as String? ?? 'river',skill:j['skill'] as int? ?? 1,
     energy:j['energy'] as int? ?? 10,experience:j['experience'] as int? ?? 0,
-    level:j['level'] as int? ?? 1,workload:j['workload'] as int? ?? 0,active:j['active'] as bool? ?? true);
+    level:j['level'] as int? ?? 1,workload:j['workload'] as int? ?? 0,
+    active:j['active'] as bool? ?? true,
+    skills:Map<String, int>.from(j['skills'] as Map? ?? const <String, int>{}));
 }
 
 class SocietyHousehold {
@@ -77,7 +103,8 @@ class SocietyRegion {
 
 class SocietyTask {
   const SocietyTask({required this.id,required this.action,required this.actorIds,
-    required this.regionId,this.householdId,this.targetRegionId,this.amount=1,this.priority=0,this.dependsOn=const [],this.skillTag});
+    required this.regionId,this.householdId,this.targetRegionId,this.amount=1,
+    this.priority=0,this.dependsOn=const [],this.skillTag,this.trainingSkill});
   final String id,regionId;
   final SocietyAction action;
   final List<String> actorIds;
@@ -85,13 +112,19 @@ class SocietyTask {
   final int amount,priority;
   final List<String> dependsOn;
   final SocietyRole? skillTag;
+  final SocietySkill? trainingSkill;
   Map<String,Object?> toJson()=>{'id':id,'action':action.name,'actorIds':actorIds,
-    'regionId':regionId,'householdId':householdId,'targetRegionId':targetRegionId,'amount':amount,'priority':priority,'dependsOn':dependsOn,'skillTag':skillTag?.name};
+    'regionId':regionId,'householdId':householdId,'targetRegionId':targetRegionId,
+    'amount':amount,'priority':priority,'dependsOn':dependsOn,
+    'skillTag':skillTag?.name,'trainingSkill':trainingSkill?.name};
   factory SocietyTask.fromJson(Map<String,dynamic> j)=>SocietyTask(
     id:j['id'] as String,action:SocietyAction.values.byName(j['action'] as String),
     actorIds:(j['actorIds'] as List).cast<String>(),regionId:j['regionId'] as String,
     householdId:j['householdId'] as String?,targetRegionId:j['targetRegionId'] as String?,
-    amount:j['amount'] as int? ?? 1,priority:j['priority'] as int? ?? 0,dependsOn:(j['dependsOn'] as List? ?? const []).cast<String>(),skillTag:j['skillTag']==null?null:SocietyRole.values.byName(j['skillTag'] as String));
+    amount:j['amount'] as int? ?? 1,priority:j['priority'] as int? ?? 0,
+    dependsOn:(j['dependsOn'] as List? ?? const []).cast<String>(),
+    skillTag:j['skillTag']==null?null:SocietyRole.values.byName(j['skillTag'] as String),
+    trainingSkill:j['trainingSkill']==null?null:SocietySkill.values.byName(j['trainingSkill'] as String));
 }
 
 class SocietyWorldState {
@@ -618,6 +651,42 @@ class SocietySimulationEngine {
           homes[home.id]=home.copyWith(grain:home.grain+issued);
           regions[region.id]=region.copyWith(warehouse:region.warehouse-issued,treasury:region.treasury-issued*2,order:(region.order+issued).clamp(0,100).toInt());
           note='发放赈粮 '+issued.toString()+' 石';ok=true;break;
+        case SocietyAction.trainSkill:
+          if (task.trainingSkill == null || crew.length < 2) {
+            note = '技能训练需要明确训练科目、导师与学员';
+            break;
+          }
+          final ranked = [...crew]..sort((a, b) =>
+              b.skillRank(task.trainingSkill!).compareTo(a.skillRank(task.trainingSkill!)));
+          final mentor = ranked.first;
+          final learner = ranked.last;
+          final skill = task.trainingSkill!;
+          final currentRank = learner.skillRank(skill);
+          final usedPoints = learner.allocatedSkillPoints;
+          if (mentor.id == learner.id ||
+              mentor.skillRank(skill) < currentRank + 2 ||
+              currentRank >= 100 ||
+              usedPoints >= learner.skillPointBudget ||
+              mentor.energy < 2 || learner.energy < 2 ||
+              region.treasury < 5) {
+            note = '导师水平、学员技能点、精力或训练经费不足';
+            break;
+          }
+          final learnerSkills = Map<String, int>.from(learner.skills)
+            ..[skill.name] = currentRank + 1;
+          people[learner.id] = learner.copyWith(
+            skills: Map.unmodifiable(learnerSkills),
+            energy: learner.energy - 2,
+            experience: learner.experience + 1,
+          );
+          people[mentor.id] = mentor.copyWith(
+            energy: mentor.energy - 2,
+            experience: mentor.experience + 1,
+          );
+          regions[region.id] = region.copyWith(treasury: region.treasury - 5);
+          note = '${learner.name}在${mentor.name}指导下提升${skill.name}技能';
+          ok = true;
+          break;
         case SocietyAction.rest:
           note='参与者休整';ok=true;break;
         case SocietyAction.migrate:
