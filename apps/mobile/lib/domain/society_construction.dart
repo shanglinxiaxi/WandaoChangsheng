@@ -1,0 +1,345 @@
+import 'society_simulation.dart';
+
+enum SocietyBuildingType {
+  granary,
+  workshop,
+  academy,
+  infirmary,
+  wall,
+  fortress,
+  castle,
+}
+
+class SocietyBuilding {
+  const SocietyBuilding({
+    required this.id,
+    required this.regionId,
+    required this.type,
+    this.level = 1,
+    this.condition = 100,
+  });
+
+  final String id;
+  final String regionId;
+  final SocietyBuildingType type;
+  final int level;
+  final int condition;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'regionId': regionId,
+        'type': type.name,
+        'level': level,
+        'condition': condition,
+      };
+
+  factory SocietyBuilding.fromJson(Map<String, dynamic> json) =>
+      SocietyBuilding(
+        id: json['id'] as String,
+        regionId: json['regionId'] as String,
+        type: SocietyBuildingType.values.byName(json['type'] as String),
+        level: json['level'] as int? ?? 1,
+        condition: json['condition'] as int? ?? 100,
+      );
+}
+
+class SocietyConstructionProject {
+  const SocietyConstructionProject({
+    required this.id,
+    required this.regionId,
+    required this.type,
+    this.progress = 0,
+    this.delegated = false,
+    this.contractorSkill = 0,
+    this.materialsCommitted = false,
+  });
+
+  final String id;
+  final String regionId;
+  final SocietyBuildingType type;
+  final int progress;
+  final bool delegated;
+  final int contractorSkill;
+  final bool materialsCommitted;
+
+  SocietyConstructionProject copyWith({
+    int? progress,
+    bool? materialsCommitted,
+  }) =>
+      SocietyConstructionProject(
+        id: id,
+        regionId: regionId,
+        type: type,
+        progress: progress ?? this.progress,
+        delegated: delegated,
+        contractorSkill: contractorSkill,
+        materialsCommitted: materialsCommitted ?? this.materialsCommitted,
+      );
+}
+
+class SocietyConstructionContext {
+  const SocietyConstructionContext({
+    required this.regionId,
+    required this.population,
+    required this.availableLabor,
+    required this.treasury,
+    required this.materials,
+    required this.skills,
+    required this.buildings,
+    this.order = 60,
+    this.hasLandRight = true,
+    this.officialAuthorization = false,
+  });
+
+  final String regionId;
+  final int population;
+  final int availableLabor;
+  final int treasury;
+  final Map<String, int> materials;
+  final Map<SocietySkill, int> skills;
+  final List<SocietyBuilding> buildings;
+  final int order;
+  final bool hasLandRight;
+  final bool officialAuthorization;
+}
+
+class SocietyConstructionQuote {
+  const SocietyConstructionQuote({
+    required this.type,
+    required this.materialCost,
+    required this.treasuryCost,
+    required this.minimumLabor,
+    required this.minimumSkills,
+    required this.prerequisites,
+  });
+
+  final SocietyBuildingType type;
+  final Map<String, int> materialCost;
+  final int treasuryCost;
+  final int minimumLabor;
+  final Map<SocietySkill, int> minimumSkills;
+  final Set<SocietyBuildingType> prerequisites;
+}
+
+class SocietyConstructionResult {
+  const SocietyConstructionResult({
+    required this.project,
+    required this.materialsAfter,
+    required this.treasuryAfter,
+    required this.message,
+  });
+
+  final SocietyConstructionProject project;
+  final Map<String, int> materialsAfter;
+  final int treasuryAfter;
+  final String message;
+}
+
+class SocietyConstructionEngine {
+  const SocietyConstructionEngine();
+
+  SocietyConstructionQuote quote(SocietyBuildingType type) {
+    switch (type) {
+      case SocietyBuildingType.granary:
+        return const SocietyConstructionQuote(
+          type: type,
+          materialCost: {'timber': 20, 'stone': 10},
+          treasuryCost: 10,
+          minimumLabor: 3,
+          minimumSkills: {SocietySkill.construction: 3},
+          prerequisites: {},
+        );
+      case SocietyBuildingType.workshop:
+        return const SocietyConstructionQuote(
+          type: type,
+          materialCost: {'timber': 30, 'stone': 15, 'iron': 5},
+          treasuryCost: 20,
+          minimumLabor: 4,
+          minimumSkills: {SocietySkill.construction: 4, SocietySkill.craftsmanship: 2},
+          prerequisites: {SocietyBuildingType.granary},
+        );
+      case SocietyBuildingType.academy:
+        return const SocietyConstructionQuote(
+          type: type,
+          materialCost: {'timber': 40, 'stone': 30},
+          treasuryCost: 40,
+          minimumLabor: 5,
+          minimumSkills: {SocietySkill.construction: 5, SocietySkill.governance: 2},
+          prerequisites: {SocietyBuildingType.workshop},
+        );
+      case SocietyBuildingType.infirmary:
+        return const SocietyConstructionQuote(
+          type: type,
+          materialCost: {'timber': 25, 'stone': 25, 'herbs': 10},
+          treasuryCost: 35,
+          minimumLabor: 4,
+          minimumSkills: {SocietySkill.construction: 3, SocietySkill.medicine: 5},
+          prerequisites: {SocietyBuildingType.academy},
+        );
+      case SocietyBuildingType.wall:
+        return const SocietyConstructionQuote(
+          type: type,
+          materialCost: {'stone': 60, 'timber': 15, 'iron': 5},
+          treasuryCost: 45,
+          minimumLabor: 8,
+          minimumSkills: {SocietySkill.construction: 8, SocietySkill.engineering: 3},
+          prerequisites: {SocietyBuildingType.workshop},
+        );
+      case SocietyBuildingType.fortress:
+        return const SocietyConstructionQuote(
+          type: type,
+          materialCost: {'stone': 100, 'timber': 40, 'iron': 20},
+          treasuryCost: 100,
+          minimumLabor: 15,
+          minimumSkills: {
+            SocietySkill.construction: 10,
+            SocietySkill.fortification: 8,
+            SocietySkill.engineering: 5,
+          },
+          prerequisites: {SocietyBuildingType.wall, SocietyBuildingType.academy},
+        );
+      case SocietyBuildingType.castle:
+        return const SocietyConstructionQuote(
+          type: type,
+          materialCost: {'stone': 180, 'timber': 100, 'iron': 50},
+          treasuryCost: 250,
+          minimumLabor: 30,
+          minimumSkills: {
+            SocietySkill.construction: 15,
+            SocietySkill.fortification: 12,
+            SocietySkill.engineering: 10,
+            SocietySkill.governance: 8,
+          },
+          prerequisites: {SocietyBuildingType.fortress, SocietyBuildingType.academy},
+        );
+    }
+  }
+
+  SocietyConstructionResult start({
+    required String projectId,
+    required SocietyBuildingType type,
+    required SocietyConstructionContext context,
+    required bool delegated,
+    int contractorSkill = 0,
+  }) {
+    if (projectId.trim().isEmpty) throw ArgumentError('建设项目编号不能为空');
+    final blueprint = quote(type);
+    final completed = context.buildings
+        .where((building) => building.regionId == context.regionId)
+        .map((building) => building.type)
+        .toSet();
+    final missing = blueprint.prerequisites.difference(completed);
+    if (missing.isNotEmpty) {
+      throw StateError('缺少前置建筑：${missing.map((item) => item.name).join(',')}');
+    }
+    if (!context.hasLandRight) throw StateError('没有合法土地使用权，不能开工');
+    if (type == SocietyBuildingType.fortress &&
+        (context.population < 20 || context.order < 40)) {
+      throw StateError('堡垒建设需要至少20人口且地区秩序不低于40');
+    }
+    if (type == SocietyBuildingType.castle &&
+        (context.population < 50 || context.order < 60)) {
+      throw StateError('城堡建设需要至少50人口且地区秩序不低于60');
+    }
+
+    if (delegated) {
+      if (!context.officialAuthorization) {
+        throw StateError('委托建设需要治理权限或正式授权');
+      }
+      if (contractorSkill < blueprint.minimumSkills.values
+          .fold<int>(0, (sum, value) => sum + value)) {
+        throw StateError('承包方技能不足，不能承接该工程');
+      }
+      final contract = blueprint.treasuryCost * 2;
+      if (context.treasury < contract) throw StateError('财政不足，无法支付委托合同');
+      return SocietyConstructionResult(
+        project: SocietyConstructionProject(
+          id: projectId,
+          regionId: context.regionId,
+          type: type,
+          delegated: true,
+          contractorSkill: contractorSkill,
+        ),
+        materialsAfter: Map.unmodifiable(context.materials),
+        treasuryAfter: context.treasury - contract,
+        message: '已签订委托合同；承包方自备材料，仍需按期验收并承担维护费用',
+      );
+    }
+
+    if (context.availableLabor < blueprint.minimumLabor) {
+      throw StateError('可用劳动力不足：至少需要${blueprint.minimumLabor}人');
+    }
+    for (final requirement in blueprint.minimumSkills.entries) {
+      if ((context.skills[requirement.key] ?? 0) < requirement.value) {
+        throw StateError('营造前置技能不足：${requirement.key.name}至少${requirement.value}级');
+      }
+    }
+    if (context.treasury < blueprint.treasuryCost) throw StateError('财政不足，无法支付工程费用');
+    for (final requirement in blueprint.materialCost.entries) {
+      if ((context.materials[requirement.key] ?? 0) < requirement.value) {
+        throw StateError('建筑材料不足：${requirement.key}');
+      }
+    }
+    final remaining = Map<String, int>.from(context.materials);
+    for (final requirement in blueprint.materialCost.entries) {
+      remaining[requirement.key] = remaining[requirement.key]! - requirement.value;
+    }
+    return SocietyConstructionResult(
+      project: SocietyConstructionProject(
+        id: projectId,
+        regionId: context.regionId,
+        type: type,
+        materialsCommitted: true,
+      ),
+      materialsAfter: Map.unmodifiable(remaining),
+      treasuryAfter: context.treasury - blueprint.treasuryCost,
+      message: '自建工程已立项，材料与财政已锁定；后续按工期推进并验收',
+    );
+  }
+
+  SocietyConstructionProject advance(
+    SocietyConstructionProject project, {
+    required int availableLabor,
+    required int constructionSkill,
+    required int engineeringSkill,
+  }) {
+    if (availableLabor <= 0) throw StateError('没有可用劳动力，工程停工');
+    final blueprint = quote(project.type);
+    final skill = project.delegated ? project.contractorSkill : constructionSkill + engineeringSkill;
+    final minimum = blueprint.minimumSkills.values.fold<int>(0, (sum, value) => sum + value);
+    if (skill < minimum) throw StateError('施工技能不足，工程不能推进');
+    final laborFactor = (availableLabor ~/ blueprint.minimumLabor).clamp(1, 3);
+    final progress = project.progress + (10 + skill ~/ 3) * laborFactor;
+    return project.copyWith(progress: progress.clamp(0, 100));
+  }
+
+  List<SocietyBuildingType> suggest({
+    required int population,
+    required int warehouseCapacity,
+    required int dailyFoodDemand,
+    required int order,
+    required Set<SocietyBuildingType> existing,
+  }) {
+    final suggestions = <SocietyBuildingType>[];
+    if (!existing.contains(SocietyBuildingType.granary) &&
+        warehouseCapacity < dailyFoodDemand * 30) {
+      suggestions.add(SocietyBuildingType.granary);
+    }
+    if (population >= 10 && !existing.contains(SocietyBuildingType.academy)) {
+      suggestions.add(SocietyBuildingType.academy);
+    }
+    if (population >= 20 && order < 55 &&
+        !existing.contains(SocietyBuildingType.wall)) {
+      suggestions.add(SocietyBuildingType.wall);
+    }
+    if (population >= 20 && order >= 40 &&
+        !existing.contains(SocietyBuildingType.fortress)) {
+      suggestions.add(SocietyBuildingType.fortress);
+    }
+    if (population >= 50 && order >= 60 &&
+        !existing.contains(SocietyBuildingType.castle)) {
+      suggestions.add(SocietyBuildingType.castle);
+    }
+    return suggestions;
+  }
+}
