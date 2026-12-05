@@ -17,7 +17,7 @@ class GameDatabase {
     final root = testPath == null ? await getDatabasesPath() : p.dirname(testPath!);
     final db = await openDatabase(
       testPath ?? p.join(root, 'wandao_game.db'),
-      version: 1,
+      version: 2,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
       },
@@ -45,7 +45,7 @@ class GameDatabase {
     return db;
   }
 
-  Future<void> closeForTests() async {
+  Future<void> _createCoreTables(DatabaseExecutor database) async {\n    await database.execute('''CREATE TABLE IF NOT EXISTS characters(\n      id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)''');\n    await database.execute('''CREATE TABLE IF NOT EXISTS factions(\n      id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)''');\n  }\n\n  Future<void> closeForTests() async {
     await _database?.close();
     _database = null;
     _opening = null;
