@@ -333,7 +333,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                     if (vacanciesForRole == 0) continue;
                     var candidates = profiles.Values.Where(profile =>
                             profile.DeathDay is null && profile.Employment != EmploymentStatus.Retired &&
-                            (day - profile.BirthDay) / 360 is >= 16 and < 65 && profile.Health >= 20 &&
+                            ((long)day - profile.BirthDay) / 360L is >= 16 and < 65 && profile.Health >= 20 &&
                             !alreadyEmployed.Contains(profile.PersonId) &&
                             people.TryGetValue(profile.PersonId, out var person) && person.Active &&
                             person.RegionId == region.Id && person.Energy > 0 &&
@@ -755,7 +755,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
             return spouse;
         var children = profiles.Values.Where(profile =>
                 profile.FatherId == deceased.PersonId || profile.MotherId == deceased.PersonId)
-            .Where(profile => profile.DeathDay is null && (day - profile.BirthDay) / 360 >= 18)
+            .Where(profile => profile.DeathDay is null && ((long)day - profile.BirthDay) / 360L >= 18)
             .OrderBy(profile => profile.BirthDay).ThenBy(profile => profile.PersonId, StringComparer.Ordinal);
         return children.FirstOrDefault();
     }
