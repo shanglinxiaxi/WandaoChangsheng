@@ -15,7 +15,7 @@ import 'beginner_guide_page.dart';
 import 'core_pages.dart';
 import 'domain/core_game_repository.dart';
 import 'domain/character.dart';
-import 'beginner_journey_page.dart';
+import 'beginner_journey_page.dart';\nimport 'valley_campaign_page.dart';
 
 void main() => runApp(const WandaoApp());
 
@@ -424,6 +424,23 @@ class _ChroniclePageState extends State<ChroniclePage> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const BeginnerJourneyPage()),
+          ),
+        ),
+      );
+
+
+  Widget _historyCampaignEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.account_balance_outlined,
+              color: Color(0xFFD7BD88)),
+          title: const Text('史海长河 · 万朝纪元'),
+          subtitle: const Text('常驻篇章试玩：河谷州·丰年与仓廪'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ValleyCampaignPage(repository: _repository),
+            ),
           ),
         ),
       );
