@@ -17,6 +17,7 @@ public static class IntegratedWorldTickPipeline
             new GovernanceDailyPhase(),
             new CultivationDailyPhase(),
             new SocietyDynamicsDailyPhase(),
-            new TaskDailyPhase()
+            new TaskDailyPhase(),
+            new WorldTravelDailyPhase()
         ]);
 }
