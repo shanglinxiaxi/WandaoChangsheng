@@ -71,7 +71,7 @@ public sealed class IntegratedWorldKernelTests
         var result = kernel.RunWorldTick("tick-91", 0, new WorldDay(91));
 
         Assert.False(result.Committed);
-        Assert.Contains("world_tick_missing_required_phases:economy", result.RejectionReason);
+        Assert.Contains("world_tick_phase_registration_invalid:missing=economy", result.RejectionReason);
         Assert.Equal(90, kernel.State.Society.Day);
         Assert.Equal(0, kernel.Revision);
     }
