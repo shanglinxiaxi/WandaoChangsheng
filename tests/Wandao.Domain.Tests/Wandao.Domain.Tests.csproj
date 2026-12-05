@@ -11,5 +11,6 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <ProjectReference Include="../../src/Wandao.Domain/Wandao.Domain.csproj" />
     <ProjectReference Include="../../src/Wandao.Infrastructure/Wandao.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Wandao.Unity.Persistence/Wandao.Unity.Persistence.csproj" />
   </ItemGroup>
 </Project>
