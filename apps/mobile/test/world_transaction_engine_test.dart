@@ -204,6 +204,7 @@ void main() {
     final blocked = engine.execute(
       initial: make(const []),
       transactionId: 'training-blocked',
+      intents: const [],
     ).state;
     expect(blocked.society.people.last.skillRank(SocietySkill.agriculture), 0);
     expect(blocked.society.tasks.map((task) => task.id), contains('agri-training'));
@@ -216,6 +217,7 @@ void main() {
         ),
       ]),
       transactionId: 'training-enabled',
+      intents: const [],
     ).state;
     expect(trained.society.people.last.skillRank(SocietySkill.agriculture), 1);
     expect(trained.society.completedTaskIds, contains('agri-training'));
@@ -244,6 +246,7 @@ void main() {
     final result = engine.execute(
       initial: initial,
       transactionId: 'disease-tick',
+      intents: const [],
     ).state;
     expect(result.society.households.single.population, lessThan(100));
     expect(result.health.single.diseaseBurden, greaterThanOrEqualTo(80));
