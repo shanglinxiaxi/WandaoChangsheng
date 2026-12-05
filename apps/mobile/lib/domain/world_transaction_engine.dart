@@ -762,7 +762,7 @@ class WorldTransactionEngine {
                 throw StateError('当前地图没有连接这两个地区的可用道路');
               }
               final routeDefense = working.buildings.where((building) =>
-                  (building.regionId == task.regionId || building.regionId == targetId) &&
+                  route.regionIds.contains(building.regionId) &&
                   (building.type == SocietyBuildingType.wall ||
                       building.type == SocietyBuildingType.fortress ||
                       building.type == SocietyBuildingType.castle ||
@@ -1153,8 +1153,7 @@ class WorldTransactionEngine {
               continue;
             }
             final routeDefense = working.buildings.where((building) =>
-                (building.regionId == task.regionId ||
-                    building.regionId == task.targetRegionId) &&
+                route.regionIds.contains(building.regionId) &&
                 (building.type == SocietyBuildingType.wall ||
                     building.type == SocietyBuildingType.fortress ||
                     building.type == SocietyBuildingType.castle ||
