@@ -489,7 +489,10 @@ public sealed class WorldTransactionEngine
                 region.Warehouse < 0 || region.Capacity < 0 || region.Warehouse > region.Capacity ||
                 region.Market < 0 || region.FieldGrain < 0 || region.BasePrice < 1 || region.Price < 1 ||
                 region.TransportCost < 1 || region.Treasury < 0 || region.Order is < 0 or > 100 ||
-                region.StorageProtection is < 0 or > 100)
+                region.StorageProtection is < 0 or > 100 ||
+                region.HousingDemand < 0 || region.HousingPrice < 0 || region.WageIndex < 0 ||
+                region.LaborSupply < 0 || region.LaborDemand < 0 ||
+                region.MigrationInflow < 0 || region.MigrationOutflow < 0)
                 throw new InvalidOperationException($"地区库存、价格、财政或环境参数无效：{region.Id}");
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var person in state.Society.People)
@@ -521,6 +524,89 @@ public sealed class WorldTransactionEngine
             if (home.EconomicAccountId is not null &&
                 !state.EconomicAccountItems.Any(account => account.Id == home.EconomicAccountId))
                 throw new InvalidOperationException($"家庭经济账户引用无效：{home.Id}");
+        ids.Clear();
+        foreach (var profile in state.PersonProfileItems)
+            if (string.IsNullOrWhiteSpace(profile.PersonId) || !ids.Add(profile.PersonId) ||
+                !state.Society.People.Any(person => person.Id == profile.PersonId) ||
+                !Enum.IsDefined(profile.Sex) || profile.BirthDay < 1 ||
+                profile.BirthDay > state.Society.Day + 1 ||
+                profile.DeathDay is not null && (profile.DeathDay < profile.BirthDay ||
+                    profile.DeathDay > state.Society.Day + 1) ||
+                profile.DeathDay is null && profile.DeathCause is not null ||
+                profile.EducationLevel is < 0 or > 10 || profile.Health is < 0 or > 100 ||
+                profile.Fertility is < 0 or > 100 || profile.LastAgedDay < 0 ||
+                profile.LastAgedDay > state.Society.Day + 1 ||
+                profile.FatherId == profile.PersonId || profile.MotherId == profile.PersonId ||
+                profile.FatherId is not null && !state.Society.People.Any(person => person.Id == profile.FatherId) ||
+                profile.MotherId is not null && !state.Society.People.Any(person => person.Id == profile.MotherId) ||
+                profile.SpouseId is not null && !state.Society.People.Any(person => person.Id == profile.SpouseId) ||
+                !Enum.IsDefined(profile.Employment))
+                throw new InvalidOperationException($"人物生命档案无效：{profile.PersonId}");
+        ids.Clear();
+        foreach (var union in state.FamilyUnionItems)
+            if (string.IsNullOrWhiteSpace(union.Id) || !ids.Add(union.Id) ||
+                union.FirstPersonId == union.SecondPersonId ||
+                !state.PersonProfileItems.Any(profile => profile.PersonId == union.FirstPersonId) ||
+                !state.PersonProfileItems.Any(profile => profile.PersonId == union.SecondPersonId) ||
+                !state.Society.Households.Any(home => home.Id == union.HouseholdId) ||
+                union.StartDay < 1 || union.StartDay > state.Society.Day + 1 ||
+                union.EndDay is not null && (union.EndDay < union.StartDay || union.EndDay > state.Society.Day + 1) ||
+                !Enum.IsDefined(union.Status) ||
+                union.Status == FamilyUnionStatus.Active && union.EndDay is not null)
+                throw new InvalidOperationException($"家庭婚姻关系无效：{union.Id}");
+        ids.Clear();
+        foreach (var contract in state.EmploymentContractItems)
+            if (string.IsNullOrWhiteSpace(contract.Id) || !ids.Add(contract.Id) ||
+                !state.Society.People.Any(person => person.Id == contract.PersonId) ||
+                !regions.Contains(contract.RegionId) || contract.DailyWage < 0 ||
+                contract.StartDay < 1 || contract.StartDay > state.Society.Day + 1 ||
+                contract.EndDay is not null && contract.EndDay < contract.StartDay ||
+                !Enum.IsDefined(contract.PrimarySkill) ||
+                !state.EconomicAccountItems.Any(account => account.Id == contract.EmployerAccountId))
+                throw new InvalidOperationException($"劳动合同无效：{contract.Id}");
+        if (state.EmploymentContractItems.Where(contract => contract.Active)
+            .GroupBy(contract => contract.PersonId, StringComparer.Ordinal).Any(group => group.Count() > 1))
+            throw new InvalidOperationException("同一人物不能同时持有多份有效劳动合同");
+        ids.Clear();
+        foreach (var market in state.LaborMarketItems)
+            if (string.IsNullOrWhiteSpace(market.RegionId) || !ids.Add(market.RegionId) ||
+                !regions.Contains(market.RegionId) || market.LaborSupply < 0 ||
+                market.Employed < 0 || market.Employed > market.LaborSupply ||
+                market.Vacancies < 0 || market.Unemployment != market.LaborSupply - market.Employed ||
+                market.AverageDailyWage < 0 || market.HousingDemand < 0 ||
+                market.MigrationPressure is < -100 or > 100 ||
+                market.UpdatedDay < 1 || market.UpdatedDay > state.Society.Day + 1)
+                throw new InvalidOperationException($"地区劳动力市场数据无效：{market.RegionId}");
+        ids.Clear();
+        foreach (var treatment in state.MedicalTreatmentItems)
+            if (string.IsNullOrWhiteSpace(treatment.Id) || !ids.Add(treatment.Id) ||
+                !state.Society.Households.Any(home => home.Id == treatment.HouseholdId) ||
+                !regions.Contains(treatment.RegionId) || string.IsNullOrWhiteSpace(treatment.MedicineId) ||
+                treatment.Quantity <= 0 || treatment.DiseaseRelief < 0 ||
+                treatment.SanitationRelief < 0 || treatment.ScheduledDay < 1 ||
+                !Enum.IsDefined(treatment.Status))
+                throw new InvalidOperationException($"医疗治疗计划无效：{treatment.Id}");
+        ids.Clear();
+        foreach (var migration in state.MigrationRecordItems)
+            if (string.IsNullOrWhiteSpace(migration.Id) || !ids.Add(migration.Id) ||
+                !state.Society.Households.Any(home => home.Id == migration.HouseholdId) ||
+                !regions.Contains(migration.OriginRegionId) || !regions.Contains(migration.DestinationRegionId) ||
+                migration.OriginRegionId == migration.DestinationRegionId ||
+                migration.Day < 1 || migration.Day > state.Society.Day + 1 ||
+                migration.Population < 0 || migration.RouteDanger is < 0 or > 100 ||
+                migration.HousingPressure < 0)
+                throw new InvalidOperationException($"人口迁徙记录无效：{migration.Id}");
+        ids.Clear();
+        foreach (var inheritance in state.InheritanceRecordItems)
+            if (string.IsNullOrWhiteSpace(inheritance.Id) || !ids.Add(inheritance.Id) ||
+                !state.Society.People.Any(person => person.Id == inheritance.DeceasedPersonId) ||
+                !state.Society.People.Any(person => person.Id == inheritance.HeirPersonId) ||
+                inheritance.DeceasedPersonId == inheritance.HeirPersonId ||
+                inheritance.Amount < 0 || inheritance.Day < 1 || inheritance.Day > state.Society.Day + 1 ||
+                inheritance.Amount > 0 && (inheritance.SourceAccountId is null || inheritance.HeirAccountId is null ||
+                    !state.EconomicAccountItems.Any(account => account.Id == inheritance.SourceAccountId) ||
+                    !state.EconomicAccountItems.Any(account => account.Id == inheritance.HeirAccountId)))
+                throw new InvalidOperationException($"继承记录无效：{inheritance.Id}");
         ids.Clear();
         foreach (var health in state.HealthItems)
             if (string.IsNullOrWhiteSpace(health.HouseholdId) || !ids.Add(health.HouseholdId) ||
