@@ -37,5 +37,12 @@ jobs:
         run: dotnet build tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj --no-restore --configuration Release
       - name: Unity runtime compatibility build
         run: dotnet build src/Wandao.Domain/Wandao.Domain.csproj --no-restore --configuration Release -f netstandard2.1
+      - name: Publish Unity domain assembly
+        uses: actions/upload-artifact@v4
+        with:
+          name: Wandao.Domain-netstandard2.1
+          path: src/Wandao.Domain/bin/Release/netstandard2.1/Wandao.Domain.dll
+          if-no-files-found: error
+          retention-days: 30
       - name: Test
         run: dotnet test tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj --no-build --configuration Release --logger "trx;LogFileName=domain-tests.trx"
