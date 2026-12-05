@@ -590,6 +590,9 @@ class WorldTransactionEngine {
       final region = regionById(intent.regionId);
       final crew = intent.actorIds.map((id) =>
           people.firstWhere((person) => person.id == id, orElse: () => throw StateError('人物不存在：$id'))).toList();
+      if (crew.any((person) => person.regionId != intent.regionId)) {
+        throw StateError('施工、验收或土地操作人员必须位于目标地区');
+      }
       final crewSkills = _skillTotals(people, intent.actorIds);
       switch (intent.type) {
         case WorldIntentType.startConstruction:
@@ -910,7 +913,16 @@ class WorldTransactionEngine {
       final demand = state.projects.where((project) => project.regionId == region.id)
           .fold<int>(0, (sum, project) =>
               sum + (_construction.quote(project.type).minimumLabor + 4) ~/ 5);
-      return region.copyWith(constructionDemand: demand);
+      final storageProtection = state.buildings.where((building) =>
+          building.regionId == region.id &&
+          building.type == SocietyBuildingType.granary)
+          .fold<int>(0, (sum, building) =>
+              sum + building.level * 2 * building.condition ~/ 100)
+          .clamp(0, 100).toInt();
+      return region.copyWith(
+        constructionDemand: demand,
+        storageProtection: storageProtection,
+      );
     }).toList();
     return IntegratedWorldState(
       society: SocietyWorldState(
