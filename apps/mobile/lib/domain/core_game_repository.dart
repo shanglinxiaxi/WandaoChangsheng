@@ -120,6 +120,27 @@ class CoreGameRepository {
     }).toList(growable: false);
   }
 
+  Future<void> replaceDungeonsWithFusion(
+    List<String> consumedIds,
+    Dungeon fused,
+  ) async {
+    final db = await _database.database;
+    await db.transaction((txn) async {
+      for (final id in consumedIds) {
+        await txn.delete('world_archives', where: 'id = ?', whereArgs: [id]);
+      }
+      await txn.insert(
+        'world_archives',
+        {
+          'id': fused.id,
+          'payload': jsonEncode(fused.toJson()),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
+  }
+
   Future<void> deleteDungeon(String id) async {
     final db = await _database.database;
     await db.delete('world_archives', where: 'id = ?', whereArgs: [id]);
