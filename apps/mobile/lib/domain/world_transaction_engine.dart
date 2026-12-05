@@ -422,6 +422,13 @@ class WorldTransactionEngine {
   void _validate(IntegratedWorldState state) {
     const SocietyTaskGraph().validate(state.society);
     const WorldEconomyEngine().validate(state.economy);
+    for (final region in state.society.regions) {
+      final fiscalEntries = state.economy.fiscalEntries
+          .where((entry) => entry.regionId == region.id).toList();
+      if (fiscalEntries.isNotEmpty && fiscalEntries.last.balanceAfter != region.treasury) {
+        throw StateError('地区财政流水与当前余额不一致：${region.id}');
+      }
+    }
     final ids = <String>{};
     for (final parcel in state.land) {
       if (!ids.add(parcel.id)) throw StateError('地块编号重复：${parcel.id}');
