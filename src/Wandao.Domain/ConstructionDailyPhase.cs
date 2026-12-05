@@ -99,6 +99,11 @@ public sealed class ConstructionDailyPhase : IWorldSnapshotTickPhase<IntegratedW
             }
 
             var blueprint = ConstructionBlueprints.Get(project.Type);
+            if (!project.Delegated && !project.MaterialsCommitted)
+            {
+                projects[project.Id] = updated;
+                continue;
+            }
             int availableLabor;
             int skillTotal = 0;
             Person[] workers = [];
@@ -116,7 +121,7 @@ public sealed class ConstructionDailyPhase : IWorldSnapshotTickPhase<IntegratedW
                 availableLabor = contractor.AvailableLabor;
                 foreach (var requirement in blueprint.MinimumSkills)
                 {
-                    var actual = contractor.Skills.GetValueOrDefault(requirement.Key.ToString());
+                    var actual = project.ContractorSkills?.GetValueOrDefault(requirement.Key) ?? 0;
                     if (actual < requirement.Value)
                     {
                         availableLabor = 0;
