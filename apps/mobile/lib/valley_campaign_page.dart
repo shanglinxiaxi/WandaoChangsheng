@@ -590,7 +590,29 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Text('世界版本：${world.schemaVersion} · 交叉结算版本：${world.society.couplingVersion}'),
-            Text('地块：${world.land.length} · 建筑：${world.buildings.length} · 在建工程：${world.projects.length} · 承包方：${world.contractors.length}'),
+            Text('地区：${world.society.regions.length} · 道路：${world.map.routes.length} · 地块：${world.land.length} · 建筑：${world.buildings.length} · 在建工程：${world.projects.length}'),
+            const SizedBox(height: 10),
+            const Text('世界地图 · 八地区交通网络', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Container(
+              height: 280,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: const Color(0xFF17242B),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.all(8),
+              child: CustomPaint(
+                painter: _WorldMapPainter(world.map),
+                child: const SizedBox.expand(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ...world.map.routes.map((route) {
+              final from = world.map.nodeForRegion(route.fromRegionId)?.name ?? route.fromRegionId;
+              final to = world.map.nodeForRegion(route.toRegionId)?.name ?? route.toRegionId;
+              return Text('$from — $to · 距离 ${route.distance} · 通行成本 ${route.travelCost} · 危险度 ${route.danger}');
+            }),
             const Divider(),
             const Text('地区劳动力', style: TextStyle(fontWeight: FontWeight.bold)),
             ...labor.map((item) => Text(
@@ -881,4 +903,107 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
           onTap: _busy ? null : () => _act(action),
         ),
       );
+}
+
+
+class _WorldMapPainter extends CustomPainter {
+  const _WorldMapPainter(this.map);
+
+  final WorldMapState map;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (map.nodes.isEmpty) {
+      final label = TextPainter(
+        text: const TextSpan(
+          text: '当前存档尚未配置地图拓扑',
+          style: TextStyle(color: Colors.white70, fontSize: 13),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: size.width);
+      label.paint(canvas, Offset(12, size.height / 2 - label.height / 2));
+      return;
+    }
+
+    const padding = 28.0;
+    final usableWidth = size.width - padding * 2;
+    final usableHeight = size.height - padding * 2;
+    Offset point(WorldMapNode node) => Offset(
+      padding + node.x / map.width * usableWidth,
+      padding + node.y / map.height * usableHeight,
+    );
+    final nodesByRegion = {
+      for (final node in map.nodes) node.regionId: node,
+    };
+
+    for (final route in map.routes) {
+      final from = nodesByRegion[route.fromRegionId];
+      final to = nodesByRegion[route.toRegionId];
+      if (from == null || to == null) continue;
+      final start = point(from);
+      final end = point(to);
+      final roadPaint = Paint()
+        ..color = route.danger >= 25
+            ? Colors.deepOrangeAccent.withValues(alpha: 0.75)
+            : route.roadLevel >= 2
+                ? Colors.lightBlueAccent.withValues(alpha: 0.85)
+                : Colors.white54
+        ..strokeWidth = 1.5 + route.roadLevel
+        ..style = PaintingStyle.stroke;
+      canvas.drawLine(start, end, roadPaint);
+      final middle = Offset((start.dx + end.dx) / 2, (start.dy + end.dy) / 2);
+      final distanceText = TextPainter(
+        text: TextSpan(
+          text: route.distance.toString(),
+          style: const TextStyle(color: Colors.white70, fontSize: 9),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      distanceText.paint(canvas, middle + const Offset(2, -10));
+    }
+
+    for (final node in map.nodes) {
+      final center = point(node);
+      final fill = Paint()
+        ..color = node.terrain == WorldTerrain.mountain
+            ? Colors.brown.shade300
+            : node.terrain == WorldTerrain.coast
+                ? Colors.lightBlue.shade300
+                : node.terrain == WorldTerrain.forest
+                    ? Colors.green.shade300
+                    : node.terrain == WorldTerrain.marsh
+                        ? Colors.teal.shade200
+                        : Colors.amber.shade200;
+      canvas.drawCircle(center, 7, fill);
+      canvas.drawCircle(
+        center,
+        9,
+        Paint()
+          ..color = Colors.white70
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1,
+      );
+      final label = TextPainter(
+        text: TextSpan(
+          text: node.name,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            shadows: [Shadow(color: Colors.black, blurRadius: 3)],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: 76);
+      final labelX = (center.dx - label.width / 2)
+          .clamp(0.0, size.width - label.width);
+      final labelY = (center.dy + 11)
+          .clamp(0.0, size.height - label.height);
+      label.paint(canvas, Offset(labelX, labelY));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WorldMapPainter oldDelegate) =>
+      oldDelegate.map != map;
 }
