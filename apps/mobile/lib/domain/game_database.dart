@@ -41,5 +41,6 @@ class GameDatabase {
   Future<void> closeForTests() async {
     await _database?.close();
     _database = null;
+    _opening = null;
   }
 }
