@@ -57,9 +57,9 @@ class SocietyRegion {
     this.transportCost=2,this.treasury=100,this.demandBonus=0,this.competition=1});
   final String id,name;
   final int warehouse,capacity,market,basePrice,price,transportCost,treasury,demandBonus,competition;
-  SocietyRegion copyWith({int? warehouse,int? market,int? price,int? treasury,int? demandBonus,int? competition})=>
+  SocietyRegion copyWith({int? warehouse,int? capacity,int? market,int? price,int? treasury,int? demandBonus,int? competition})=>
     SocietyRegion(id:id,name:name,warehouse:warehouse??this.warehouse,
-      capacity:capacity,market:market??this.market,basePrice:basePrice,
+      capacity:capacity??this.capacity,market:market??this.market,basePrice:basePrice,
       price:price??this.price,transportCost:transportCost,treasury:treasury??this.treasury,demandBonus:demandBonus??this.demandBonus,competition:competition??this.competition);
   Map<String,Object?> toJson()=>{'id':id,'name':name,'warehouse':warehouse,
     'capacity':capacity,'market':market,'basePrice':basePrice,'price':price,
@@ -174,6 +174,71 @@ class SocietySettlement {
   const SocietySettlement(this.state,this.summaries);
   final SocietyWorldState state;
   final List<String> summaries;
+}
+
+/// Keeps the legacy single-region valley view and the richer regional
+/// society model coupled. SocietyRegion is authoritative for shared regional
+/// stocks; household cohorts are authoritative for population and farmland.
+class SocietyValleyCoupler {
+  const SocietyValleyCoupler();
+
+  static const primaryRegionId = 'river';
+
+  ValleyWorldState projectSocietyToValley(
+    ValleyWorldState valley,
+    SocietyWorldState society,
+  ) {
+    final region = society.regions.where((item) => item.id == primaryRegionId);
+    if (region.isEmpty) {
+      throw StateError('社会模拟缺少主地区，拒绝生成脱节的河谷状态');
+    }
+    final primary = region.first;
+    final households = society.households
+        .where((household) => household.regionId == primaryRegionId);
+    final population = households.fold<int>(0, (sum, item) => sum + item.population);
+    final farmland = households.fold<int>(0, (sum, item) => sum + item.farmland);
+    return valley.copyWith(
+      grain: primary.warehouse,
+      marketGrain: primary.market,
+      treasury: primary.treasury,
+      granaryCapacity: primary.capacity,
+      grainPrice: primary.price,
+      population: population,
+      farmland: farmland,
+    );
+  }
+
+  SocietyWorldState applyValleyToSociety(
+    SocietyWorldState society,
+    ValleyWorldState valley,
+  ) {
+    var found = false;
+    final regions = society.regions.map((region) {
+      if (region.id != primaryRegionId) return region;
+      found = true;
+      return region.copyWith(
+        warehouse: valley.grain,
+        capacity: valley.granaryCapacity,
+        market: valley.marketGrain,
+        price: valley.grainPrice,
+        treasury: valley.treasury,
+      );
+    }).toList(growable: false);
+    if (!found) {
+      throw StateError('社会模拟缺少主地区，无法接收河谷行动结果');
+    }
+    return SocietyWorldState(
+      day: society.day,
+      people: society.people,
+      households: society.households,
+      regions: regions,
+      tasks: society.tasks,
+      completedTaskIds: society.completedTaskIds,
+      weatherSeed: society.weatherSeed,
+      taxCost: society.taxCost,
+      version: society.version,
+    );
+  }
 }
 
 class SocietySimulationEngine {
