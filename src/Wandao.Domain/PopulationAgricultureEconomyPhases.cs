@@ -202,8 +202,8 @@ public sealed class AgricultureDailyPhase : IWorldSnapshotTickPhase<IntegratedWo
 }
 
 /// <summary>
-/// Regional grain spoilage and supply/demand price convergence.
-/// Cash, credit, rent, payroll and fiscal ledgers remain a separate migration slice.
+/// Regional grain markets, double-entry settlement, debt, rent, tax and storage dynamics.
+/// Every change is calculated from one immutable snapshot and merged by owned aggregate fields.
 /// </summary>
 public sealed class EconomyDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldState>
 {
@@ -220,22 +220,6 @@ public sealed class EconomyDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldS
         var day = context.Day.Value;
         var environment = WorldEnvironmentRules.ForDay(candidate.Society.WeatherSeed, day);
         var baseLossRate = WorldEnvironmentRules.StorageLossRate(environment);
-        var households = candidate.Society.Households;
-        var regions = candidate.Society.Regions.Select(region =>
-        {
-            var lossRate = Math.Clamp(baseLossRate - region.StorageProtection, 0, baseLossRate);
-            var loss = region.Warehouse * lossRate / 100;
-            var supply = checked(region.Warehouse + region.Market);
-            var demand = checked(region.DemandBonus + region.ConstructionDemand +
-                households.Where(home => home.RegionId == region.Id).Sum(home => home.Population));
-            var target = Math.Clamp(region.BasePrice * (demand + 1) / (supply + 1),
-                1, checked(region.BasePrice * 4));
-            return region with
-            {
-                Warehouse = region.Warehouse - loss,
-                Price = (region.Price * 3 + target) / 4
-            };
-        }).ToArray();
 
         var market = EconomicLedgerEngine.ClearMarket(
             candidate.EconomicAccountItems,
@@ -253,12 +237,88 @@ public sealed class EconomyDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldS
             leases.Entries,
             candidate.EconomicDebtItems,
             day);
-        var proposedRegions = regions;
+
+        var workingAccounts = debts.Accounts;
+        var workingLedger = debts.Entries;
+        var taxChanges = new Dictionary<string, int>(StringComparer.Ordinal);
+        var warehouseTaxReceipts = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (day % 90 == 0)
+        {
+            foreach (var home in candidate.Society.Households.OrderBy(item => item.Id, StringComparer.Ordinal))
+            {
+                if (home.LastTaxDay > 0 && day - home.LastTaxDay < 90) continue;
+                var farmland = candidate.LandItems.Where(parcel =>
+                    parcel.OwnerId == home.Id && parcel.RegionId == home.RegionId &&
+                    parcel.Use == LandUse.Farmland && parcel.ReservedByProjectId is null)
+                    .Sum(parcel => parcel.Area);
+                var gross = checked(farmland * home.TaxRate / 10);
+                if (gross <= 0) continue;
+
+                var region = candidate.Society.Regions.FirstOrDefault(item => item.Id == home.RegionId);
+                if (region?.TreasuryAccountId is null || region.FiscalExpenseAccountId is null) continue;
+                var grainAfterRations = home.Grain - Math.Min(home.Grain, home.Population);
+                var governanceSkill = candidate.Society.People
+                    .Where(person => person.Active && person.RegionId == home.RegionId &&
+                        person.Role == SocietyRole.Official)
+                    .Sum(person => person.SkillRank(SocietySkill.Governance));
+                var maximumCost = Math.Max(1, candidate.Society.TaxCost + gross / 5);
+                var cost = Math.Clamp(candidate.Society.TaxCost + gross / 5 - governanceSkill / 10,
+                    1, maximumCost);
+                var net = Math.Max(0, gross - cost);
+                var warehouse = warehouseTaxReceipts.GetValueOrDefault(region.Id, region.Warehouse);
+                if (grainAfterRations < gross || region.Capacity - warehouse < net) continue;
+
+                var transfer = EconomicLedgerEngine.Transfer(
+                    workingAccounts, workingLedger, $"tax:{home.Id}:{day}", day,
+                    region.TreasuryAccountId, region.FiscalExpenseAccountId,
+                    cost, "tax_collection_cost", home.Id);
+                if (!transfer.Success) continue;
+
+                workingAccounts = transfer.Accounts;
+                workingLedger = transfer.Entries;
+                taxChanges[home.Id] = gross;
+                warehouseTaxReceipts[region.Id] = checked(warehouse + net);
+            }
+        }
+
+        var regionChanges = candidate.Society.Regions.ToDictionary(region => region.Id, region =>
+        {
+            var warehouseBeforeLoss = warehouseTaxReceipts.GetValueOrDefault(region.Id, region.Warehouse);
+            var lossRate = Math.Clamp(baseLossRate - region.StorageProtection, 0, baseLossRate);
+            var loss = warehouseBeforeLoss * lossRate / 100;
+            var supply = checked(warehouseBeforeLoss + region.Market);
+            var demand = checked(region.DemandBonus + region.ConstructionDemand +
+                candidate.Society.Households.Where(home => home.RegionId == region.Id)
+                    .Sum(home => home.Population));
+            var target = Math.Clamp(region.BasePrice * (demand + 1) / (supply + 1),
+                1, checked(region.BasePrice * 4));
+            return new
+            {
+                WarehouseDelta = warehouseBeforeLoss - loss - region.Warehouse,
+                Price = (region.Price * 3 + target) / 4
+            };
+        }, StringComparer.Ordinal);
+
         return new WorldTickProposal<IntegratedWorldState>(current => current with
         {
-            Society = current.Society with { Regions = proposedRegions },
-            EconomicAccounts = debts.Accounts,
-            EconomicLedger = debts.Entries,
+            Society = current.Society with
+            {
+                Households = current.Society.Households.Select(home =>
+                    taxChanges.TryGetValue(home.Id, out var gross)
+                        ? home with { Grain = home.Grain - gross, LastTaxDay = day }
+                        : home).ToArray(),
+                Regions = current.Society.Regions.Select(region =>
+                {
+                    var change = regionChanges[region.Id];
+                    return region with
+                    {
+                        Warehouse = checked(region.Warehouse + change.WarehouseDelta),
+                        Price = change.Price
+                    };
+                }).ToArray()
+            },
+            EconomicAccounts = workingAccounts,
+            EconomicLedger = workingLedger,
             EconomicInventories = market.Inventories,
             MarketOrders = market.Orders,
             LandLeases = leases.Leases,
