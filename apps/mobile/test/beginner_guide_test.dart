@@ -3,9 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wandao_changsheng/beginner_guide_page.dart';
 
 void main() {
+  setUp(() {});
   testWidgets('beginner guide explains core actions and current save limits',
       (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MaterialApp(home: BeginnerGuidePage()));
+    await tester.pumpAndSettle();
 
     expect(find.text('新手操作指引'), findsOneWidget);
     expect(find.text('一、认识主界面'), findsOneWidget);
