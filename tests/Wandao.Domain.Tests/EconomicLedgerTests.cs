@@ -82,6 +82,64 @@ public sealed class EconomicLedgerTests
     }
 
     [Fact]
+    public void Market_clearing_matches_orders_by_price_and_time_and_moves_inventory_and_cash()
+    {
+        var accounts = new[]
+        {
+            new EconomicAccount("buyer", "home", EconomicAccountKind.Household, "CNY", 100),
+            new EconomicAccount("seller", "shop", EconomicAccountKind.Merchant, "CNY", 0)
+        };
+        var inventory = new[] { new EconomicInventory("seller", "灵米", 4) };
+        var orders = new[]
+        {
+            new MarketOrder("buy-1", "river", "灵米", MarketOrderSide.Buy,
+                "buyer", 5, 5, 12, 10),
+            new MarketOrder("sell-1", "river", "灵米", MarketOrderSide.Sell,
+                "seller", 4, 4, 10, 10)
+        };
+
+        var result = EconomicLedgerEngine.ClearMarket(accounts, [], inventory, orders, 10);
+
+        Assert.Equal(60, result.Accounts.Single(x => x.Id == "buyer").Balance);
+        Assert.Equal(40, result.Accounts.Single(x => x.Id == "seller").Balance);
+        Assert.Equal(0, result.Inventories.Single(x => x.AccountId == "seller").Quantity);
+        Assert.Equal(4, result.Inventories.Single(x => x.AccountId == "buyer").Quantity);
+        Assert.Equal(1, result.Orders.Single(x => x.Id == "buy-1").RemainingQuantity);
+        Assert.Equal(0, result.Orders.Single(x => x.Id == "sell-1").RemainingQuantity);
+        Assert.Equal(40, Assert.Single(result.Entries).Amount);
+        Assert.Single(result.TradeSummaries);
+        Assert.Equal(100, accounts.Sum(x => x.Balance));
+    }
+
+    [Fact]
+    public void Lease_settlement_pays_due_rent_and_carries_unpaid_rent_as_arrears()
+    {
+        var accounts = new[]
+        {
+            new EconomicAccount("tenant", "tenant", EconomicAccountKind.Household, "CNY", 20),
+            new EconomicAccount("owner", "owner", EconomicAccountKind.Household, "CNY", 0),
+            new EconomicAccount("poor-tenant", "poor", EconomicAccountKind.Household, "CNY", 3),
+            new EconomicAccount("owner-2", "owner-2", EconomicAccountKind.Household, "CNY", 0)
+        };
+        var leases = new[]
+        {
+            new LandLeaseContract("lease-paid", "field-1", "owner", "tenant",
+                15, 30, 10, Arrears: 5),
+            new LandLeaseContract("lease-arrears", "field-2", "owner-2", "poor-tenant",
+                8, 30, 10)
+        };
+
+        var result = EconomicLedgerEngine.SettleDueLeases(accounts, [], leases, 10);
+
+        Assert.Equal(0, result.Accounts.Single(x => x.Id == "tenant").Balance);
+        Assert.Equal(20, result.Accounts.Single(x => x.Id == "owner").Balance);
+        Assert.Equal(8, result.Leases.Single(x => x.Id == "lease-arrears").Arrears);
+        Assert.Equal(40, result.Leases.Single(x => x.Id == "lease-paid").NextDueDay);
+        Assert.Equal(1, result.Entries.Count);
+        Assert.Equal(20, result.Entries[0].Amount);
+    }
+
+    [Fact]
     public void Account_credit_limit_is_enforced_without_minting_currency()
     {
         var accounts = new[]
