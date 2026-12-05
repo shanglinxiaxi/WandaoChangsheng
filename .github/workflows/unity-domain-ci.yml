@@ -2,7 +2,7 @@ name: Unity Domain CI
 
 on:
   push:
-    branches: [feature/unified-csharp-world-kernel, feature/unity-2-5d-foundation, feature/unity-save-session-adapter, feature/unity-world-save-travel]
+    branches: [feature/unified-csharp-world-kernel, feature/unity-2-5d-foundation, feature/unity-save-session-adapter, feature/unity-world-save-travel, feature/unity-android-apk]
     paths:
       - 'src/**'
       - 'tests/**'
