@@ -1,0 +1,23 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wandao_changsheng/main.dart';
+
+void main() {
+  testWidgets('player can open battle challenge and run it repeatedly', (tester) async {
+    await tester.pumpWidget(const WandaoApp());
+
+    await tester.tap(find.text('万界征战 · 演武挑战'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('开始智能推演'), findsOneWidget);
+    await tester.tap(find.text('开始智能推演'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('挑战'), findsWidgets);
+    expect(find.text('再次挑战（重新推演）'), findsOneWidget);
+
+    await tester.tap(find.text('再次挑战（重新推演）'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('战斗记录'), findsOneWidget);
+  });
+}
