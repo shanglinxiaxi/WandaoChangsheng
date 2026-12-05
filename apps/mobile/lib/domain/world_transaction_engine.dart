@@ -893,7 +893,30 @@ class WorldTransactionEngine {
             availableLabor: labor,
             workerSkills: workerSkills,
           );
-          replaceProject(advanced);
+          var contractPaid = project.contractPaid;
+          var qualityScore = project.qualityScore;
+          if (project.delegated && project.contractTotal > 0) {
+            final payablePercent = advanced.progress >= 75 ? 100 :
+                advanced.progress >= 50 ? 80 :
+                advanced.progress >= 25 ? 60 : 30;
+            final cumulativeDue = (project.contractTotal * payablePercent + 99) ~/ 100;
+            final installment = cumulativeDue - contractPaid;
+            if (installment > 0) {
+              final paymentRegion = regionById(project.regionId);
+              if (paymentRegion.treasury < installment) {
+                throw StateError('委托工程达到付款节点，但地区财政不足，工程暂停且本次事务回滚');
+              }
+              replaceRegion(paymentRegion.copyWith(treasury: paymentRegion.treasury - installment));
+              contractPaid += installment;
+            }
+            final requirements = _construction.quote(project.type).minimumSkills;
+            final requiredTotal = requirements.values.fold<int>(0, (sum, value) => sum + value);
+            final actualTotal = requirements.keys.fold<int>(0, (sum, skill) =>
+                sum + (project.contractorSkills[skill.name] ?? 0));
+            qualityScore = (70 + (actualTotal - requiredTotal) * 30 ~/
+                (requiredTotal <= 0 ? 1 : requiredTotal)).clamp(70, 100).toInt();
+          }
+          replaceProject(advanced.copyWith(contractPaid: contractPaid, qualityScore: qualityScore));
           for (final worker in assignedWorkers) {
             final index = people.indexWhere((person) => person.id == worker.id);
             people[index] = worker.copyWith(
@@ -911,6 +934,12 @@ class WorldTransactionEngine {
           if (project.regionId != intent.regionId) throw StateError('验收人员不在工程所属地区');
           if (crew.isEmpty || crew.any((person) => !person.active || person.energy < 1)) {
             throw StateError('竣工验收需要精力充足的现场验收人员');
+          }
+          if (project.delegated && project.contractTotal > project.contractPaid) {
+            throw StateError('委托工程尚有未支付合同节点款，不能竣工验收');
+          }
+          if (project.delegated && project.qualityScore < 70) {
+            throw StateError('委托工程质量低于合同最低标准，进入整改与赔偿流程');
           }
           final commissioned = _construction.commission(project, inspectorSkills: crewSkills);
           buildings.add(commissioned);
