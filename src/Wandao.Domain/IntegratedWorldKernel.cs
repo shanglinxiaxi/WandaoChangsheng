@@ -35,6 +35,7 @@ public sealed class IntegratedWorldKernel
     public IntegratedWorldState State => _coordinator.State;
     public long Revision => _coordinator.Revision;
     public IReadOnlyList<WorldEvent> EventLog => _coordinator.EventLog;
+    public WorldKernelSnapshot<IntegratedWorldState> ReadSnapshot() => _coordinator.ReadSnapshot();
     public IReadOnlyList<IWorldTickPhase<IntegratedWorldState>> TickPhases { get; }
 
     /// <summary>
@@ -48,11 +49,12 @@ public sealed class IntegratedWorldKernel
         IReadOnlyList<DomainWorldIntent> intents)
     {
         ArgumentNullException.ThrowIfNull(intents);
+        var snapshot = ReadSnapshot();
         if (intents.Count == 0)
-            return new(false, "transaction_has_no_intents", State, Revision, []);
+            return new(false, "transaction_has_no_intents", snapshot.State, snapshot.Revision, []);
         if (intents.Any(x => string.IsNullOrWhiteSpace(x.Id)) ||
             intents.Select(x => x.Id).Distinct(StringComparer.Ordinal).Count() != intents.Count)
-            return new(false, "invalid_or_duplicate_intent_id", State, Revision, []);
+            return new(false, "invalid_or_duplicate_intent_id", snapshot.State, snapshot.Revision, []);
 
         return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
         {
@@ -75,21 +77,22 @@ public sealed class IntegratedWorldKernel
         long expectedRevision,
         WorldDay targetDay)
     {
-        if (targetDay.Value != State.Society.Day + 1)
-            return new(false, "world_day_not_next:" + State.Society.Day, State, Revision, []);
+        var snapshot = ReadSnapshot();
+        if (targetDay.Value != snapshot.State.Society.Day + 1)
+            return new(false, "world_day_not_next:" + snapshot.State.Society.Day, snapshot.State, snapshot.Revision, []);
         var registeredIds = TickPhases.Select(x => x.PhaseId).ToHashSet(StringComparer.Ordinal);
         var missing = RequiredTickPhaseIds.Except(registeredIds, StringComparer.Ordinal).ToArray();
         var unsupported = registeredIds.Except(RequiredTickPhaseIds, StringComparer.Ordinal).ToArray();
         if (missing.Length > 0 || unsupported.Length > 0)
             return new(false,
                 "world_tick_phase_registration_invalid:missing=" + string.Join(",", missing) +
-                ";unsupported=" + string.Join(",", unsupported), State, Revision, []);
+                ";unsupported=" + string.Join(",", unsupported), snapshot.State, snapshot.Revision, []);
         for (var index = 0; index < RequiredTickPhaseIds.Count; index++)
         {
             var phase = TickPhases.Single(x => x.PhaseId == RequiredTickPhaseIds[index]);
             if (phase.Order != index ||
                 (index > 0 && !(phase.DependsOn ?? []).Contains(RequiredTickPhaseIds[index - 1], StringComparer.Ordinal)))
-                return new(false, "world_tick_stage_order_invalid:" + phase.PhaseId, State, Revision, []);
+                return new(false, "world_tick_stage_order_invalid:" + phase.PhaseId, snapshot.State, snapshot.Revision, []);
         }
 
         var context = new WorldTickContext(tickId, targetDay, expectedRevision);
