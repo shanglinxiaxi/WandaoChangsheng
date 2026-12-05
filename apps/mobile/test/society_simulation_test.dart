@@ -1,0 +1,130 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:wandao_changsheng/domain/core_game_repository.dart';
+import 'package:wandao_changsheng/domain/game_database.dart';
+import 'package:wandao_changsheng/domain/society_simulation.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late GameDatabase database;
+  late CoreGameRepository repository;
+  setUpAll(() { sqfliteFfiInit(); databaseFactory = databaseFactoryFfi; });
+  setUp(() {
+    database = GameDatabase(testPath: inMemoryDatabasePath);
+    repository = CoreGameRepository(database: database);
+  });
+  tearDown(() async => database.closeForTests());
+
+  test('distinct social roles cooperate across harvest storage transport and trade', () {
+    const state = SocietyWorldState(day: 90,
+      people: [
+        SocietyPerson(id:'f',name:'农户甲',role:SocietyRole.farmer,skill:3),
+        SocietyPerson(id:'c',name:'运输队甲',role:SocietyRole.carrier),
+        SocietyPerson(id:'m',name:'商人甲',role:SocietyRole.merchant),
+      ],
+      households:[SocietyHousehold(id:'h',regionId:'a',grain:10,farmland:3)],
+      regions:[
+        SocietyRegion(id:'a',name:'上游',warehouse:0,capacity:100,transportCost:1),
+        SocietyRegion(id:'b',name:'下游',warehouse:0,capacity:100,market:0,price:12),
+      ],
+      tasks:[
+        SocietyTask(id:'01-harvest',action:SocietyAction.harvest,actorIds:['f'],
+          regionId:'a',householdId:'h'),
+        SocietyTask(id:'02-store',action:SocietyAction.store,actorIds:['f'],
+          regionId:'a',householdId:'h'),
+        SocietyTask(id:'03-transport',action:SocietyAction.transport,actorIds:['c'],
+          regionId:'a',targetRegionId:'b',amount:20),
+        SocietyTask(id:'04-trade',action:SocietyAction.trade,actorIds:['m'],
+          regionId:'b',amount:10),
+      ]);
+    final result=const SocietySimulationEngine().settleDay(state);
+    final downstream=result.state.regions.firstWhere((r)=>r.id=='b');
+    expect(downstream.market,0);
+    expect(downstream.treasury,greaterThan(100));
+    expect(result.state.day,91);
+    expect(result.state.people.every((p)=>p.experience==1),isTrue);
+    expect(result.summaries.length,4);
+  });
+
+  test('household rations reduce stocks and persistent shortage harms population', () {
+    const state=SocietyWorldState(day:10,
+      households:[SocietyHousehold(id:'poor',regionId:'r',population:9,grain:0)],
+      regions:[SocietyRegion(id:'r',name:'河谷',warehouse:0)]);
+    final next=const SocietySimulationEngine().settleDay(state).state;
+    expect(next.households.single.population,6);
+    expect(next.households.single.grain,0);
+  });
+
+  test('season and weather are deterministic and affect harvest yield', () {
+    const engine=SocietySimulationEngine();
+    const person=SocietyPerson(id:'f',name:'农户',role:SocietyRole.farmer,skill:2);
+    const home=SocietyHousehold(id:'h',regionId:'r',grain:100,farmland:2);
+    SocietyWorldState make(int seed)=>SocietyWorldState(day:90,weatherSeed:seed,
+      people:[person],households:[home],regions:[SocietyRegion(id:'r',name:'河谷')],
+      tasks:[const SocietyTask(id:'harvest',action:SocietyAction.harvest,
+        actorIds:['f'],regionId:'r',householdId:'h')]);
+    final a=engine.settleDay(make(17)).state.households.single.grain;
+    final b=engine.settleDay(make(18)).state.households.single.grain;
+    expect(a,greaterThan(100));
+    expect(b,greaterThan(100));
+    expect(engine.settleDay(make(17)).state.households.single.grain,a);
+  });
+
+  test('tax ledger formula reflects land area tax rate and administration cost', () {
+    const state=SocietyWorldState(day:100,
+      people:[SocietyPerson(id:'o',name:'吏员',role:SocietyRole.official)],
+      households:[SocietyHousehold(id:'h',regionId:'r',grain:50,farmland:10,taxRate:20)],
+      regions:[SocietyRegion(id:'r',name:'河谷',warehouse:0,capacity:100)],
+      taxCost:3,
+      tasks:[SocietyTask(id:'tax',action:SocietyAction.assessTax,actorIds:['o'],
+        regionId:'r',householdId:'h')]);
+    final next=const SocietySimulationEngine().settleDay(state).state;
+    expect(next.regions.single.warehouse,15);
+    expect(next.regions.single.treasury,105);
+    expect(next.households.single.grain,30);
+  });
+
+  test('multi-person task shares experience and levels up with repeated work', () {
+    const state=SocietyWorldState(day:90,
+      people:[
+        SocietyPerson(id:'f1',name:'农户甲',role:SocietyRole.farmer,experience:9),
+        SocietyPerson(id:'f2',name:'农户乙',role:SocietyRole.farmer),
+      ],
+      households:[SocietyHousehold(id:'h',regionId:'r',farmland:2)],
+      regions:[SocietyRegion(id:'r',name:'河谷')],
+      tasks:[SocietyTask(id:'team',action:SocietyAction.harvest,
+        actorIds:['f1','f2'],regionId:'r',householdId:'h')]);
+    final next=const SocietySimulationEngine().settleDay(state).state;
+    final lead=next.people.firstWhere((p)=>p.id=='f1');
+    expect(lead.experience,10);
+    expect(lead.level,2);
+    expect(lead.skill,2);
+    expect(next.people.firstWhere((p)=>p.id=='f2').experience,1);
+  });
+
+  test('daily settlement is atomic and idempotent; schema v6 exists', () async {
+    const initial=SocietyWorldState(day:90,
+      households:[SocietyHousehold(id:'h',regionId:'r')],
+      regions:[SocietyRegion(id:'r',name:'河谷')]);
+    final first=await repository.settleSocietyDay(
+      settlementId:'day-90',initialState:initial);
+    final replay=await repository.settleSocietyDay(
+      settlementId:'day-90',initialState:initial);
+    expect(replay.state.toJson(),first.state.toJson());
+    expect((await repository.loadSocietyWorldState()).day,91);
+    final db=await database.database;
+    expect(await db.getVersion(),6);
+    final tables=await db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'");
+    expect(tables.map((r)=>r['name']),containsAll(['society_world_state','society_day_receipts']));
+  });
+
+  test('state JSON round trip preserves actors, land books, regions and tasks', () {
+    const state=SocietyWorldState(
+      people:[SocietyPerson(id:'m',name:'商人',role:SocietyRole.merchant)],
+      households:[SocietyHousehold(id:'h',regionId:'r',farmland:7,taxRate:15)],
+      regions:[SocietyRegion(id:'r',name:'河谷',price:13)],
+      tasks:[SocietyTask(id:'t',action:SocietyAction.trade,actorIds:['m'],regionId:'r')]);
+    final decoded=SocietyWorldState.fromJson(state.toJson());
+    expect(decoded.toJson(),state.toJson());
+  });
+}
