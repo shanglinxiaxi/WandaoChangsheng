@@ -644,7 +644,7 @@ void main() {
         SocietyRegion(id: 'harbor', name: '东港'),
       ],
       tasks: [
-        SocietyTask(id: 'move', action: SocietyAction.migrate, actorIds: ['o'], regionId: 'river', householdId: 'a', targetRegionId: 'harbor', routeDistance: 1),
+        SocietyTask(id: 'move', action: SocietyAction.migrate, actorIds: ['o'], regionId: 'river', householdId: 'a', targetRegionId: 'harbor', routeCost: 1),
         SocietyTask(id: 'split', action: SocietyAction.splitHousehold, actorIds: ['o'], regionId: 'harbor', householdId: 'a', amount: 3, priority: 1),
         SocietyTask(id: 'land', action: SocietyAction.transferLand, actorIds: ['o'], regionId: 'harbor', householdId: 'a', targetRegionId: 'b', amount: 2, priority: 2),
       ]);
