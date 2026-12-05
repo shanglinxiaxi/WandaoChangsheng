@@ -46,7 +46,8 @@ class GameDatabase {
       onUpgrade: (database, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createCoreTables(database);
         if (oldVersion < 3) await _createWorldTables(database);
-        if (oldVersion < 4) await _createSimulationTables(database);\n        if (oldVersion < 5) await _upgradeActorLedger(database);
+        if (oldVersion < 4) await _createSimulationTables(database);
+        if (oldVersion < 5) await _upgradeActorLedger(database);
       },
     );
     _database = db;
@@ -74,11 +75,13 @@ class GameDatabase {
       result_payload TEXT NOT NULL, created_at TEXT NOT NULL)''');
     await database.execute('''CREATE TABLE IF NOT EXISTS world_resource_ledger(
       id INTEGER PRIMARY KEY AUTOINCREMENT, world_id TEXT NOT NULL,
-      action_id TEXT NOT NULL, actor_id TEXT NOT NULL DEFAULT 'system',\n      resource TEXT NOT NULL, delta INTEGER NOT NULL,
+      action_id TEXT NOT NULL, actor_id TEXT NOT NULL DEFAULT 'system',
+      resource TEXT NOT NULL, delta INTEGER NOT NULL,
       day INTEGER NOT NULL, created_at TEXT NOT NULL,
       UNIQUE(action_id, resource))''');
     await database.execute('''CREATE TABLE IF NOT EXISTS world_events(
-      id TEXT PRIMARY KEY, world_id TEXT NOT NULL, action_id TEXT NOT NULL,\n      actor_id TEXT NOT NULL DEFAULT 'system',
+      id TEXT PRIMARY KEY, world_id TEXT NOT NULL, action_id TEXT NOT NULL,
+      actor_id TEXT NOT NULL DEFAULT 'system',
       day INTEGER NOT NULL, event_type TEXT NOT NULL, payload TEXT NOT NULL,
       created_at TEXT NOT NULL, UNIQUE(world_id, action_id))''');
   }
