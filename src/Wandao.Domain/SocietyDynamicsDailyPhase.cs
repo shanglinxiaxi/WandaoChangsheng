@@ -714,11 +714,11 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
     }
 
     private static int BestSkill(Person person) =>
-        Enum.GetValues<SocietySkill>().Select(person.SkillRank).DefaultIfEmpty(0).Max();
+        EnumCompatibility.GetValues<SocietySkill>().Select(person.SkillRank).DefaultIfEmpty(0).Max();
 
     private static SocietySkill PrimarySkill(Person person)
     {
-        var strongest = Enum.GetValues<SocietySkill>()
+        var strongest = EnumCompatibility.GetValues<SocietySkill>()
             .Select(skill => (Skill: skill, Rank: person.SkillRank(skill)))
             .OrderByDescending(item => item.Rank)
             .ThenBy(item => item.Skill)
