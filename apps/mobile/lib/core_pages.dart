@@ -1,6 +1,8 @@
 // This page uses explicit concatenation to keep the simple UI strings readable.
 // ignore_for_file: prefer_interpolation_to_compose_strings
 import 'package:flutter/material.dart';
+import 'cultivation_page.dart';
+import 'domain/progression_names.dart';
 import 'domain/character.dart';
 import 'domain/core_game_repository.dart';
 import 'domain/faction.dart';
@@ -13,6 +15,7 @@ class CharacterPage extends StatefulWidget {
 class _CharacterPageState extends State<CharacterPage> {
   final repo = CoreGameRepository();
   PlayerCharacter? player;
+  int worldDay = 1;
   bool loading = true;
   bool busy = false;
   String message = '角色数据保存在本机。';
@@ -20,9 +23,11 @@ class _CharacterPageState extends State<CharacterPage> {
   void initState() { super.initState(); _load(); }
   Future<void> _load() async {
     try {
-      final all = await repo.loadCharacters();
+      final results = await Future.wait([repo.loadCharacters(), repo.loadIntegratedWorldState()]);
+      final all = results[0] as List<PlayerCharacter>;
+      final world = results[1] as IntegratedWorldState;
       if (!mounted) return;
-      setState(() { player = all.isEmpty ? null : all.first; loading = false; });
+      setState(() { player = all.isEmpty ? null : all.first; worldDay = world.society.day; loading = false; });
     } catch (e) { if (mounted) setState(() { loading = false; message = '读取失败：' + e.toString(); }); }
   }
   Future<void> _create() async {
@@ -76,28 +81,11 @@ class _CharacterPageState extends State<CharacterPage> {
       if (mounted) setState(() => busy = false);
     }
   }
-  Future<void> _train() async {
-    final p = player;
-    if (p == null || busy) return;
-    setState(() => busy = true);
-    try {
-      final next = p.gainExperience(25);
-      await repo.saveCharacter(next);
-      if (mounted) {
-        setState(() {
-          player = next;
-          message = next.level > p.level
-              ? '突破成功，获得 5 点属性点。'
-              : '修行完成，获得 25 点修为。';
-        });
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() => message = '修行结果未能保存，角色数据未更新：$error');
-      }
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
+  Future<void> _openCultivation() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const CultivationPage()),
+    );
+    await _load();
   }
   Future<void> _allocate(String key, String label) async {
     final p = player;
@@ -127,7 +115,7 @@ class _CharacterPageState extends State<CharacterPage> {
       if (p == null) ...[const Text('天地初开，你尚未留下姓名。创建角色，开始修行。'), const SizedBox(height: 12), FilledButton(onPressed: busy ? null : _create, child: const Text('创建角色'))]
       else ...[
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(p.name, style: Theme.of(context).textTheme.headlineSmall), Text(p.realm + ' · ' + p.title),
+          Text(p.name, style: Theme.of(context).textTheme.headlineSmall), Text(p.realm + ' · ' + p.title + ' · ' + p.ageAtWorldDay(worldDay).toString() + '岁'),
           Text('等级 ' + p.level.toString() + '   修为 ' + p.experience.toString() + '/' + p.experienceToNextLevel.toString()),
           const SizedBox(height: 8), LinearProgressIndicator(value: p.experience / p.experienceToNextLevel),
           Text('可分配属性点：' + p.unspentAttributePoints.toString())
@@ -137,7 +125,7 @@ class _CharacterPageState extends State<CharacterPage> {
         _attr('攻击', 'attack', p.baseAttributes.attack, p), _attr('防御', 'defense', p.baseAttributes.defense, p),
         _attr('速度', 'speed', p.baseAttributes.speed, p), _attr('悟性', 'comprehension', p.baseAttributes.comprehension, p),
         _attr('根骨', 'constitution', p.baseAttributes.constitution, p),
-        FilledButton.icon(onPressed: busy ? null : _train, icon: const Icon(Icons.self_improvement), label: const Text('静心修行 · 获得 25 修为'))
+        FilledButton.icon(onPressed: busy ? null : _openCultivation, icon: const Icon(Icons.self_improvement), label: const Text('进入修行洞府 · 吐纳与功法'))
       ],
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(message)))
     ]));
