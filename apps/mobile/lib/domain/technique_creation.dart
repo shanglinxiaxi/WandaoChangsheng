@@ -1,3 +1,5 @@
+import 'cultivation_system.dart';
+
 enum TechniqueDirection { qi, body, attack, defense, movement, spirit }
 
 extension TechniqueDirectionLabel on TechniqueDirection {
