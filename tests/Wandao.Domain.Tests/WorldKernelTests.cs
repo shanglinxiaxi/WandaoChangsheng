@@ -131,7 +131,7 @@ public sealed class WorldKernelTests
         var first = Task.Run(() => kernel.CommitSnapshot("parallel-a", 0, new WorldDay(1),
             state => (state with { Balance = state.Balance + 1 }, (IReadOnlyList<WorldEvent>)[])));
         var second = Task.Run(() => kernel.CommitSnapshot("parallel-b", 0, new WorldDay(1),
-            state => state with { Balance = state.Balance + 1 }));
+            state => (state with { Balance = state.Balance + 1 }, (IReadOnlyList<WorldEvent>)[])));
 
         var results = await Task.WhenAll(first, second);
 
