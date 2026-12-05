@@ -1167,10 +1167,16 @@ class WorldTransactionEngine {
       case SocietySkill.agriculture:
       case SocietySkill.commerce:
       case SocietySkill.governance:
-      case SocietySkill.medicine:
+      case SocietySkill.anatomy:
+      case SocietySkill.physiology:
+      case SocietySkill.publicHealth:
       case SocietySkill.tactics:
+        return building == SocietyBuildingType.academy;
+      case SocietySkill.medicine:
+      case SocietySkill.herbalism:
+      case SocietySkill.acupuncture:
         return building == SocietyBuildingType.academy ||
-            (skill == SocietySkill.medicine && building == SocietyBuildingType.infirmary);
+            building == SocietyBuildingType.infirmary;
       case SocietySkill.construction:
       case SocietySkill.craftsmanship:
       case SocietySkill.engineering:
@@ -1248,20 +1254,33 @@ class WorldTransactionEngine {
           building.regionId == home.regionId &&
           building.type == SocietyBuildingType.infirmary &&
           building.condition >= 40);
-      final medicineSkill = state.society.people
-          .where((person) => person.regionId == home.regionId && person.active)
-          .fold<int>(0, (sum, person) => sum + person.skillRank(SocietySkill.medicine));
+      final regionalMedicalStaff = state.society.people
+          .where((person) => person.regionId == home.regionId && person.active);
+      final medicineSkill = regionalMedicalStaff.fold<int>(
+        0,
+        (sum, person) => sum +
+            person.skillRank(SocietySkill.medicine) +
+            person.skillRank(SocietySkill.herbalism) +
+            person.skillRank(SocietySkill.acupuncture),
+      );
+      final publicHealthSkill = regionalMedicalStaff.fold<int>(
+        0,
+        (sum, person) => sum +
+            person.skillRank(SocietySkill.publicHealth) +
+            person.skillRank(SocietySkill.anatomy) +
+            person.skillRank(SocietySkill.physiology),
+      );
       final nutrition = home.population <= 0
           ? 100
           : (home.grain * 100 ~/ (home.population * 5)).clamp(0, 100).toInt();
-      final sanitation = (old.sanitation + (hasClinic ? 1 : 0) -
+      final sanitation = (old.sanitation + (hasClinic ? 1 + publicHealthSkill ~/ 20 : 0) -
           (nutrition < 25 ? 1 : 0)).clamp(0, 100).toInt();
       final regionalExposure = (regionalDiseaseMean[home.regionId] ?? 0) >= 70 && sanitation < 60 ? 1 : 0;
       var disease = old.diseaseBurden +
           (sanitation < 40 ? 2 : 0) +
           (nutrition < 35 ? 2 : 0) +
           regionalExposure -
-          (hasClinic ? 2 + medicineSkill ~/ 10 : 1);
+          (hasClinic ? 2 + medicineSkill ~/ 10 + publicHealthSkill ~/ 15 : 1);
       disease = disease.clamp(0, 100).toInt();
       if (disease >= 80 && home.population > 0) {
         final deaths = (home.population ~/ 1000).clamp(1, home.population).toInt();
