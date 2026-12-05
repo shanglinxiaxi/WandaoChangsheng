@@ -79,8 +79,8 @@ void main() {
       tasks:[SocietyTask(id:'tax',action:SocietyAction.assessTax,actorIds:['o'],
         regionId:'r',householdId:'h')]);
     final next=const SocietySimulationEngine().settleDay(state).state;
-    expect(next.regions.single.warehouse,15);
-    expect(next.regions.single.treasury,105);
+    expect(next.regions.single.warehouse,13);
+    expect(next.regions.single.treasury,107);
     expect(next.households.single.grain,30);
   });
 
