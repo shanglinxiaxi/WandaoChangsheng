@@ -75,6 +75,29 @@ class SocietyConstructionProject {
         contractorSkills: contractorSkills,
         materialsCommitted: materialsCommitted ?? this.materialsCommitted,
       );
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'regionId': regionId,
+        'type': type.name,
+        'progress': progress,
+        'delegated': delegated,
+        'contractorSkills': contractorSkills,
+        'materialsCommitted': materialsCommitted,
+      };
+
+  factory SocietyConstructionProject.fromJson(Map<String, dynamic> json) =>
+      SocietyConstructionProject(
+        id: json['id'] as String,
+        regionId: json['regionId'] as String,
+        type: SocietyBuildingType.values.byName(json['type'] as String),
+        progress: json['progress'] as int? ?? 0,
+        delegated: json['delegated'] as bool? ?? false,
+        contractorSkills: Map<String, int>.from(
+          json['contractorSkills'] as Map? ?? const <String, int>{},
+        ),
+        materialsCommitted: json['materialsCommitted'] as bool? ?? false,
+      );
 }
 
 class SocietyConstructionContext {
