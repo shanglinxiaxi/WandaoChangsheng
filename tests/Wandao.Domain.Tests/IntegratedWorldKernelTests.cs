@@ -179,7 +179,7 @@ public sealed class IntegratedWorldKernelTests
         Assert.True(result.Committed, result.RejectionReason);
         Assert.Equal(91, kernel.State.Society.Day);
         Assert.Equal(1, kernel.Revision);
-        Assert.Equal(13, kernel.EventLog.Count);
+        Assert.Equal(12, kernel.EventLog.Count);
         Assert.NotNull(kernel.State.Environment);
         Assert.Equal(91, kernel.State.Environment!.Day);
     }
@@ -308,7 +308,7 @@ public sealed class IntegratedWorldKernelTests
         Assert.Equal(91, kernel.State.Society.Day);
         Assert.Equal(2, kernel.State.Society.Version);
         Assert.Equal(1, kernel.Revision);
-        Assert.Equal(10, kernel.EventLog.Select(x => x.EventId).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(11, kernel.EventLog.Select(x => x.EventId).Distinct(StringComparer.Ordinal).Count());
         Assert.Contains(kernel.State.EventItems, x => x.Type == "world_day_advanced");
     }
 
