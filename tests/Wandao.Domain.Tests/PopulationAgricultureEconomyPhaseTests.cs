@@ -152,6 +152,7 @@ public sealed class PopulationAgricultureEconomyPhaseTests
                 "construction" => new ConstructionDailyPhase(),
                 "governance" => new GovernanceDailyPhase(),
                 "cultivation" => new CultivationDailyPhase(),
+                "society" => new SocietyDynamicsDailyPhase(),
                 "tasks" => new TaskDailyPhase(),
                 _ => new NoOpPhase(id, index)
             })).ToArray();
