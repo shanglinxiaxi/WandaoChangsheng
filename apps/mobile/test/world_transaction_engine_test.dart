@@ -176,6 +176,56 @@ void main() {
     expect(initial.projects, isEmpty);
   });
 
+  test('task scheduling and manual skill allocation are world transaction intents', () {
+    const initial = IntegratedWorldState(
+      society: SocietyWorldState(
+        people: [
+          SocietyPerson(id: 'p1', name: '工匠', role: SocietyRole.official),
+          SocietyPerson(id: 'p2', name: '学徒', role: SocietyRole.farmer),
+        ],
+        regions: [SocietyRegion(id: 'river', name: '河谷')],
+      ),
+    );
+    final allocated = engine.execute(
+      initial: initial,
+      transactionId: 'allocate-skill',
+      advanceDay: false,
+      intents: const [
+        WorldIntent(
+          id: 'allocate-p1',
+          type: WorldIntentType.allocatePersonSkills,
+          regionId: 'river',
+          actorIds: ['p1'],
+          personId: 'p1',
+          skillAllocation: {'construction': 3, 'governance': 2},
+        ),
+      ],
+    ).state;
+    expect(allocated.society.people.first.skillRank(SocietySkill.construction), 3);
+
+    final scheduled = engine.execute(
+      initial: allocated,
+      transactionId: 'schedule-task',
+      advanceDay: false,
+      intents: const [
+        WorldIntent(
+          id: 'schedule-training',
+          type: WorldIntentType.scheduleSocietyTask,
+          regionId: 'river',
+          actorIds: ['p1', 'p2'],
+          societyTask: SocietyTask(
+            id: 'training-1',
+            action: SocietyAction.trainSkill,
+            actorIds: ['p1', 'p2'],
+            regionId: 'river',
+            trainingSkill: SocietySkill.construction,
+          ),
+        ),
+      ],
+    ).state;
+    expect(scheduled.society.tasks.single.id, 'training-1');
+  });
+
   test('training is deferred until a suitable academy or workshop exists', () {
     final mentor = const SocietyPerson(
       id: 'mentor', name: '导师', role: SocietyRole.official,
