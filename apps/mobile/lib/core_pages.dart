@@ -141,23 +141,36 @@ class FactionPage extends StatefulWidget {
   @override
   State<FactionPage> createState() => _FactionPageState();
 }
+
 class _FactionPageState extends State<FactionPage> {
   final repo = CoreGameRepository();
+  final names = const ProgressionNames();
   PlayerCharacter? player;
   Faction? faction;
+  List<PlayerCharacter> characters = const [];
   bool loading = true;
   bool busy = false;
-  String message = '势力不是主线必选项。玩家可以独行，也可以建立自己的组织。';
+  String message = '势力将由人物、成员、资源、声望和世界事件共同发展。';
+
   @override
   void initState() { super.initState(); _load(); }
+
   Future<void> _load() async {
     try {
       final all = await repo.loadCharacters();
       final p = all.isEmpty ? null : all.first;
       final f = p?.factionId == null ? null : await repo.loadFaction(p!.factionId!);
-      if (mounted) setState(() { player = p; faction = f; loading = false; });
-    } catch (e) { if (mounted) setState(() { loading = false; message = '读取失败：' + e.toString(); }); }
+      if (mounted) setState(() {
+        player = p;
+        faction = f;
+        characters = all;
+        loading = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { loading = false; message = '读取失败：$e'; });
+    }
   }
+
   Future<void> _found() async {
     if (busy) return;
     final character = player;
@@ -169,7 +182,6 @@ class _FactionPageState extends State<FactionPage> {
       setState(() => message = '当前人物已有势力归属。');
       return;
     }
-
     setState(() => busy = true);
     final controller = TextEditingController();
     try {
@@ -180,27 +192,20 @@ class _FactionPageState extends State<FactionPage> {
           content: TextField(
             controller: controller,
             maxLength: 16,
-            decoration: const InputDecoration(labelText: '势力名称'),
+            autofocus: true,
+            decoration: const InputDecoration(labelText: '自定义势力名称'),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(
-                dialogContext,
-                controller.text.trim(),
-              ),
-              child: const Text('建立'),
-            ),
+            TextButton(onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+              child: const Text('建立')),
           ],
         ),
       );
       if (name == null || name.isEmpty) return;
-
-      final id = 'faction-' + DateTime.now().microsecondsSinceEpoch.toString();
-      final faction = Faction(
+      final id = 'faction-${DateTime.now().microsecondsSinceEpoch}';
+      final created = Faction(
         id: id,
         name: name,
         type: FactionType.sect,
@@ -211,50 +216,245 @@ class _FactionPageState extends State<FactionPage> {
           ),
         },
       );
-      final updatedCharacter = character.copyWith(factionId: id);
-      await repo.createFactionForCharacter(faction, character);
+      await repo.createFactionForCharacter(created, character);
       if (mounted) {
         setState(() {
-          this.faction = faction;
-          player = updatedCharacter;
-          message = '势力建立成功，你已成为首任领袖。';
+          faction = created;
+          player = character.copyWith(factionId: id);
+          message = '势力已建立，人物已进入势力并担任首任宗主。';
         });
       }
     } catch (error) {
-      if (mounted) {
-        setState(() => message = '势力未建立，人物归属未改变：$error');
-      }
+      if (mounted) setState(() => message = '势力未建立，人物归属未改变：$error');
     } finally {
       controller.dispose();
       if (mounted) setState(() => busy = false);
     }
   }
+
+  Future<void> _rename() async {
+    final current = faction;
+    if (current == null || busy) return;
+    final controller = TextEditingController(text: current.name);
+    try {
+      final name = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('修改势力名称'),
+          content: TextField(controller: controller, maxLength: 16,
+            decoration: const InputDecoration(labelText: '势力名称')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+              child: const Text('保存名称')),
+          ],
+        ),
+      );
+      if (name == null || name.isEmpty || name == current.name) return;
+      setState(() => busy = true);
+      final updated = current.copyWith(name: name);
+      await repo.saveFaction(updated);
+      if (mounted) setState(() { faction = updated; message = '势力名称已更新。'; });
+    } catch (error) {
+      if (mounted) setState(() => message = '名称修改失败：$error');
+    } finally {
+      controller.dispose();
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  String _typeName(FactionType type) => switch (type) {
+    FactionType.sect => '宗门',
+    FactionType.clan => '家族',
+    FactionType.nation => '王朝',
+    FactionType.guild => '商会',
+    FactionType.alliance => '联盟',
+    FactionType.civilization => '文明',
+  };
+
+  String _rankName(FactionRank rank) {
+    if (rank == FactionRank.leader) {
+      return switch (faction?.type ?? FactionType.sect) {
+        FactionType.sect => '宗主',
+        FactionType.clan => '族长',
+        FactionType.nation => '君主',
+        FactionType.guild => '会长',
+        FactionType.alliance => '盟主',
+        FactionType.civilization => '共主',
+      };
+    }
+    return switch (rank) {
+      FactionRank.member => '弟子',
+      FactionRank.elite => '精英',
+      FactionRank.elder => '长老',
+      FactionRank.leader => '首领',
+    };
+  }
+
+  String _characterName(String id) {
+    for (final item in characters) {
+      if (item.id == id) return item.name;
+    }
+    return '待载入人物';
+  }
+
+  String _resourceName(String id) => switch (id) {
+    'spirit_stone' => '灵石',
+    'grain' => '粮食',
+    'wood' => '木材',
+    'stone' => '石材',
+    'herbs' => '灵草',
+    _ => id,
+  };
+
   @override
   Widget build(BuildContext context) {
     final f = faction;
-    return Scaffold(appBar: AppBar(title: const Text('势力 · 万道同盟')), body: loading ? const Center(child: CircularProgressIndicator()) : ListView(padding: const EdgeInsets.all(16), children: [
-      if (player == null) const Card(child: ListTile(title: Text('尚无人物'), subtitle: Text('先创建人物，再建立势力。')))
-      else if (f == null && player!.factionId != null)
-        const Card(child: ListTile(
-          leading: Icon(Icons.warning_amber_rounded),
-          title: Text('势力存档不完整'),
-          subtitle: Text('人物记录了势力归属，但对应势力档案不存在。为避免重复建派或覆盖数据，已暂时锁定建派操作。'),
-        ))
-      else if (f == null) ...[
-        const Card(child: ListTile(title: Text('独行阶段'), subtitle: Text('不加入势力也可以继续修行与探索。'))),
-        FilledButton(onPressed: busy ? null : _found, child: const Text('建立自己的势力'))
-      ]
-      else ...[
-        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(f.name, style: Theme.of(context).textTheme.headlineSmall), Text('等级 ' + f.level.toString() + ' · 声望 ' + f.reputation.toString()),
-          Text('成员 ' + f.members.length.toString() + ' · 领袖 ' + f.leaderId),
-          ...f.resources.entries.map((e) => Text(e.key + '：' + e.value.toString())),
-          Text('个人贡献：' + (f.members[player!.id]?.contribution ?? 0).toString()),
-          const SizedBox(height: 8),
-          const Text('当前版本尚未接入真实任务与资源捐献，暂不提供虚构的贡献或资源领取操作。', style: TextStyle(color: Colors.white60))
-        ]))),
-      ],
-      Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(message)))
-    ]));
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('万道同盟 · 势力中枢'),
+        actions: [
+          if (f != null)
+            IconButton(
+              tooltip: '修改势力名称',
+              onPressed: busy ? null : _rename,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+        ],
+      ),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (player == null)
+                  _panel(const ListTile(
+                    title: Text('尚无修行者'),
+                    subtitle: Text('先创建人物，再建立或加入势力。'),
+                  ))
+                else if (f == null && player!.factionId != null)
+                  _panel(const ListTile(
+                    leading: Icon(Icons.warning_amber_rounded),
+                    title: Text('势力存档不完整'),
+                    subtitle: Text('人物记录了势力归属，但势力档案不存在。为保护存档，暂不允许重复建派。'),
+                  ))
+                else if (f == null) ...[
+                  _banner('独行之路', '尚未加入任何势力。可以继续独行，也可以创建自己的组织。'),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: busy ? null : _found,
+                    icon: const Icon(Icons.account_balance_outlined),
+                    label: const Text('创建自己的势力'),
+                  ),
+                ] else ...[
+                  _factionBanner(f),
+                  const SizedBox(height: 12),
+                  _section('势力总览'),
+                  _panel(Column(children: [
+                    _infoRow('组织类型', _typeName(f.type)),
+                    _infoRow('势力等级', '${f.level} · ${names.factionGrade((f.level - 1).clamp(0, 6))}'),
+                    _infoRow('当前声望', f.reputation.toString()),
+                    _infoRow('成员人数', f.members.length.toString()),
+                    _infoRow('建立纪日', f.foundedAtDay.toString()),
+                    _infoRow('首领', _characterName(f.leaderId) + ' · ' + _rankName(FactionRank.leader)),
+                  ])),
+                  const SizedBox(height: 12),
+                  _section('成员名册'),
+                  _panel(Column(children: f.members.values.toList()
+                    ..sort((a, b) => b.rank.index.compareTo(a.rank.index))
+                    .map((member) => ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: CircleAvatar(
+                        backgroundColor: const Color(0xFF806A42),
+                        child: Text(_characterName(member.characterId).characters.first),
+                      ),
+                      title: Text(_characterName(member.characterId)),
+                      subtitle: Text('${_rankName(member.rank)} · 贡献 ${member.contribution}'),
+                      trailing: Text(member.rank == FactionRank.leader ? '掌印' : '成员',
+                        style: const TextStyle(color: Color(0xFFD7BD88))),
+                    )).toList())),
+                  const SizedBox(height: 12),
+                  _section('势力库房'),
+                  _panel(f.resources.isEmpty
+                    ? const Text('库房暂时没有资源。后续将接入交易、任务、捐献与生产的真实入账。')
+                    : Column(children: f.resources.entries.map((entry) =>
+                        _infoRow(_resourceName(entry.key), entry.value.toString())).toList())),
+                  const SizedBox(height: 12),
+                  _section('组织管理'),
+                  _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('当前可查看组织身份、成员、声望和库房。职位晋升、弟子招募、部门分工、领地经营、外交与势力战争将分别接入真实规则，不使用虚构按钮。'),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: busy ? null : _rename,
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('自定义势力名称'),
+                    ),
+                  ])),
+                ],
+                const SizedBox(height: 12),
+                _panel(Text(message, style: const TextStyle(height: 1.5))),
+              ],
+            ),
+    );
   }
+
+  Widget _factionBanner(Faction f) => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(20),
+      gradient: const LinearGradient(
+        colors: [Color(0xFF51432D), Color(0xFF25262B), Color(0xFF171A20)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      border: Border.all(color: const Color(0xFF9B8050).withValues(alpha: .6)),
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(_typeName(f.type), style: const TextStyle(color: Color(0xFFE0C991), letterSpacing: 2)),
+      const SizedBox(height: 8),
+      Text(f.name, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 5),
+      Text('${names.factionGrade((f.level - 1).clamp(0, 6))} · 第${f.level}级',
+        style: const TextStyle(color: Colors.white70)),
+    ]),
+  );
+
+  Widget _section(String title) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+  );
+
+  Widget _banner(String title, String subtitle) => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: const Color(0xFF24262C),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0xFF8D754A)),
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 6),
+      Text(subtitle, style: const TextStyle(color: Colors.white70)),
+    ]),
+  );
+
+  Widget _panel(Widget child) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: const Color(0xFF20232B),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFF393B42)),
+    ),
+    child: child,
+  );
+
+  Widget _infoRow(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 7),
+    child: Row(children: [
+      Expanded(child: Text(label, style: const TextStyle(color: Colors.white60))),
+      Flexible(child: Text(value, textAlign: TextAlign.end,
+        style: const TextStyle(fontWeight: FontWeight.w600))),
+    ]),
+  );
 }
