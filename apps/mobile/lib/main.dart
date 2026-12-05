@@ -297,7 +297,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
             ),
             const SizedBox(height: 12),
             _worldTimePanel(),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             _panel(
               child: _loadingWorld
                   ? const Center(child: CircularProgressIndicator())
@@ -307,72 +307,66 @@ class _ChroniclePageState extends State<ChroniclePage> {
                         const Text('当前修行者', style: TextStyle(color: Colors.white60)),
                         const SizedBox(height: 6),
                         Text(
-                          _player == null
-                              ? '尚未创建角色'
-                              : '${_player!.realm} · ${_player!.title}',
+                          _player == null ? '尚未创建角色' : '${_player!.realm} · ${_player!.title}',
                           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 14),
                         LinearProgressIndicator(
-                          value: _player == null
-                              ? 0
-                              : (_player!.experience / _player!.experienceToNextLevel)
-                                  .clamp(0.0, 1.0),
+                          value: _player == null ? 0 : (_player!.experience / _player!.experienceToNextLevel).clamp(0.0, 1.0),
                           minHeight: 6,
                         ),
                         const SizedBox(height: 8),
                         Text(
                           _player == null
-                              ? '创建角色后，这里会显示真实成长数据。世界档案 ${_archives.length}'
+                              ? '创建角色后，这里会显示真实成长数据。秘境档案 ${_archives.length}'
                               : '年龄 ${_player!.ageAtWorldDay(_worldDay)}岁 · 等级 ${_player!.level} · 修为 ${_player!.experience}/${_player!.experienceToNextLevel} · 属性点 ${_player!.unspentAttributePoints} · 秘境档案 ${_archives.length}',
                           style: const TextStyle(color: Colors.white70),
                         ),
                       ],
                     ),
             ),
-            const SizedBox(height: 14),
-            _signInEntry(),
-            const SizedBox(height: 10),
-            _updateEntry(),
-            const SizedBox(height: 10),
-            _inventoryEntry(),
-            const SizedBox(height: 10),
-            _marketEntry(),
-            const SizedBox(height: 10),
-            _journeyEntry(),
-            const SizedBox(height: 10),
-            _historyCampaignEntry(),
-            const SizedBox(height: 10),
+            const SizedBox(height: 18),
+            _sectionHeader('修行与人物', '成长、功法、关系与师承'),
             _characterEntry(),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             _cultivationEntry(),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             _relationshipEntry(),
-            const SizedBox(height: 10),
+            const SizedBox(height: 18),
+            _sectionHeader('行囊与交易', '物品使用、礼包开启、区域市场'),
+            _inventoryEntry(),
+            const SizedBox(height: 8),
+            _marketEntry(),
+            const SizedBox(height: 8),
+            _signInEntry(),
+            const SizedBox(height: 18),
+            _sectionHeader('探索与征战', '秘境、遗迹、演武与跨界挑战'),
+            _journeyEntry(),
+            const SizedBox(height: 8),
+            _battleEntry(),
+            const SizedBox(height: 18),
+            _sectionHeader('势力与世界', '组织经营、地区发展与世界事务'),
             _factionEntry(),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
+            _historyCampaignEntry(),
+            const SizedBox(height: 18),
+            _sectionHeader('系统', '玩法指引与版本更新'),
             _guideEntry(),
+            const SizedBox(height: 8),
+            _updateEntry(),
             const SizedBox(height: 12),
-            _panel(
-              child: Text(_message, style: const TextStyle(fontSize: 16, height: 1.7)),
-            ),
+            _panel(child: Text(_message, style: const TextStyle(fontSize: 15, height: 1.6))),
             const SizedBox(height: 14),
             if (dungeon != null)
               _panel(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      dungeon.name,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFFD7BD88),
-                      ),
-                    ),
+                    Text(dungeon.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFFD7BD88))),
                     const SizedBox(height: 8),
                     Text('生态：${dungeon.ecology}'),
                     Text('危险度：${dungeon.danger} / 10'),
+                    Text('探索进度：${dungeon.exploredStages} / 5'),
                     Text('资源：${dungeon.resources.join('、')}'),
                     const SizedBox(height: 14),
                     Wrap(
@@ -406,35 +400,51 @@ class _ChroniclePageState extends State<ChroniclePage> {
               label: const Text('融合最近两处已保存秘境'),
             ),
             const SizedBox(height: 18),
-            _battleEntry(),
-            const SizedBox(height: 12),
-            const SizedBox(height: 18),
-            Text(
-              '世界档案（${_archives.length}）',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
+            Text('世界档案（${_archives.length}）', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             if (_archives.isEmpty)
-              const Text(
-                '尚无保存的秘境。探索并保留一处世界，便会在此留下记录。',
-                style: TextStyle(color: Colors.white54),
-              )
+              const Text('尚无保存的秘境。完成核心探索后，秘境会进入世界档案。', style: TextStyle(color: Colors.white54))
             else
-              ..._archives.reversed.map(
-                (item) => _panel(
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(item.name),
-                    subtitle: Text('${item.ecology} · 危险度 ${item.danger}'),
-                    trailing: const Icon(Icons.bookmark_added_outlined),
-                  ),
+              ..._archives.reversed.map((item) => _panel(
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(item.name),
+                  subtitle: Text('${item.ecology} · 危险度 ${item.danger} · 已探索 ${item.exploredStages}/5层'),
+                  trailing: const Icon(Icons.bookmark_added_outlined),
                 ),
-              ),
-          ],
+              )),
+          ]
         ),
       ),
     );
   }
+
+  Widget _sectionHeader(String title, String subtitle) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Container(
+              width: 3,
+              height: 28,
+              decoration: BoxDecoration(
+                color: const Color(0xFFD7BD88),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                  Text(subtitle, style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget _cultivationEntry() => _panel(
         child: ListTile(
