@@ -523,6 +523,15 @@ public sealed class WorldTransactionEngine
                 task.TargetRegionId is not null && !regions.Contains(task.TargetRegionId) ||
                 task.ParcelId is not null && !state.LandItems.Any(parcel => parcel.Id == task.ParcelId) ||
                 task.TargetOwnerId is not null && !state.Society.Households.Any(home => home.Id == task.TargetOwnerId) ||
+                task.Action is SocietyAction.Harvest or SocietyAction.Store or
+                    SocietyAction.AssessTax or SocietyAction.Relief or SocietyAction.SplitHousehold &&
+                    task.HouseholdId is null ||
+                task.Action is SocietyAction.Migrate or SocietyAction.Transport &&
+                    (task.TargetRegionId is null || task.TargetRegionId == task.RegionId) ||
+                task.Action == SocietyAction.TransferLand &&
+                    (task.ParcelId is null || task.TargetOwnerId is null) ||
+                task.Action == SocietyAction.TrainSkill &&
+                    (task.TrainingSkill is null || task.ActorIds.Count < 2) ||
                 task.Action == SocietyAction.Trade &&
                     (string.IsNullOrWhiteSpace(task.CommodityId) ||
                      string.IsNullOrWhiteSpace(task.BuyerAccountId) ||
@@ -624,7 +633,7 @@ public sealed class WorldTransactionEngine
                 throw new InvalidOperationException($"经济债务数据无效：{debt.Id}");
         ids.Clear();
         foreach (var assignment in state.TaskAssignmentItems)
-            if (string.IsNullOrWhiteSpace(assignment.TaskId) ||
+            if (string.IsNullOrWhiteSpace(assignment.TaskId) || !ids.Add(assignment.TaskId) ||
                 (!state.Society.Tasks.Any(task => task.Id == assignment.TaskId) &&
                  !state.Society.CompletedTaskIds.Contains(assignment.TaskId, StringComparer.Ordinal)) ||
                 assignment.AssignedDay < 1 || assignment.AssignedDay > state.Society.Day + 1 ||
