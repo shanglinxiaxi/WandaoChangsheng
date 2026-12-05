@@ -129,17 +129,18 @@ class SocietySimulationEngine {
     final homes={for(final h in state.households)h.id:h};
     final regions={for(final r in state.regions)r.id:r};
     final notes=<String>[];
+    final deferred=<SocietyTask>[];
     final tasks=[...state.tasks]..sort((a,b)=>a.id.compareTo(b.id));
     for(final task in tasks) {
       final actors=task.actorIds.map((id)=>people[id]).toList();
       if(actors.isEmpty||actors.any((p)=>p==null||!p.active||p.energy<1)) {
-        notes.add(task.id+':行动者不可用，任务延期'); continue;
+        notes.add(task.id+':行动者不可用，任务延期'); deferred.add(task); continue;
       }
       final crew=actors.cast<SocietyPerson>();
       final roles=crew.map((p)=>p.role).toSet();
       final home=task.householdId==null?null:homes[task.householdId];
       final region=regions[task.regionId];
-      if(region==null){notes.add(task.id+':地区不存在');continue;}
+      if(region==null){notes.add(task.id+':地区不存在');deferred.add(task);continue;}
       var ok=false;
       var note='';
       switch(task.action) {
@@ -205,6 +206,7 @@ class SocietySimulationEngine {
           (actor.energy+5).clamp(0,10).toInt():actor.energy-1,
           experience:exp,level:level,skill:level>actor.level&&actor.skill<10?actor.skill+1:actor.skill);
       }
+      if(!ok) deferred.add(task);
       notes.add(task.id+':'+note);
     }
     // Households consume daily rations; persistent shortage reduces population.
@@ -232,7 +234,7 @@ class SocietySimulationEngine {
       people:people.values.toList()..sort((a,b)=>a.id.compareTo(b.id)),
       households:homes.values.toList()..sort((a,b)=>a.id.compareTo(b.id)),
       regions:regions.values.toList()..sort((a,b)=>a.id.compareTo(b.id)),
-      tasks:const [],weatherSeed:state.weatherSeed,taxCost:state.taxCost,version:state.version);
+      tasks:List.unmodifiable(deferred),weatherSeed:state.weatherSeed,taxCost:state.taxCost,version:state.version);
     return SocietySettlement(next,List.unmodifiable(notes));
   }
   String encode(SocietyWorldState state)=>jsonEncode(state.toJson());
