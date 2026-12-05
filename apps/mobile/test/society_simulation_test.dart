@@ -147,6 +147,61 @@ void main() {
     expect((await repository.loadSocietyWorldState()).day, 2);
   });
 
+  test('legacy coupling migration consolidates old stocks once without losing households', () async {
+    await repository.saveValleyWorldState(const ValleyWorldState(
+      day: 1,
+      fieldGrain: 3,
+      grain: 30,
+      marketGrain: 5,
+      treasury: 50,
+      granaryCapacity: 100,
+      grainPrice: 12,
+      population: 100,
+      farmland: 5,
+      order: 40,
+      lastHarvestDay: 1,
+      lastTaxDay: 1,
+    ));
+    await repository.saveSocietyWorldState(const SocietyWorldState(
+      day: 1,
+      households: [
+        SocietyHousehold(id: 'legacy', regionId: 'river', population: 10,
+          grain: 1000, farmland: 2),
+      ],
+      regions: [
+        SocietyRegion(id: 'river', name: '河谷州', warehouse: 20,
+          capacity: 80, market: 7, treasury: 70, price: 14),
+      ],
+    ));
+    final first = await repository.settleWorldTick(
+      tickId: 'legacy-coupling-migration',
+      action: ValleyActionType.advanceDay,
+      initialSocietyState: const SocietyWorldState(),
+    );
+    final region = first.society.state.regions.single;
+    final household = first.society.state.households.single;
+    expect(first.society.state.couplingVersion, SocietyValleyCoupler.currentCouplingVersion);
+    expect(region.warehouse, 50);
+    expect(region.capacity, 180);
+    expect(region.market, 12);
+    expect(region.treasury, 120);
+    expect(region.fieldGrain, 3);
+    expect(region.order, 40);
+    expect(region.price, 13);
+    expect(household.population, 100);
+    expect(household.farmland, 5);
+    expect(household.lastHarvestDay, 1);
+    expect(household.lastTaxDay, 1);
+
+    final second = await repository.settleWorldTick(
+      tickId: 'legacy-coupling-second-tick',
+      action: ValleyActionType.advanceDay,
+      initialSocietyState: first.society.state,
+    );
+    expect(second.society.state.regions.single.warehouse, 50);
+    expect(second.society.state.regions.single.capacity, 180);
+  });
+
   test('world tick reconciles legacy date drift in either direction atomically', () async {
     await repository.saveValleyWorldState(const ValleyWorldState(day: 5));
     await repository.saveSocietyWorldState(const SocietyWorldState(
