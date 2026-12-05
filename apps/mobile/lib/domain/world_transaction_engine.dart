@@ -1148,7 +1148,7 @@ class WorldTransactionEngine {
               summaries.add('${task.id}:沿路行进中，尚需 ${remainingTravelDays - 1} 日');
               continue;
             }
-            eligibleTasks.add(routedTask.copyWith(travelDays: 0));
+            eligibleTasks.add(routedTask.copyWith(travelDays: 1));
             continue;
           }
         }
