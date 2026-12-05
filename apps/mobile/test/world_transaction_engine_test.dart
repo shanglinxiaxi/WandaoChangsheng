@@ -735,15 +735,21 @@ void main() {
         name: '工人$index',
         role: SocietyRole.farmer,
       );
-      if (index == 0) return person.allocateSkills({'construction': 5});
-      if (index == 1) return person.allocateSkills({
+      if (index == 0) {
+        return person.allocateSkills({'construction': 5});
+      }
+      if (index == 1) {
+        return person.allocateSkills({
         'construction': 3,
         'engineering': 2,
-      });
-      if (index == 2) return person.allocateSkills({
+        });
+      }
+      if (index == 2) {
+        return person.allocateSkills({
         'engineering': 1,
         'governance': 2,
-      });
+        });
+      }
       return person;
     });
     final actorIds = List<String>.generate(16, (index) => 'worker-$index');
