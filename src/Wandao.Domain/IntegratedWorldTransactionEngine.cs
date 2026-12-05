@@ -85,7 +85,8 @@ public sealed record IntegratedWorldState(
     IReadOnlyList<Contractor>? Contractors = null,
     IReadOnlyList<WorldEventRecord>? Events = null,
     int SchemaVersion = 3,
-    WorldMapState? Map = null) : IWorldState<IntegratedWorldState>
+    WorldMapState? Map = null,
+    WorldEnvironmentState? Environment = null) : IWorldState<IntegratedWorldState>
 {
     public IntegratedWorldState DeepClone() => this with
     {
@@ -405,5 +406,10 @@ public sealed class WorldTransactionEngine
             if (string.IsNullOrWhiteSpace(item.Id) || !ids.Add(item.Id) ||
                 string.IsNullOrWhiteSpace(item.Type) || item.Day < 1 || item.Day > state.Society.Day)
                 throw new InvalidOperationException($"世界事件数据无效：{item.Id}");
+        if (state.Environment is not null &&
+            (!Enum.IsDefined(state.Environment.Season) || !Enum.IsDefined(state.Environment.Weather) ||
+             state.Environment.Day < 1 || state.Environment.Day < state.Society.Day ||
+             state.Environment.Day > state.Society.Day + 1))
+            throw new InvalidOperationException("世界环境日期或天气枚举无效");
     }
 }
