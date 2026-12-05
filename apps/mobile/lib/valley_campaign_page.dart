@@ -922,7 +922,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       ...state.regions.map((r) => ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('${r.name} · 粮价 ${r.price} 两/石'), subtitle: Text('田间 ${r.fieldGrain} · 仓廪 ${r.warehouse}/${r.capacity} · 市场 ${r.market} · 财政 ${r.treasury} · 秩序 ${r.order} · 需求系数 ${r.demandBonus}'))),
       const Divider(),
       const Text('任务队列'),
-      if (state.tasks.isEmpty) const Text('暂无待执行任务') else ...state.tasks.map((t) => Text('${t.id} · ${t.action.name} · 人员 ${t.actorIds.join(',')} · 优先级 ${t.priority} · 前置 ${t.dependsOn.join(',')}')) ,
+      if (state.tasks.isEmpty) const Text('暂无待执行任务') else ...state.tasks.map((t) => Text('${t.id} · ${t.action.name} · 人员 ${t.actorIds.join(',')} · ${t.travelDays > 0 ? '途中剩余 ${t.travelDays} 日' : '待执行'} · 优先级 ${t.priority} · 前置 ${t.dependsOn.join(',')}')) ,
       Wrap(spacing: 8, runSpacing: 4, children: [
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.harvest, SocietyRole.farmer, householdId: 'house_a', priority: 5), child: const Text('排入收获')),
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.store, SocietyRole.farmer, householdId: 'house_a', priority: 4, dependsOn: state.tasks.where((t) => t.action == SocietyAction.harvest && t.householdId == 'house_a').map((t) => t.id).toList()), child: const Text('排入入仓')),
