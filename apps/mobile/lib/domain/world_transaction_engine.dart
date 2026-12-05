@@ -1,6 +1,7 @@
 import 'society_construction.dart';
 import 'society_simulation.dart';
 import 'world_map.dart';
+import 'world_economy.dart';
 
 enum WorldLandUse {
   farmland,
@@ -26,6 +27,7 @@ enum WorldIntentType {
   changeLandUse,
   scheduleSocietyTask,
   allocatePersonSkills,
+  manageEconomy,
 }
 
 class WorldLandParcel {
@@ -230,6 +232,7 @@ class IntegratedWorldState {
     this.events = const [],
     this.schemaVersion = 2,
     this.map = const WorldMapState(),
+    this.economy = const WorldEconomyState(),
   });
 
   final SocietyWorldState society;
@@ -242,10 +245,12 @@ class IntegratedWorldState {
   final List<WorldEventRecord> events;
   final int schemaVersion;
   final WorldMapState map;
+  final WorldEconomyState economy;
 
   Map<String, Object?> toJson() => {
     'schemaVersion': schemaVersion,
     'map': map.toJson(),
+    'economy': economy.toJson(),
     'society': society.toJson(),
     'land': land.map((item) => item.toJson()).toList(),
     'buildings': buildings.map((item) => item.toJson()).toList(),
@@ -262,6 +267,9 @@ class IntegratedWorldState {
         map: json['map'] is Map<String, dynamic>
             ? WorldMapState.fromJson(json['map'] as Map<String, dynamic>)
             : const WorldMapState(),
+        economy: json['economy'] is Map<String, dynamic>
+            ? WorldEconomyState.fromJson(json['economy'] as Map<String, dynamic>)
+            : const WorldEconomyState(),
         society: SocietyWorldState.fromJson(
           json['society'] as Map<String, dynamic>? ?? const <String, dynamic>{},
         ),
@@ -309,6 +317,7 @@ class WorldIntent {
     this.personId,
     this.skillAllocation,
     this.societyTask,
+    this.economyIntent,
   });
 
   final String id;
@@ -329,6 +338,7 @@ class WorldIntent {
   final String? personId;
   final Map<String, int>? skillAllocation;
   final SocietyTask? societyTask;
+  final WorldEconomyIntent? economyIntent;
 }
 
 class WorldPlanProposal {
@@ -403,6 +413,7 @@ class WorldTransactionEngine {
 
   void _validate(IntegratedWorldState state) {
     const SocietyTaskGraph().validate(state.society);
+    const WorldEconomyEngine().validate(state.economy);
     final ids = <String>{};
     for (final parcel in state.land) {
       if (!ids.add(parcel.id)) throw StateError('地块编号重复：${parcel.id}');
@@ -640,6 +651,7 @@ class WorldTransactionEngine {
       events: state.events,
       schemaVersion: state.schemaVersion,
       map: state.map,
+      economy: state.economy,
     );
   }
 
@@ -657,6 +669,7 @@ class WorldTransactionEngine {
     }
 
     var working = _syncLand(initial);
+    var economy = working.economy;
     final society = working.society;
     final people = society.people.toList();
     final tasks = society.tasks.toList();
@@ -679,7 +692,21 @@ class WorldTransactionEngine {
     }
     void replaceRegion(SocietyRegion updated) {
       final index = regions.indexWhere((item) => item.id == updated.id);
+      final previous = regions[index];
       regions[index] = updated;
+      final delta = updated.treasury - previous.treasury;
+      if (delta != 0) {
+        economy = const WorldEconomyEngine().recordFiscal(
+          state: economy,
+          id: '$transactionId:fiscal:${economy.fiscalEntries.length}',
+          day: society.day,
+          regionId: updated.id,
+          category: 'world_transaction',
+          amount: delta,
+          balanceAfter: updated.treasury,
+          referenceId: transactionId,
+        );
+      }
     }
     void replaceParcel(WorldLandParcel updated) {
       final index = parcels.indexWhere((item) => item.id == updated.id);
@@ -771,6 +798,45 @@ class WorldTransactionEngine {
           }
           tasks.add(scheduledTask);
           addEvent(intent, 'task_scheduled', '任务 ${task.id} 已进入统一世界任务队列');
+          break;
+
+        case WorldIntentType.manageEconomy:
+          final action = intent.economyIntent;
+          if (action == null) throw StateError('经济事务缺少明确操作意图');
+          if (action.action == WorldEconomyAction.createLease) {
+            if (action.parcelId == null) throw StateError('土地租赁缺少地块编号');
+            final parcel = parcelById(action.parcelId);
+            final ownerAccount = economy.accounts.where((item) => item.id == action.accountId).firstOrNull;
+            final tenantAccount = economy.accounts.where((item) => item.id == action.counterpartyAccountId).firstOrNull;
+            if (ownerAccount == null || tenantAccount == null ||
+                ownerAccount.ownerId != parcel.ownerId ||
+                tenantAccount.regionId != parcel.regionId ||
+                parcel.use != WorldLandUse.farmland || parcel.reservedByProjectId != null) {
+              throw StateError('出租权、承租地区或地块用途不符合土地租赁条件');
+            }
+          }
+          final economyResult = const WorldEconomyEngine().apply(
+            initial: economy, intent: action, day: society.day,
+          );
+          economy = economyResult.state;
+          if (action.action == WorldEconomyAction.createLease && action.parcelId != null) {
+            final ownerAccount = economy.accounts.firstWhere((item) => item.id == action.accountId);
+            final custodyIndex = economy.landCustody.indexWhere((item) => item.parcelId == action.parcelId);
+            final custody = WorldLandCustody(
+              parcelId: action.parcelId!, ownerHouseholdId: ownerAccount.ownerId,
+              regionId: intent.regionId, status: 'leased', sinceDay: society.day,
+              tenantHouseholdId: economy.accounts.firstWhere((item) => item.id == action.counterpartyAccountId).ownerId,
+            );
+            final custodyRecords = economy.landCustody.toList();
+            if (custodyIndex >= 0) {
+              custodyRecords[custodyIndex] = custody;
+            } else {
+              custodyRecords.add(custody);
+            }
+            economy = economy.copyWith(landCustody: custodyRecords);
+          }
+          summaries.addAll(economyResult.summaries);
+          addEvent(intent, 'economy_intent', economyResult.summaries.join('；'));
           break;
 
         case WorldIntentType.allocatePersonSkills:
@@ -1107,6 +1173,7 @@ class WorldTransactionEngine {
       events: events,
       schemaVersion: working.schemaVersion,
       map: working.map,
+      economy: economy,
     );
     working = _syncLand(working);
     working = _syncConstructionDemand(working);
@@ -1224,6 +1291,62 @@ class WorldTransactionEngine {
           type: 'daily_simulation',
           summary: entry.value,
         )).toList();
+      final economySettlement = const WorldEconomyEngine().settleDay(economy, societyAfter.day);
+      economy = economySettlement.state;
+      summaries.addAll(economySettlement.summaries);
+      for (final previousRegion in working.society.regions) {
+        final updatedRegion = societyAfter.regions.where((item) => item.id == previousRegion.id).firstOrNull;
+        if (updatedRegion != null && updatedRegion.treasury != previousRegion.treasury) {
+          economy = const WorldEconomyEngine().recordFiscal(
+            state: economy,
+            id: '$transactionId:daily-fiscal:${economy.fiscalEntries.length}',
+            day: societyAfter.day,
+            regionId: updatedRegion.id,
+            category: 'daily_simulation',
+            amount: updatedRegion.treasury - previousRegion.treasury,
+            balanceAfter: updatedRegion.treasury,
+            referenceId: transactionId,
+          );
+        }
+      }
+      final previousHouseholds = working.society.households;
+      for (final movedHome in societyAfter.households) {
+        final previousHome = previousHouseholds.where((item) => item.id == movedHome.id).firstOrNull;
+        if (previousHome == null || previousHome.regionId == movedHome.regionId) continue;
+        final ownedParcels = working.land.where((parcel) =>
+            parcel.regionId == previousHome.regionId &&
+            parcel.use == WorldLandUse.farmland &&
+            (parcel.ownerId == previousHome.id ||
+                (previousHome.ownerId != 'household' && parcel.ownerId == previousHome.ownerId)));
+        final custody = economy.landCustody.toList();
+        for (final parcel in ownedParcels) {
+          if (!custody.any((item) => item.parcelId == parcel.id)) {
+            custody.add(WorldLandCustody(
+              parcelId: parcel.id, ownerHouseholdId: previousHome.id,
+              regionId: previousHome.regionId, status: 'unmanaged',
+              sinceDay: societyAfter.day,
+            ));
+            summaries.add('迁徙反馈：家庭${movedHome.id}迁出后，地块${parcel.id}保留原权属并转为待托管');
+          }
+        }
+        if (ownedParcels.isNotEmpty) economy = economy.copyWith(landCustody: custody);
+        final memberIds = working.society.people.where((person) =>
+            person.householdId == movedHome.id && person.regionId == previousHome.regionId)
+            .map((person) => person.id).toSet();
+        final jobs = economy.employment.toList();
+        var endedJobs = 0;
+        for (var jobIndex = 0; jobIndex < jobs.length; jobIndex++) {
+          final job = jobs[jobIndex];
+          if (job.active && memberIds.contains(job.personId) && job.regionId == previousHome.regionId) {
+            jobs[jobIndex] = job.end(societyAfter.day);
+            endedJobs++;
+          }
+        }
+        if (endedJobs > 0) {
+          economy = economy.copyWith(employment: jobs);
+          summaries.add('迁徙反馈：家庭${movedHome.id}迁出，${endedJobs}项原地区雇佣关系转为终止，成员进入迁入地区劳动力池');
+        }
+      }
       working = IntegratedWorldState(
         society: societyAfter,
         land: working.land,
@@ -1236,10 +1359,45 @@ class WorldTransactionEngine {
         schemaVersion: working.schemaVersion,
         map: working.map,
       );
+      final treasuryBeforeEffects = working.society.regions;
       working = _applyHealthAndBuildingEffects(working);
+      for (final previousRegion in treasuryBeforeEffects) {
+        final updatedRegion = working.society.regions.where((item) => item.id == previousRegion.id).firstOrNull;
+        if (updatedRegion != null && updatedRegion.treasury != previousRegion.treasury) {
+          economy = const WorldEconomyEngine().recordFiscal(
+            state: economy,
+            id: '$transactionId:building-fiscal:${economy.fiscalEntries.length}',
+            day: working.society.day,
+            regionId: updatedRegion.id,
+            category: 'building_upkeep',
+            amount: updatedRegion.treasury - previousRegion.treasury,
+            balanceAfter: updatedRegion.treasury,
+            referenceId: transactionId,
+          );
+        }
+      }
+      working = IntegratedWorldState(
+        society: working.society,
+        land: working.land,
+        buildings: working.buildings,
+        projects: working.projects,
+        stocks: working.stocks,
+        health: working.health,
+        contractors: working.contractors,
+        events: working.events,
+        schemaVersion: working.schemaVersion,
+        map: working.map,
+        economy: economy,
+      );
       working = _syncLand(working);
     }
 
+    working = IntegratedWorldState(
+      society: working.society, land: working.land, buildings: working.buildings,
+      projects: working.projects, stocks: working.stocks, health: working.health,
+      contractors: working.contractors, events: working.events,
+      schemaVersion: working.schemaVersion, map: working.map, economy: economy,
+    );
     _validate(working);
     return WorldTransactionResult(
       state: working,
