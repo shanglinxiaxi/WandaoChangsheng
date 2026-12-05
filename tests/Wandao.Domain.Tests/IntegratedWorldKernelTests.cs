@@ -60,7 +60,7 @@ public sealed class IntegratedWorldKernelTests
         Assert.Equal(1, kernel.Revision);
         Assert.False(replay.Committed);
         Assert.Equal("duplicate_transaction", replay.RejectionReason);
-        Assert.Equal(1, kernel.EventLog.Count);
+        Assert.Single(kernel.EventLog);
     }
 
     [Fact]
