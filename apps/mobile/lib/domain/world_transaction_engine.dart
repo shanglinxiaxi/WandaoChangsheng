@@ -463,6 +463,12 @@ class WorldTransactionEngine {
         }
       }
     }
+    for (final task in state.society.tasks) {
+      if (task.routeDistance < 0 || task.routeToll < 0 ||
+          task.routeDanger < 0 || task.routeDanger > 100) {
+        throw StateError('任务路线参数无效：${task.id}');
+      }
+    }
     final householdIds = state.society.households.map((home) => home.id).toSet();
     for (final parcel in state.land) {
       if (!regionIds.contains(parcel.regionId)) {
@@ -678,7 +684,10 @@ class WorldTransactionEngine {
             if (targetId == null || targetId == task.regionId) {
               throw StateError('跨地区任务必须指定不同的目的地区');
             }
-            if (working.map.nodes.isNotEmpty) {
+            if (working.map.nodes.isEmpty) {
+              throw StateError('世界地图尚未建立，不能安排跨地区任务');
+            }
+            {
               final route = working.map.shortestRoute(task.regionId, targetId);
               if (route == null || route.distance <= 0) {
                 throw StateError('当前地图没有连接这两个地区的可用道路');
@@ -686,7 +695,7 @@ class WorldTransactionEngine {
               scheduledTask = task.copyWith(
                 routeDistance: route.travelCost,
                 routeToll: route.toll,
-                routeDanger: route.danger,
+                routeDanger: route.danger.clamp(0, 100).toInt(),
               );
             }
           }
@@ -1011,7 +1020,12 @@ class WorldTransactionEngine {
             summaries.add('${task.id}:跨地区路线参数无效，任务延期');
             continue;
           }
-          if (working.map.nodes.isNotEmpty) {
+          if (working.map.nodes.isEmpty) {
+            blockedTasks.add(task);
+            summaries.add('${task.id}:世界地图未配置，跨地区任务延期');
+            continue;
+          }
+          {
             final route = working.map.shortestRoute(task.regionId, task.targetRegionId!);
             if (route == null || route.distance <= 0) {
               blockedTasks.add(task);
@@ -1021,7 +1035,7 @@ class WorldTransactionEngine {
             eligibleTasks.add(task.copyWith(
               routeDistance: route.travelCost,
               routeToll: route.toll,
-              routeDanger: route.danger,
+              routeDanger: route.danger.clamp(0, 100).toInt(),
             ));
             continue;
           }
