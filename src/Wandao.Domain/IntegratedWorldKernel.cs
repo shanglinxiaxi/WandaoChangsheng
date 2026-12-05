@@ -25,9 +25,7 @@ public sealed class IntegratedWorldKernel
         TickPhases = (initialTickPhases ?? []).ToArray();
         if (TickPhases.Any(x => x is null || x.PhaseId == DayAdvancePhaseId) ||
             TickPhases.Select(x => x.PhaseId).Distinct(StringComparer.Ordinal).Count() != TickPhases.Count)
-            throw new ArgumentException("WorldTick 阶段为空或 ID 重复", nameof(initialTickPhases));
-        if (TickPhases.Any(x => x.PhaseId == DayAdvancePhaseId))
-            throw new ArgumentException("world.day.advance 是内核保留阶段 ID", nameof(initialTickPhases));
+            throw new ArgumentException("WorldTick 阶段为空、ID 重复或占用了内核保留 ID", nameof(initialTickPhases));
     }
 
     public IntegratedWorldState State => _coordinator.State;
@@ -46,6 +44,8 @@ public sealed class IntegratedWorldKernel
         IReadOnlyList<DomainWorldIntent> intents)
     {
         ArgumentNullException.ThrowIfNull(intents);
+        if (intents.Count == 0)
+            return new(false, "transaction_has_no_intents", State, Revision, []);
         if (intents.Any(x => string.IsNullOrWhiteSpace(x.Id)) ||
             intents.Select(x => x.Id).Distinct(StringComparer.Ordinal).Count() != intents.Count)
             return new(false, "invalid_or_duplicate_intent_id", State, Revision, []);
