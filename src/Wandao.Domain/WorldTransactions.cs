@@ -64,12 +64,15 @@ public interface IWorldIntentHandler<TState>
 public interface IWorldTickProposal<TState>
 {
     TState Apply(TState candidate);
+    IReadOnlyList<WorldEvent> Events => Array.Empty<WorldEvent>();
 }
 
-public sealed record WorldTickProposal<TState>(Func<TState, TState> ApplyChange)
-    : IWorldTickProposal<TState>
+public sealed record WorldTickProposal<TState>(
+    Func<TState, TState> ApplyChange,
+    IReadOnlyList<WorldEvent>? PendingEvents = null) : IWorldTickProposal<TState>
 {
     public TState Apply(TState candidate) => ApplyChange(candidate);
+    public IReadOnlyList<WorldEvent> Events => PendingEvents ?? Array.Empty<WorldEvent>();
 }
 
 /// <summary>
@@ -192,9 +195,15 @@ public sealed class WorldTransactionCoordinator<TState>
 
                     foreach (var phase in ordered)
                     {
-                        current = proposals.TryGetValue(phase.PhaseId, out var proposal)
-                            ? proposal.Apply(current)
-                            : phase.Execute(current, context);
+                        if (proposals.TryGetValue(phase.PhaseId, out var proposal))
+                        {
+                            current = proposal.Apply(current);
+                            pendingEvents.AddRange(proposal.Events);
+                        }
+                        else
+                        {
+                            current = phase.Execute(current, context);
+                        }
                         if (current is null)
                             throw new InvalidOperationException("WorldTick 阶段返回了空状态：" + phase.PhaseId);
                         var violations = current.ValidateInvariants();
