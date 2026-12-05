@@ -2,12 +2,6 @@ name: Unity Android APK
 
 on:
   workflow_dispatch:
-    inputs:
-      development_build:
-        description: Include Unity development diagnostics
-        required: true
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -65,14 +59,14 @@ jobs:
 
       - name: Verify APK exists
         run: |
-          test -f Unity/Unity/build/Android/WandaoChangsheng.apk
-          ls -lh build/Android/WandaoChangsheng.apk
-          sha256sum build/Android/WandaoChangsheng.apk
+          test -f Unity/build/Android/WandaoChangsheng.apk
+          ls -lh Unity/build/Android/WandaoChangsheng.apk
+          sha256sum Unity/build/Android/WandaoChangsheng.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: WandaoChangsheng-Android-ARM64-APK
-          path: build/Android/WandaoChangsheng.apk
+          path: Unity/build/Android/WandaoChangsheng.apk
           if-no-files-found: error
           retention-days: 30
