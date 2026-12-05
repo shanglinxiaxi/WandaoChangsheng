@@ -10,6 +10,7 @@ import 'domain/battle_reward_ledger.dart';
 import 'sign_in_page.dart';
 import 'inventory_page.dart';
 import 'beginner_guide_page.dart';
+import 'core_pages.dart';
 
 void main() => runApp(const WandaoApp());
 
@@ -73,7 +74,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
     setState(() {
       _forge.destroy(dungeon);
       _current = null;
-      _message = '秘境核心已破，遗留资源已记录。此操作不可撤销。';
+      _message = '秘境核心已破，秘境核心已破。当前版本尚未实现资源回收，本次不会产生资源收益。';
     });
   }
 
@@ -140,6 +141,10 @@ class _ChroniclePageState extends State<ChroniclePage> {
             _signInEntry(),
             const SizedBox(height: 10),
             _inventoryEntry(),
+            const SizedBox(height: 10),
+            _characterEntry(),
+            const SizedBox(height: 10),
+            _factionEntry(),
             const SizedBox(height: 10),
             _guideEntry(),
             const SizedBox(height: 12),
@@ -253,6 +258,32 @@ class _ChroniclePageState extends State<ChroniclePage> {
         ),
       );
 
+
+  Widget _characterEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.person_outline, color: Color(0xFFD7BD88)),
+          title: const Text('人物 · 修行之路'),
+          subtitle: const Text('创建角色、修行升级、自由分配属性'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const CharacterPage()),
+          ),
+        ),
+      );
+
+  Widget _factionEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.flag_outlined, color: Color(0xFFD7BD88)),
+          title: const Text('势力 · 万道同盟'),
+          subtitle: const Text('独行或建立势力，管理贡献与资源'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const FactionPage()),
+          ),
+        ),
+      );
 
   Widget _guideEntry() => _panel(
         child: ListTile(
