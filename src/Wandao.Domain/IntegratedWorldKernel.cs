@@ -22,7 +22,7 @@ public sealed class IntegratedWorldKernel
         _coordinator = new WorldTransactionCoordinator<IntegratedWorldState>(
             initialState, Array.Empty<IWorldIntentHandler<IntegratedWorldState>>());
         _commands = new WorldTransactionEngine();
-        TickPhases = (initialTickPhases ?? []).ToArray();
+        TickPhases = Array.AsReadOnly((initialTickPhases ?? []).ToArray());
         if (TickPhases.Any(x => x is null || x.PhaseId == DayAdvancePhaseId) ||
             TickPhases.Select(x => x.PhaseId).Distinct(StringComparer.Ordinal).Count() != TickPhases.Count)
             throw new ArgumentException("WorldTick 阶段为空、ID 重复或占用了内核保留 ID", nameof(initialTickPhases));
@@ -52,9 +52,14 @@ public sealed class IntegratedWorldKernel
 
         return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
         {
+            var previousEventCount = candidate.EventItems.Count;
             var result = _commands.Execute(candidate, transactionId, intents, advanceDay: false);
-            return result.State;
-        }, BuildNewEvents(intents, transactionId, day));
+            var committedEvents = result.State.EventItems.Skip(previousEventCount)
+                .Select(item => new WorldEvent(
+                    item.Id, new WorldDay(item.Day), item.Type,
+                    item.SubjectId ?? "world", item.Summary)).ToArray();
+            return (result.State, (IReadOnlyList<WorldEvent>)committedEvents);
+        });
     }
 
     /// <summary>
@@ -76,21 +81,6 @@ public sealed class IntegratedWorldKernel
         var phases = TickPhases.ToList();
         phases.Add(new AdvanceIntegratedWorldDayPhase(TickPhases.Select(x => x.PhaseId).ToArray()));
         return _coordinator.RunWorldTick(context, phases);
-    }
-
-    private IReadOnlyList<WorldEvent> BuildNewEvents(
-        IReadOnlyList<DomainWorldIntent> intents,
-        string transactionId,
-        WorldDay day)
-    {
-        // The engine's event IDs are stable within this transaction. The candidate state receives
-        // the records; this projection is the coordinator's append-only committed event stream.
-        return intents.Select((intent, index) => new WorldEvent(
-            $"{transactionId}:{intent.Id}:command:{index}",
-            day,
-            "world_command_applied",
-            intent.ParcelId ?? intent.ProjectId ?? intent.BuildingId ?? intent.PersonId ?? intent.RegionId,
-            intent.Type.ToString())).ToArray();
     }
 
     private sealed class AdvanceIntegratedWorldDayPhase(
