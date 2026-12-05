@@ -366,7 +366,7 @@ class CoreGameRepository {
       while (valley.day < society.day) {
         valley = const ValleyWorldEngine().apply(
           valley,
-          actionId: '${tickId}-reconcile-${valley.day}',
+          actionId: '$tickId-reconcile-${valley.day}',
           action: ValleyActionType.rest,
           actorId: actorId,
         ).state;
