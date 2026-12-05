@@ -115,7 +115,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       SocietyHousehold(id: 'house_b', regionId: 'river', population: 40, grain: 160, farmland: 2, taxRate: 15, ownerId: 'house_b', childCount: 12, adultCount: 24, elderCount: 4),
     ],
     regions: [
-      SocietyRegion(id: 'river', name: '河谷州', warehouse: valley.grain, capacity: valley.granaryCapacity, market: valley.marketGrain, basePrice: valley.grainPrice, price: valley.grainPrice, treasury: valley.treasury, demandBonus: 8),
+      SocietyRegion(id: 'river', name: '河谷州', warehouse: valley.grain, capacity: valley.granaryCapacity, market: valley.marketGrain, fieldGrain: valley.fieldGrain, basePrice: valley.grainPrice, price: valley.grainPrice, treasury: valley.treasury, order: valley.order, demandBonus: 8),
       SocietyRegion(id: 'harbor', name: '东港', warehouse: 20, capacity: 160, market: 5, basePrice: 14, price: 14, transportCost: 3, demandBonus: 16),
     ],
   );
