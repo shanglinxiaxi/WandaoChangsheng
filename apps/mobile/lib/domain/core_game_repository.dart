@@ -845,6 +845,7 @@ class CoreGameRepository {
   Future<void> saveSocietyWorldState(
     SocietyWorldState state, {String worldId = 'hegu_zhou'}
   ) async {
+    const SocietyTaskGraph().validate(state);
     final db = await _database.database;
     await db.insert('society_world_state', {
       'world_id': worldId,
