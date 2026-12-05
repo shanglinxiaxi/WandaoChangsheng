@@ -148,11 +148,7 @@ public sealed class WorldTransactionEngine
             ?? throw new InvalidOperationException($"地区不存在：{id}");
         LandParcel ParcelById(string id) => land.FirstOrDefault(x => x.Id == id)
             ?? throw new InvalidOperationException($"地块不存在：{id}");
-        ResourceStock StockByRegion(string id) => stocks.FirstOrDefault(x => x.RegionId == id)
-            ?? throw new InvalidOperationException($"地区材料库存未初始化：{id}");
-        void ReplaceRegion(Region value) => regions[regions.FindIndex(x => x.Id == value.Id)] = value;
         void ReplaceParcel(LandParcel value) => land[land.FindIndex(x => x.Id == value.Id)] = value;
-        void ReplaceStock(ResourceStock value) => stocks[stocks.FindIndex(x => x.RegionId == value.RegionId)] = value;
         void AddEvent(WorldIntent intent, string type, string summary, string? subject = null)
         {
             events.Add(new WorldEventRecord(
@@ -245,7 +241,7 @@ public sealed class WorldTransactionEngine
                         throw new InvalidOperationException("建设占用地块不能变更用途");
                     if (intent.LandUse == LandUse.Farmland && parcel.Quality < 20)
                         throw new InvalidOperationException("地力低于20，不能直接登记为耕地");
-                    ReplaceParcel(parcel with { Use = intent.LandUse });
+                    ReplaceParcel(parcel with { Use = intent.LandUse.Value });
                     AddEvent(intent, "land_use_changed", $"地块 {parcel.Id} 用途变更为 {intent.LandUse}");
                     break;
                 }
