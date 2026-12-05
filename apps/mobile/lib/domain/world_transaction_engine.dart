@@ -839,10 +839,25 @@ class WorldTransactionEngine {
               throw StateError('待终止雇佣合同不属于当前地区');
             }
           }
+          WorldContractPenalty? penaltyBefore;
+          if (action.action == WorldEconomyAction.payContractPenalty) {
+            penaltyBefore = economy.contractPenalties.where((item) => item.id == action.penaltyId).firstOrNull;
+            if (penaltyBefore == null || penaltyBefore.regionId != intent.regionId) {
+              throw StateError('违约赔偿不属于当前地区或记录不存在');
+            }
+          }
           final economyResult = const WorldEconomyEngine().apply(
             initial: economy, intent: action, day: society.day,
           );
           economy = economyResult.state;
+          if (penaltyBefore != null) {
+            final penaltyAfter = economy.contractPenalties.firstWhere((item) => item.id == penaltyBefore!.id);
+            final paid = penaltyAfter.paidAmount - penaltyBefore.paidAmount;
+            if (paid > 0) {
+              final penaltyRegion = regionById(penaltyBefore.regionId);
+              replaceRegion(penaltyRegion.copyWith(treasury: penaltyRegion.treasury + paid));
+            }
+          }
           if (action.action == WorldEconomyAction.createLease && action.parcelId != null) {
             final ownerAccount = economy.accounts.firstWhere((item) => item.id == action.accountId);
             final custodyIndex = economy.landCustody.indexWhere((item) => item.parcelId == action.parcelId);
@@ -1052,17 +1067,59 @@ class WorldTransactionEngine {
           break;
 
         case WorldIntentType.commissionConstruction:
-          final project = projects.where((item) => item.id == intent.projectId).firstOrNull;
+          var project = projects.where((item) => item.id == intent.projectId).firstOrNull;
           if (project == null) throw StateError('待验收工程不存在');
           if (project.regionId != intent.regionId) throw StateError('验收人员不在工程所属地区');
           if (crew.isEmpty || crew.any((person) => !person.active || person.energy < 1)) {
             throw StateError('竣工验收需要精力充足的现场验收人员');
           }
-          if (project.delegated && project.contractTotal > project.contractPaid) {
-            throw StateError('委托工程尚有未支付合同节点款，不能竣工验收');
-          }
           if (project.delegated && project.qualityScore < 70) {
-            throw StateError('委托工程质量低于合同最低标准，进入整改与赔偿流程');
+            final penaltyAmount = project.penaltyAmount > 0
+                ? project.penaltyAmount
+                : ((project.contractTotal * 10 + 99) ~/ 100).clamp(1, 999999);
+            project = project.copyWith(
+              defaulted: true,
+              defaultedDay: project.defaultedDay ?? society.day,
+              penaltyAmount: penaltyAmount,
+              rectificationRequired: true,
+            );
+            replaceProject(project);
+            if (!economy.contractPenalties.any((item) => item.projectId == project.id)) {
+              economy = economy.copyWith(contractPenalties: [
+                ...economy.contractPenalties,
+                WorldContractPenalty(
+                  id: 'construction-penalty:${project.id}',
+                  projectId: project.id, contractorId: project.contractorId!,
+                  regionId: project.regionId, amount: penaltyAmount,
+                  dueDay: society.day + 30,
+                ),
+              ]);
+              final contractorIndex = contractors.indexWhere((item) => item.id == project.contractorId);
+              if (contractorIndex >= 0) {
+                contractors[contractorIndex] = contractors[contractorIndex].copyWith(
+                  reputation: contractors[contractorIndex].reputation - 10,
+                );
+              }
+            }
+            addEvent(intent, 'construction_defaulted', '工程${project.id}质量未达标，已登记整改要求与违约赔偿${penaltyAmount}');
+            summaries.add('工程${project.id}暂不验收：质量${project.qualityScore}/100，违约赔偿${penaltyAmount}已登记');
+            break;
+          }
+          if (project.delegated && project.rectificationRequired) {
+            throw StateError('委托工程仍有未完成整改要求');
+          }
+          if (project.delegated && project.contractTotal > project.contractPaid) {
+            final remainingPayment = project.contractTotal - project.contractPaid;
+            final paymentRegion = regionById(project.regionId);
+            if (paymentRegion.treasury < remainingPayment) {
+              throw StateError('质量合格但财政不足以支付合同验收尾款，本次事务回滚');
+            }
+            replaceRegion(paymentRegion.copyWith(treasury: paymentRegion.treasury - remainingPayment));
+            project = project.copyWith(
+              contractPaid: project.contractTotal,
+              qualityAccepted: true,
+            );
+            replaceProject(project);
           }
           final commissioned = _construction.commission(project, inspectorSkills: crewSkills);
           buildings.add(commissioned);
@@ -1086,6 +1143,33 @@ class WorldTransactionEngine {
             );
           }
           addEvent(intent, 'building_commissioned', '建筑 ${commissioned.id} 已验收并投入使用');
+          break;
+
+        case WorldIntentType.rectifyConstruction:
+          final project = projects.where((item) => item.id == intent.projectId).firstOrNull;
+          if (project == null || !project.delegated || !project.defaulted ||
+              !project.rectificationRequired) {
+            throw StateError('当前工程没有待执行的委托整改任务');
+          }
+          final contractorIndex = contractors.indexWhere((item) =>
+              item.id == project.contractorId && item.active);
+          if (contractorIndex < 0) throw StateError('整改承包方不可用');
+          if (project.rectificationAttempts >= 3) throw StateError('工程整改次数已达合同上限');
+          if (crew.isEmpty || (crewSkills[SocietySkill.engineering] ?? 0) < 2) {
+            throw StateError('整改验收需要至少一名工程技能2级人员');
+          }
+          final rectifiedQuality = (project.qualityScore + 15).clamp(0, 70).toInt();
+          final rectificationComplete = rectifiedQuality >= 70;
+          replaceProject(project.copyWith(
+            qualityScore: rectifiedQuality,
+            rectificationAttempts: project.rectificationAttempts + 1,
+            rectificationRequired: !rectificationComplete,
+          ));
+          contractors[contractorIndex] = contractors[contractorIndex].copyWith(
+            reputation: contractors[contractorIndex].reputation + 5,
+          );
+          addEvent(intent, 'construction_rectified',
+              '工程${project.id}整改后质量达到${rectifiedQuality}/70，整改${project.rectificationAttempts + 1}次');
           break;
 
         case WorldIntentType.repairBuilding:
