@@ -485,7 +485,7 @@ class WorldTransactionEngine {
       }
     }
     for (final task in state.society.tasks) {
-      if (task.routeCost < 0 || task.routeToll < 0 ||
+      if (task.routeCost < 0 || task.routeToll < 0 || task.travelDays < 0 ||
           task.routeDanger < 0 || task.routeDanger > 100) {
         throw StateError('任务路线参数无效：${task.id}');
       }
