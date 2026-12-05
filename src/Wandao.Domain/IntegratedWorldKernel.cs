@@ -84,6 +84,60 @@ public sealed class IntegratedWorldKernel
     }
 
     /// <summary>
+    /// Issues a loan by transferring lender cash to the borrower and recording the debt contract
+    /// in the same atomic world transaction.
+    /// </summary>
+    public WorldKernelResult<IntegratedWorldState> IssueLoan(
+        string transactionId,
+        long expectedRevision,
+        WorldDay day,
+        string debtId,
+        string borrowerAccountId,
+        string lenderAccountId,
+        long principal,
+        int annualInterestBasisPoints,
+        int dueDay)
+    {
+        return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
+        {
+            if (string.IsNullOrWhiteSpace(debtId) ||
+                candidate.EconomicDebtItems.Any(debt => debt.Id == debtId) ||
+                principal <= 0 || annualInterestBasisPoints < 0 || dueDay <= day.Value)
+                throw new InvalidOperationException("贷款合同参数无效或债务编号重复");
+
+            var entryId = "loan:" + debtId + ":disbursement";
+            var transfer = EconomicLedgerEngine.Transfer(
+                candidate.EconomicAccountItems,
+                candidate.EconomicLedgerItems,
+                entryId,
+                day.Value,
+                lenderAccountId,
+                borrowerAccountId,
+                principal,
+                "loan_disbursement",
+                debtId);
+            if (!transfer.Success)
+                throw new InvalidOperationException(transfer.RejectionReason);
+
+            var debt = new EconomicDebtContract(
+                debtId, borrowerAccountId, lenderAccountId, principal,
+                annualInterestBasisPoints, day.Value, dueDay);
+            var worldEvent = new WorldEvent(
+                entryId, day, "loan_issued", debtId,
+                $"贷款 {debtId} 已发放本金 {principal}");
+            var next = candidate with
+            {
+                EconomicAccounts = transfer.Accounts,
+                EconomicLedger = transfer.Entries,
+                EconomicDebts = candidate.EconomicDebtItems.Append(debt).ToArray(),
+                Events = candidate.EventItems.Append(new WorldEventRecord(
+                    entryId, day.Value, worldEvent.EventType, worldEvent.Payload, debtId)).ToArray()
+            };
+            return (next, (IReadOnlyList<WorldEvent>)[worldEvent]);
+        });
+    }
+
+    /// <summary>
     /// Calculates a domain command batch on a private candidate and commits it through the kernel.
     /// This is the only supported way for application code to commit IntegratedWorldState changes.
     /// </summary>
