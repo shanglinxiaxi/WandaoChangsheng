@@ -50,7 +50,9 @@ public sealed class TaskDailyPhaseTests
         Assert.Equal(["rest-farmer"], next.TaskAssignmentItems.Select(x => x.TaskId).ToArray());
         Assert.Empty(initial.TaskAssignmentItems);
         Assert.Equal(initial.Society.Tasks, next.Society.Tasks);
-        Assert.All(initial.Society.People, person => Assert.Equal(10, person.Energy));
+        Assert.All(initial.Society.People.Where(person => person.Id != "carrier"),
+            person => Assert.Equal(10, person.Energy));
+        Assert.Equal(0, initial.Society.People.Single(person => person.Id == "carrier").Energy);
         Assert.Equal(11, next.Society.People.Single(person => person.Id == "farmer").Energy);
         Assert.Equal(0, next.Society.People.Single(person => person.Id == "carrier").Energy);
     }
