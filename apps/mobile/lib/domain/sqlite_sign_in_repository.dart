@@ -28,8 +28,8 @@ class SqliteSignInRepository implements SignInRepository {
     await db.transaction((txn) async {
       final existing = await txn.query('sign_in_state', where: 'id = 1');
       if (existing.isNotEmpty) return;
-      final SignInState state;
-      var inventory = <String, int>{};
+      late final SignInState state;
+      final inventory = <String, int>{};
       if (legacyRaw != null && legacyRaw.isNotEmpty) {
         final decoded = jsonDecode(legacyRaw);
         if (decoded is! Map<String, dynamic> ||
@@ -66,6 +66,8 @@ class SqliteSignInRepository implements SignInRepository {
           }
           inventory[entry.key as String] = entry.value as int;
         }
+      } else {
+        state = const SignInState();
       }
       await txn.insert('sign_in_state', {
         'id': 1, 'schema_version': 1, 'total_days': state.totalDays,
