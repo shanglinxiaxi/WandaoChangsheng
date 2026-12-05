@@ -382,7 +382,8 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 region.Id, supply, Math.Min(supply, employed), vacancies,
                 Math.Max(0, supply - Math.Min(supply, employed)), averageWage,
                 housingDemand, pressure, day,
-                farmerVacancies, merchantVacancies, carrierVacancies, officialVacancies));
+                farmerVacancies, merchantVacancies, carrierVacancies, officialVacancies,
+                (int)Math.Clamp(demand, 0L, 400000L)));
         }
 
         var marketByRegion = markets.ToDictionary(item => item.RegionId, StringComparer.Ordinal);
@@ -414,9 +415,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 LandPriceIndex = landPriceIndex,
                 WageIndex = Math.Clamp(region.WageIndex + wagePressure, 25, 500),
                 LaborSupply = market.LaborSupply,
-                LaborDemand = (int)Math.Clamp((long)market.FarmerVacancies + market.MerchantVacancies +
-                    market.CarrierVacancies + market.OfficialVacancies +
-                    (market.LaborSupply - market.Unemployment), 0L, 100000L),
+                LaborDemand = market.LaborDemand,
                 MigrationInflow = inflow,
                 MigrationOutflow = outflow,
                 Order = Math.Clamp(region.Order + orderDelta, 0, 100),
