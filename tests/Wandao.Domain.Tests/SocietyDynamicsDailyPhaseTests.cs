@@ -23,7 +23,8 @@ public sealed class SocietyDynamicsDailyPhaseTests
 
         var profile = Assert.Single(next.PersonProfileItems);
         Assert.Equal("farmer", profile.PersonId);
-        Assert.Equal(1, profile.BirthDay);
+        Assert.Equal(-3600, profile.BirthDay);
+        Assert.Equal(LifeStage.Adult, profile.Stage);
         var market = Assert.Single(next.LaborMarketItems);
         Assert.Equal(1, market.LaborSupply);
         Assert.Equal(1, market.Unemployment);
