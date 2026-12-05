@@ -1590,6 +1590,13 @@ class WorldAutoPlanner {
     if (approved.any((proposal) => !proposal.requiresApproval)) {
       throw StateError('自动规划授权状态无效');
     }
+    final reservedPlots = <String>{};
+    for (final proposal in approved) {
+      final parcelId = proposal.intent.parcelId;
+      if (parcelId != null && !reservedPlots.add(parcelId)) {
+        throw StateError('同一地块不能同时批准多个建设方案，请在自建与委托方案中择一');
+      }
+    }
     return const WorldTransactionEngine().execute(
       initial: state,
       transactionId: transactionId,
