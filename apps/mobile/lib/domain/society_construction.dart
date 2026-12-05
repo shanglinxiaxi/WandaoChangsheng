@@ -50,7 +50,7 @@ class SocietyConstructionProject {
     required this.type,
     this.progress = 0,
     this.delegated = false,
-    this.contractorSkill = 0,
+    this.contractorSkills = const <String, int>{},
     this.materialsCommitted = false,
   });
 
@@ -59,7 +59,7 @@ class SocietyConstructionProject {
   final SocietyBuildingType type;
   final int progress;
   final bool delegated;
-  final int contractorSkill;
+  final Map<String, int> contractorSkills;
   final bool materialsCommitted;
 
   SocietyConstructionProject copyWith({
@@ -72,7 +72,7 @@ class SocietyConstructionProject {
         type: type,
         progress: progress ?? this.progress,
         delegated: delegated,
-        contractorSkill: contractorSkill,
+        contractorSkills: contractorSkills,
         materialsCommitted: materialsCommitted ?? this.materialsCommitted,
       );
 }
@@ -244,7 +244,7 @@ class SocietyConstructionEngine {
     required SocietyBuildingType type,
     required SocietyConstructionContext context,
     required bool delegated,
-    int contractorSkill = 0,
+    Map<SocietySkill, int> contractorSkills = const {},
   }) {
     if (projectId.trim().isEmpty) throw ArgumentError('建设项目编号不能为空');
     final blueprint = quote(type);
@@ -271,9 +271,10 @@ class SocietyConstructionEngine {
       if (!context.officialAuthorization) {
         throw StateError('委托建设需要治理权限或正式授权');
       }
-      if (contractorSkill < blueprint.minimumSkills.values
-          .fold<int>(0, (sum, value) => sum + value)) {
-        throw StateError('承包方技能不足，不能承接该工程');
+      for (final requirement in blueprint.minimumSkills.entries) {
+        if ((contractorSkills[requirement.key] ?? 0) < requirement.value) {
+          throw StateError('承包方技能不足：${requirement.key.name}');
+        }
       }
       final contract = blueprint.treasuryCost * 2;
       if (context.treasury < contract) throw StateError('财政不足，无法支付委托合同');
@@ -283,7 +284,9 @@ class SocietyConstructionEngine {
           regionId: context.regionId,
           type: type,
           delegated: true,
-          contractorSkill: contractorSkill,
+          contractorSkills: Map.unmodifiable({
+            for (final entry in contractorSkills.entries) entry.key.name: entry.value,
+          }),
         ),
         materialsAfter: Map.unmodifiable(context.materials),
         treasuryAfter: context.treasury - contract,
@@ -331,16 +334,15 @@ class SocietyConstructionEngine {
     if (availableLabor < blueprint.minimumLabor) {
       throw StateError('施工劳动力不足，工程停工');
     }
-    var skill = project.contractorSkill;
-    if (!project.delegated) {
-      skill = 0;
-      for (final requirement in blueprint.minimumSkills.entries) {
-        final actual = workerSkills[requirement.key] ?? 0;
-        if (actual < requirement.value) {
-          throw StateError('施工技能不足：${requirement.key.name}');
-        }
-        skill += actual;
+    var skill = 0;
+    for (final requirement in blueprint.minimumSkills.entries) {
+      final actual = project.delegated
+          ? (project.contractorSkills[requirement.key.name] ?? 0)
+          : (workerSkills[requirement.key] ?? 0);
+      if (actual < requirement.value) {
+        throw StateError('施工技能不足：${requirement.key.name}');
       }
+      skill += actual;
     }
     final laborFactor = (availableLabor ~/ blueprint.minimumLabor).clamp(1, 3).toInt();
     final progress = project.progress + (10 + skill ~/ 3) * laborFactor;
