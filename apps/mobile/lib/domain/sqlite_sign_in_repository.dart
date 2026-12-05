@@ -159,8 +159,9 @@ class SqliteSignInRepository implements SignInRepository {
     required SignInMilestone milestone,
   }) async {
     final item = GameItemCatalog.get(milestone.rewardKey);
-    final catalogEntry = SignInRewardCatalog.milestones
-        .where((entry) => entry.id == milestone.id).firstOrNull;
+    final catalogEntries = SignInRewardCatalog.milestones
+        .where((entry) => entry.id == milestone.id).toList();
+    final catalogEntry = catalogEntries.isEmpty ? null : catalogEntries.first;
     if (item == null || !SignInRewardPolicy.isValid(milestone) ||
         catalogEntry == null || catalogEntry.rewardKey != milestone.rewardKey ||
         catalogEntry.quantity != milestone.quantity ||
