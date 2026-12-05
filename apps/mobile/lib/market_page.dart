@@ -94,12 +94,22 @@ class _MarketPageState extends State<MarketPage> {
       changed = true;
     }
 
-    if (!accounts.any((item) => item.id == merchantId)) {
+    var merchantIndex = accounts.indexWhere((item) => item.id == merchantId);
+    if (merchantIndex < 0) {
       accounts.add(const WorldEconomicAccount(
         id: merchantId,
         ownerId: 'river-market',
         regionId: 'river',
-        cash: 0,
+        cash: 10000,
+      ));
+      merchantIndex = accounts.length - 1;
+      entries.add(WorldAccountEntry(
+        id: 'market-maker-start',
+        day: world.society.day,
+        accountId: merchantId,
+        category: 'market_seed_capital',
+        cashDelta: 10000,
+        cashBalanceAfter: 10000,
       ));
       changed = true;
     }
@@ -126,6 +136,47 @@ class _MarketPageState extends State<MarketPage> {
         ));
         changed = true;
       }
+    }
+
+    var merchantCash = accounts[merchantIndex].cash;
+    const bids = <(String, int, int)>[
+      ('grain', 100, 3),
+      ('wood', 40, 5),
+      ('herbs', 20, 9),
+      ('stone', 50, 4),
+    ];
+    for (final bid in bids) {
+      final id = 'seed-bid-river-${bid.$1}';
+      if (!orders.any((item) => item.id == id)) {
+        final reserve = bid.$2 * bid.$3;
+        if (merchantCash < reserve) throw StateError('集市做市资金不足，不能建立初始求购单');
+        merchantCash -= reserve;
+        orders.add(WorldMarketOrder(
+          id: id,
+          regionId: 'river',
+          accountId: merchantId,
+          good: bid.$1,
+          side: WorldOrderSide.buy,
+          quantity: bid.$2,
+          remaining: bid.$2,
+          unitPrice: bid.$3,
+          placedDay: world.society.day,
+          reservedCash: reserve,
+        ));
+        entries.add(WorldAccountEntry(
+          id: '$id:reserve',
+          day: world.society.day,
+          accountId: merchantId,
+          category: 'market_buy_reserve',
+          cashDelta: -reserve,
+          cashBalanceAfter: merchantCash,
+          referenceId: id,
+        ));
+        changed = true;
+      }
+    }
+    if (merchantCash != accounts[merchantIndex].cash) {
+      accounts[merchantIndex] = accounts[merchantIndex].copyWith(cash: merchantCash);
     }
 
     if (!changed) return world;
