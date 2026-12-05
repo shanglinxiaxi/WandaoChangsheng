@@ -57,3 +57,14 @@ Unity 6 LTS 兼容目标已确定：
 
 采用显式、最小化、版本化的数据结构，并避免将权威状态重复存入场景对象。参照 Unity 官方序列化建议：
 https://docs.unity.cn/Manual/script-serialization-best-practices.html
+
+
+## Unity 6 领域程序集桥接增量
+
+- 领域项目目标框架已调整为 `.NET Standard 2.1`，并增加 CI 显式兼容构建。
+- CI 将发布 `Wandao.Domain.dll` artifact，供 Unity 项目放入 `Assets/Plugins/`。
+- `Unity/Assets/Scripts/WorldKernelHost.cs` 提供 Unity 6 场景宿主：单例内核、`DontDestroyOnLoad` 跨场景保留、快照读取、统一命令提交、单日推进。
+- `Unity/Assets/Scripts/Wandao.Unity.Runtime.asmdef` 隔离 Unity 运行时代码。
+- Unity 接入步骤见 `Unity/README.md`。
+
+注意：领域程序集的 .NET Standard 2.1 编译与 .NET 集成测试可以由 CI 验证；Unity Editor/Android Player 的实际导入编译仍需在 Unity 6 工程中验证。本仓库目前尚无完整 Unity 工程文件。
