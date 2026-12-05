@@ -219,262 +219,71 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     Map<SocietyRole, int>? crewOverride,
     SocietySkill? trainingSkill,
   }) async {
-    final state = _society;
-    if (_busy || state == null) return;
-    setState(() => _busy = true);
-    try {
-      final taskId = 'task-${state.day}-${action.name}-${state.tasks.length}';
-      SocietyTask? task;
-      if (action == SocietyAction.trainSkill && trainingSkill != null) {
-        final candidates = state.people.where((person) =>
-            person.active && person.energy >= 2 && person.regionId == regionId).toList()
-          ..sort((a, b) {
-            final skillOrder = b.skillRank(trainingSkill).compareTo(a.skillRank(trainingSkill));
-            if (skillOrder != 0) return skillOrder;
-            final energyOrder = b.energy.compareTo(a.energy);
-            return energyOrder != 0 ? energyOrder : a.id.compareTo(b.id);
-          });
-        if (candidates.length >= 2) {
-          task = SocietyTask(
-            id: taskId,
-            action: action,
-            actorIds: [candidates.first.id, candidates.last.id],
-            regionId: regionId,
-            householdId: householdId,
-            targetRegionId: targetRegionId,
-            amount: amount,
-          );
-        }
-      } else {
-        task = const SocietyTaskPlanner().assign(
-          state: state,
-          taskId: taskId,
+    final world = _integratedWorld;
+    final state = world?.society ?? _society;
+    if (_busy || state == null || world == null) return;
+
+    final taskId = 'task-${state.day}-${action.name}-${state.tasks.length}';
+    SocietyTask? task;
+    if (action == SocietyAction.trainSkill && trainingSkill != null) {
+      final candidates = state.people.where((person) =>
+          person.active && person.energy >= 2 && person.regionId == regionId).toList()
+        ..sort((a, b) {
+          final skillOrder = b.skillRank(trainingSkill).compareTo(a.skillRank(trainingSkill));
+          if (skillOrder != 0) return skillOrder;
+          final energyOrder = b.energy.compareTo(a.energy);
+          return energyOrder != 0 ? energyOrder : a.id.compareTo(b.id);
+        });
+      if (candidates.length >= 2) {
+        task = SocietyTask(
+          id: taskId,
           action: action,
+          actorIds: [candidates.first.id, candidates.last.id],
           regionId: regionId,
-          crew: crewOverride ?? {role: 1},
           householdId: householdId,
           targetRegionId: targetRegionId,
           amount: amount,
         );
       }
-      if (task == null) {
-        if (mounted) setState(() => _societyMessage = '没有符合岗位、精力要求的可用人物');
-        return;
-      }
-      final queued = SocietyTask(
-        id: task.id,
-        action: task.action,
-        actorIds: task.actorIds,
-        regionId: task.regionId,
-        householdId: task.householdId,
-        targetRegionId: task.targetRegionId,
-        amount: task.amount,
-        priority: priority,
-        dependsOn: dependsOn,
-        trainingSkill: trainingSkill,
+    } else {
+      task = const SocietyTaskPlanner().assign(
+        state: state,
+        taskId: taskId,
+        action: action,
+        regionId: regionId,
+        crew: crewOverride ?? {role: 1},
+        householdId: householdId,
+        targetRegionId: targetRegionId,
+        amount: amount,
       );
-      final updated = SocietyWorldState(
-        day: state.day,
-        people: state.people,
-        households: state.households,
-        regions: state.regions,
-        tasks: [...state.tasks, queued],
-        completedTaskIds: state.completedTaskIds,
-        weatherSeed: state.weatherSeed,
-        taxCost: state.taxCost,
-        version: state.version,
-        couplingVersion: state.couplingVersion,
-      );
-      await _repository.saveSocietyWorldState(updated);
-      final integrated = _integratedWorld;
-      if (integrated != null) {
-        _integratedWorld = IntegratedWorldState(
-          society: updated,
-          land: integrated.land,
-          buildings: integrated.buildings,
-          projects: integrated.projects,
-          stocks: integrated.stocks,
-          health: integrated.health,
-          contractors: integrated.contractors,
-          events: integrated.events,
-          schemaVersion: integrated.schemaVersion,
-        );
-      }
-      if (mounted) {
-        setState(() {
-          _society = updated;
-          _societyMessage = '已排入任务：${queued.id}';
-        });
-      }
-    } catch (error) {
-      if (mounted) setState(() => _societyMessage = '任务保存失败：$error');
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
-  }
-
-  Future<void> _advanceSocietyDay() async {
-    final state = _state;
-    final society = _society;
-    if (_busy || state == null || society == null) return;
-    setState(() => _busy = true);
-    try {
-      final tickId = 'society-${state.day}-${DateTime.now().toUtc().microsecondsSinceEpoch}';
-      final result = await _repository.settleWorldTick(
-        tickId: tickId,
-        action: ValleyActionType.advanceDay,
-        actorId: state.actorId,
-        initialSocietyState: society,
-        initialIntegratedState: _integratedWorld,
-      );
-      final ledger = result.ledger;
-      final events = result.events;
-      if (!mounted) return;
-      setState(() {
-        _state = result.valley.state;
-        _society = result.society.state;
-        _integratedWorld = result.integrated ?? _integratedWorld;
-        _ledger = ledger;
-        _events = events;
-        _societyMessage = result.society.summaries.isEmpty
-            ? '社会与河谷世界已共同推进一日'
-            : result.society.summaries.join('；');
-      });
-    } catch (error) {
-      if (mounted) {
-        setState(() => _societyMessage = '世界事务未提交，两个日期及状态保持不变：$error');
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    if (task == null) {
+      if (mounted) setState(() => _societyMessage = '没有符合岗位、精力要求的可用人物');
+      return;
     }
-  }
-
-  String get _lesson {
-    switch (_state?.tutorialStep ?? 0) {
-      case 0:
-        return '第一课：观察田间、仓廪、市场、官库与主事人物。';
-      case 1:
-        return '第二课：人物组织生产，收获先进入田间库存，不会凭空直接变成官仓粮食。';
-      case 2:
-        return '第三课：入仓受仓储容量限制。仓满时必须先扩建仓廪或安排运输。';
-      case 3:
-        return '第四课：运输把仓廪粮食转到市场，并产生明确运费。';
-      case 4:
-        return '第五课：贸易只能出售市场库存，收入进入官库；税粮来自人口征收。';
-      case 5:
-        return '第六课：赈济同时消耗官库资金和仓廪粮食，改善地方秩序。';
-      default:
-        return '基础经济引导已完成。后续社会系统将在同一时间、人物行动和资源账本上扩展。';
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final state = _state;
-    return Scaffold(
-      appBar: AppBar(title: const Text('史海长河 · 河谷州')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : state == null
-              ? Center(child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(_message),
-                ))
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    const Text('第一章 · 丰年与仓廪',
-                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 6),
-                    const Text('原创历史模拟切片 · 生产、仓储、运输、贸易、税收与赈济联动'),
-                    const SizedBox(height: 12),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('河谷州 · 第${state.day}日',
-                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 12),
-                            _metric('主事人物', state.actorName),
-                            _metric('身份 / 技能', '${state.actorRole} / ${state.actorSkill}'),
-                            _metric('行动精力', '${state.actorEnergy} / 10'),
-                            _metric('人口', '${state.population}'),
-                            _metric('田间待收粮', '${state.fieldGrain} 石'),
-                            _metric('仓廪库存', '${state.grain} / ${state.granaryCapacity} 石'),
-                            _metric('市场待售粮', '${state.marketGrain} 石'),
-                            _metric('运输能力', '${state.transportCapacity} 石 / 日'),
-                            _metric('官库资金', '${state.treasury} 两'),
-                            _metric('粮食市价', '${state.grainPrice} 两 / 石'),
-                            _metric('地方秩序', '${state.order} / 100'),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('新手互动引导', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 8),
-                            Text(_lesson),
-                            const SizedBox(height: 10),
-                            LinearProgressIndicator(value: state.tutorialStep / 6),
-                            Text('已完成操作阶段：${state.tutorialStep} / 6'),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text('人物行动', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    _actionButton('组织生产', '根据耕地规模和人物技能形成田间收获', ValleyActionType.harvest),
-                    _actionButton('粮食入仓', '将田间余粮转入仓廪，受仓储容量限制', ValleyActionType.store),
-                    _actionButton('修建仓廪', '消耗 20 两，仓储上限增加 50 石', ValleyActionType.buildGranary),
-                    _actionButton('安排运输', '将仓廪粮食运至市场，按运输量支付运费', ValleyActionType.transport),
-                    _actionButton('开放粮食贸易', '出售已运抵市场的全部粮食，收入进入官库', ValleyActionType.openTrade),
-                    _actionButton('征收税粮', '按人口规模征收税粮；仓储不足时不能征收', ValleyActionType.collectTax),
-                    _actionButton('拨粮赈济', '消耗 10 石粮食与 15 两资金，改善地方秩序', ValleyActionType.relief),
-                    _actionButton('休整一日', '推进一天，恢复 5 点行动精力', ValleyActionType.rest),
-                    const SizedBox(height: 12),
-                    Card(child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(_message),
-                    )),
-                    const SizedBox(height: 16),
-                    _buildSocietyPanel(),
-                    const SizedBox(height: 12),
-                    _buildIntegratedWorldPanel(),
-                    const SizedBox(height: 12),
-                    const Text('资源账本', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    if (_ledger.isEmpty)
-                      const Text('尚无资源变动。')
-                    else
-                      ..._ledger.reversed.take(16).map((row) => ListTile(
-                            dense: true,
-                            title: Text('${row['resource']}  ${(row['delta'] as int) > 0 ? '+' : ''}${row['delta']}'),
-                            subtitle: Text('第${row['day']}日 · ${row['actor_id']} · ${row['action_id']}'),
-                          )),
-                    const SizedBox(height: 12),
-                    const Text('世界事件记录', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    if (_events.isEmpty)
-                      const Text('尚未发生事件。')
-                    else
-                      ..._events.reversed.take(10).map((row) => ListTile(
-                            dense: true,
-                            title: Text('第${row['day']}日 · ${row['event_type']} · ${row['actor_id']}'),
-                            subtitle: Text(row['payload'].toString()),
-                          )),
-                    const SizedBox(height: 16),
-                    const Text(
-                      '规则边界：人口、土地、技能、建筑、教育、医疗、市场、财政和城防通过统一世界事务结算。建设失败不扣资源；委托建设也必须满足土地、前置建筑、合同、技能与劳动力条件。',
-                      style: TextStyle(color: Colors.white60),
-                    ),
-                  ],
-                ),
+    final queued = SocietyTask(
+      id: task.id,
+      action: task.action,
+      actorIds: task.actorIds,
+      regionId: task.regionId,
+      householdId: task.householdId,
+      targetRegionId: task.targetRegionId,
+      amount: task.amount,
+      priority: priority,
+      dependsOn: dependsOn,
+      trainingSkill: trainingSkill,
+    );
+    await _runIntegratedIntents(
+      [
+        WorldIntent(
+          id: 'schedule:${queued.id}',
+          type: WorldIntentType.scheduleSocietyTask,
+          regionId: queued.regionId,
+          actorIds: queued.actorIds,
+          societyTask: queued,
+        ),
+      ],
+      message: '已排入统一世界任务队列：${queued.id}',
     );
   }
 
