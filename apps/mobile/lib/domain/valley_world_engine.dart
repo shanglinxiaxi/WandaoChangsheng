@@ -217,8 +217,8 @@ class ValleyWorldEngine {
     switch (action) {
       case ValleyActionType.harvest:
         if (state.farmland == 0) throw StateError('没有可耕作土地');
-        if (state.lastHarvestDay > 0 && state.day - state.lastHarvestDay < 30) {
-          throw StateError('距离上次收获不足一个生产周期');
+        if (state.lastHarvestDay > 0 && state.day - state.lastHarvestDay < 90) {
+          throw StateError('距离上次收获不足一个生产季度');
         }
         if (state.fieldGrain > 0) throw StateError('田间仍有未入仓粮食，请先安排入仓');
         final produced = state.farmland * (8 + state.actorSkill);
@@ -279,8 +279,8 @@ class ValleyWorldEngine {
         summary = '售出市场粮食 $sold 石，按当前价格收入 $revenue 两';
         break;
       case ValleyActionType.collectTax:
-        if (state.lastTaxDay > 0 && state.day - state.lastTaxDay < 30) {
-          throw StateError('本期税粮已经征收，需等待下一征收周期');
+        if (state.lastTaxDay > 0 && state.day - state.lastTaxDay < 90) {
+          throw StateError('本季度税粮已经征收，需等待下一征收周期');
         }
         final tax = (state.population + 19) ~/ 20;
         if (tax <= 0) throw StateError('当前人口不足以形成税粮');
