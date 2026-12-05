@@ -398,6 +398,60 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
             if (!tasks.TryGetValue(assignment.TaskId, out var task) || completed.Contains(task.Id))
                 continue;
 
+            var unavailableActor = assignment.ActorIds.Any(actorId =>
+            {
+                var person = people.FirstOrDefault(item => item.Id == actorId);
+                return person is null || !IsEligible(person, task,
+                    candidate.PersonProfileItems, occupied);
+            });
+            if (unavailableActor)
+            {
+                var requiredRole = RequiredRole(task.Action);
+                var requiredSkill = RequiredSkill(task.Action);
+                var replacements = people.Where(person =>
+                        IsEligible(person, task, candidate.PersonProfileItems, occupied) &&
+                        (requiredRole is null || person.Role == requiredRole))
+                    .OrderByDescending(person => requiredSkill is null ? 0 : person.SkillRank(requiredSkill.Value))
+                    .ThenByDescending(person => candidate.PersonProfileItems
+                        .FirstOrDefault(profile => profile.PersonId == person.Id)?.Health ?? 100)
+                    .ThenByDescending(person => person.Energy)
+                    .ThenBy(person => person.Workload)
+                    .ThenBy(person => person.Id, StringComparer.Ordinal)
+                    .Take(assignment.ActorIds.Count).ToArray();
+                if (replacements.Length != assignment.ActorIds.Count ||
+                    !RolesSatisfy(task.Action, replacements))
+                {
+                    SetAssignment(index, assignment with
+                    {
+                        Status = TaskAssignmentStatus.Deferred,
+                        RemainingTravelDays = 0,
+                        Note = "原分派人员不可用，等待满足健康、技能和精力要求的替补人员",
+                        AttemptCount = checked(assignment.AttemptCount + 1)
+                    });
+                    Emit(task, "deferred", "society_task_deferred",
+                        $"任务 {task.Id} 暂缓：没有满足条件的替补人员");
+                    continue;
+                }
+
+                var replacementIds = replacements.Select(person => person.Id).ToArray();
+                task = task with { ActorIds = replacementIds };
+                tasks[task.Id] = task;
+                assignment = assignment with
+                {
+                    ActorIds = replacementIds,
+                    AssignedDay = context.Day.Value,
+                    Status = task.TravelDays > 0
+                        ? TaskAssignmentStatus.InProgress : TaskAssignmentStatus.Assigned,
+                    RemainingTravelDays = task.TravelDays,
+                    Note = "已根据人员健康、技能、精力和工作负荷重新分派",
+                    AttemptCount = checked(assignment.AttemptCount + 1)
+                };
+                SetAssignment(index, assignment);
+                Emit(task, "reassigned", "society_task_reassigned",
+                    $"任务 {task.Id} 已重新分派给 {string.Join(",", replacementIds)}");
+                continue;
+            }
+
             if (assignment.RemainingTravelDays > 1)
             {
                 SetAssignment(index, assignment with
