@@ -29,7 +29,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('世界档案（1）'), findsOneWidget);
-    expect(find.textContaining('秘境已纳入世界档案'), findsOneWidget);
+    expect(find.textContaining('秘境已纳入本次游玩期间的世界档案'), findsOneWidget);
   });
 
   testWidgets('fusion requires two archived worlds', (tester) async {
