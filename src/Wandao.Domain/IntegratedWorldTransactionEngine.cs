@@ -643,6 +643,12 @@ public sealed class WorldTransactionEngine
                 assignment.RemainingTravelDays < 0 || assignment.AttemptCount < 0 ||
                 !Enum.IsDefined(assignment.Status))
                 throw new InvalidOperationException($"任务分派记录无效：{assignment.TaskId}");
+        var assignedActorDays = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var assignment in state.TaskAssignmentItems.Where(item =>
+            item.Status is TaskAssignmentStatus.Assigned or TaskAssignmentStatus.InProgress or TaskAssignmentStatus.Completed))
+            foreach (var actorId in assignment.ActorIds)
+                if (!assignedActorDays.Add(assignment.AssignedDay + "|" + actorId))
+                    throw new InvalidOperationException($"同一人员同一天不能重复承接任务：{actorId}/{assignment.AssignedDay}");
         ids.Clear();
         foreach (var profile in state.CultivationProfileItems)
         {
