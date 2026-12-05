@@ -255,6 +255,104 @@ void main() {
     expect(result.events.any((event) => event.type == 'disease_mortality'), isTrue);
   });
 
+  test('automatic planner proposes a qualified delegated granary and requires approval', () {
+    const state = IntegratedWorldState(
+      society: SocietyWorldState(
+        households: [
+          SocietyHousehold(
+            id: 'family', regionId: 'river', population: 30, grain: 100,
+          ),
+        ],
+        regions: [
+          SocietyRegion(
+            id: 'river', name: '河谷', warehouse: 10, capacity: 20,
+            treasury: 100,
+          ),
+        ],
+      ),
+      land: [
+        WorldLandParcel(
+          id: 'site', regionId: 'river', area: 10, quality: 60,
+          ownerId: 'player', use: WorldLandUse.wilderness,
+          title: WorldLandTitle.crown,
+        ),
+      ],
+      stocks: [
+        WorldResourceStock(regionId: 'river', items: {'timber': 20, 'stone': 10}),
+      ],
+      contractors: [
+        WorldContractor(
+          id: 'guild', regionId: 'river', name: '营造行会',
+          skills: {'construction': 3}, availableLabor: 6,
+        ),
+      ],
+    );
+    final proposals = const WorldAutoPlanner().propose(
+      state,
+      requesterId: 'player',
+    );
+    expect(proposals, hasLength(1));
+    expect(proposals.single.intent.buildingType, SocietyBuildingType.granary);
+    expect(proposals.single.intent.delegated, isTrue);
+    final result = const WorldAutoPlanner().executeApproved(
+      state: state,
+      transactionId: 'approved-granary',
+      proposals: proposals,
+      approvedPlanIds: {proposals.single.id},
+    );
+    expect(result.state.projects.single.delegated, isTrue);
+    expect(result.state.society.regions.single.treasury, 80);
+    expect(result.state.land.single.reservedByProjectId, result.state.projects.single.id);
+  });
+
+  test('active construction reserves local workforce and creates market demand', () {
+    final builder = const SocietyPerson(
+      id: 'builder', name: '工匠', role: SocietyRole.official,
+    ).allocateSkills({SocietySkill.construction.name: 3});
+    const initial = IntegratedWorldState(
+      society: SocietyWorldState(
+        people: [
+          SocietyPerson(id: 'builder', name: '工匠', role: SocietyRole.official,
+            skills: { 'construction': 3 }),
+          SocietyPerson(id: 'worker-2', name: '劳工乙', role: SocietyRole.farmer),
+          SocietyPerson(id: 'worker-3', name: '劳工丙', role: SocietyRole.carrier),
+        ],
+        households: [
+          SocietyHousehold(
+            id: 'family', regionId: 'river', population: 10,
+            adultCount: 10, grain: 100,
+          ),
+        ],
+        regions: [SocietyRegion(id: 'river', name: '河谷', treasury: 100)],
+      ),
+      land: [
+        WorldLandParcel(
+          id: 'site', regionId: 'river', area: 10, quality: 70,
+          ownerId: 'player', use: WorldLandUse.wilderness,
+        ),
+      ],
+      stocks: [
+        WorldResourceStock(regionId: 'river', items: {'timber': 20, 'stone': 10}),
+      ],
+    );
+    final result = engine.execute(
+      initial: initial,
+      transactionId: 'reserved-workforce',
+      advanceDay: false,
+      intents: const [
+        WorldIntent(
+          id: 'start', type: WorldIntentType.startConstruction,
+          regionId: 'river', requesterId: 'player',
+          actorIds: ['builder', 'worker-2', 'worker-3'],
+          projectId: 'granary', parcelId: 'site',
+          buildingType: SocietyBuildingType.granary,
+        ),
+      ],
+    ).state;
+    expect(result.society.regions.single.constructionDemand, 1);
+    expect(const WorldTransactionEngine().laborByRegion(result).single.availableLabor, 7);
+  });
+
   test('construction projects, land, buildings and health records round-trip', () {
     const state = IntegratedWorldState(
       society: SocietyWorldState(),
