@@ -414,9 +414,55 @@ class WorldTransactionEngine {
         throw StateError('建设进度越界：${project.id}');
       }
     }
+    final regionIds = state.society.regions.map((region) => region.id).toSet();
+    final householdIds = state.society.households.map((home) => home.id).toSet();
+    for (final parcel in state.land) {
+      if (!regionIds.contains(parcel.regionId)) {
+        throw StateError('地块引用了不存在的地区：${parcel.id}');
+      }
+    }
+    final buildingKeys = <String>{};
+    for (final building in state.buildings) {
+      if (!regionIds.contains(building.regionId)) {
+        throw StateError('建筑引用了不存在的地区：${building.id}');
+      }
+      if (!buildingKeys.add('${building.regionId}:${building.type.name}')) {
+        throw StateError('同一地区不能重复登记同类建筑：${building.regionId}/${building.type.name}');
+      }
+    }
+    for (final project in state.projects) {
+      if (!regionIds.contains(project.regionId)) {
+        throw StateError('建设项目引用了不存在的地区：${project.id}');
+      }
+      if (project.landParcelId != null &&
+          !state.land.any((parcel) => parcel.id == project.landParcelId &&
+              parcel.reservedByProjectId == project.id)) {
+        throw StateError('建设项目与预留地块不一致：${project.id}');
+      }
+    }
+    final stockRegionIds = <String>{};
     for (final stock in state.stocks) {
+      if (!regionIds.contains(stock.regionId) || !stockRegionIds.add(stock.regionId)) {
+        throw StateError('材料库存地区不存在或重复：${stock.regionId}');
+      }
       if (stock.items.values.any((amount) => amount < 0)) {
         throw StateError('地区材料库存不能为负：${stock.regionId}');
+      }
+    }
+    final healthIds = <String>{};
+    for (final record in state.health) {
+      if (!householdIds.contains(record.householdId) ||
+          !healthIds.add(record.householdId) ||
+          record.diseaseBurden < 0 || record.diseaseBurden > 100 ||
+          record.sanitation < 0 || record.sanitation > 100 ||
+          record.nutrition < 0 || record.nutrition > 100) {
+        throw StateError('人口健康记录无效：${record.householdId}');
+      }
+    }
+    for (final contractor in state.contractors) {
+      if (!regionIds.contains(contractor.regionId) || contractor.availableLabor < 0 ||
+          contractor.skills.values.any((rank) => rank < 0 || rank > 100)) {
+        throw StateError('承包方资质或地区数据无效：${contractor.id}');
       }
     }
   }
@@ -719,7 +765,8 @@ class WorldTransactionEngine {
           );
           replaceBuilding(result.building);
           replaceStock(stock.copyWith(items: result.materialsAfter));
-          replaceRegion(region.copyWith(treasury: result.treasuryAfter));
+          final upgradedRegion = _commissionEffect(building.type, region);
+          replaceRegion(upgradedRegion.copyWith(treasury: result.treasuryAfter));
           addEvent(intent, 'building_upgraded', '建筑 ${building.id} 已升级至 ${result.building.level}级');
           break;
 
@@ -1142,11 +1189,11 @@ class WorldAutoPlanner {
           regionalBuildings.any((building) => building.type == SocietyBuildingType.academy)) {
         suggested = SocietyBuildingType.infirmary;
         rationale = '人口疾病负担偏高，需要医疗与卫生设施';
-      } else if (region.order < 45 &&
+      } else if (population >= 20 && region.order >= 40 &&
           !regionalBuildings.any((building) => building.type == SocietyBuildingType.wall) &&
           regionalBuildings.any((building) => building.type == SocietyBuildingType.workshop)) {
         suggested = SocietyBuildingType.wall;
-        rationale = '地区秩序偏低，需要基础防御设施';
+        rationale = '人口与工程能力达到要求，可建设基础防御设施';
       } else if (population >= 20 && region.order >= 40 &&
           !regionalBuildings.any((building) => building.type == SocietyBuildingType.fortress) &&
           regionalBuildings.any((building) => building.type == SocietyBuildingType.wall) &&
