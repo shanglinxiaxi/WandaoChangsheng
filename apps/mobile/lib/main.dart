@@ -115,20 +115,24 @@ class _ChroniclePageState extends State<ChroniclePage> {
     });
   }
 
-  void _fuse() {
+  Future<void> _fuse() async {
     if (_archives.length < 2) {
       setState(() => _message = '融合需要至少两处已保存的秘境。');
       return;
     }
+    final a = _archives[_archives.length - 1];
+    final b = _archives[_archives.length - 2];
+    final fused = _forge.fuse(a, b);
+    final repository = CoreGameRepository();
+    await repository.deleteDungeon(a.id);
+    await repository.deleteDungeon(b.id);
+    await repository.saveDungeon(fused);
+    if (!mounted) return;
     setState(() {
-      final a = _archives.removeAt(_archives.length - 1);
-      final b = _archives.removeAt(_archives.length - 1);
-      final fused = _forge.fuse(a, b);
+      _archives.removeLast();
+      _archives.removeLast();
       _archives.add(fused);
-      _message = '两方天地的规则开始交融，新的融合界已经生成。';
-      CoreGameRepository().deleteDungeon(a.id);
-      CoreGameRepository().deleteDungeon(b.id);
-      CoreGameRepository().saveDungeon(fused);
+      _message = '两方天地的规则开始交融，新的融合界已经保存。';
     });
   }
 
