@@ -438,11 +438,14 @@ public sealed class WorldTransactionEngine
                 home.ChildCount + home.AdultCount + home.ElderCount > home.Population)
                 throw new InvalidOperationException($"家庭编号、人口结构或地区无效：{home.Id}");
         foreach (var person in state.Society.People)
-            if (person.HouseholdId is not null &&
-                !state.Society.Households.Any(home => home.Id == person.HouseholdId) ||
+            if (person.Energy is < 0 or > 100 || person.Experience < 0 ||
+                person.Level < 1 || person.Workload < 0 || person.Skill is < 0 or > 100 ||
+                person.Skills?.Any(skill => !Enum.IsDefined(skill.Key) || skill.Value is < 0 or > 100) == true ||
+                person.HouseholdId is not null &&
+                    !state.Society.Households.Any(home => home.Id == person.HouseholdId) ||
                 person.EconomicAccountId is not null &&
-                !state.EconomicAccountItems.Any(account => account.Id == person.EconomicAccountId))
-                throw new InvalidOperationException($"人物家庭或经济账户引用无效：{person.Id}");
+                    !state.EconomicAccountItems.Any(account => account.Id == person.EconomicAccountId))
+                throw new InvalidOperationException($"人物属性、家庭或经济账户引用无效：{person.Id}");
         foreach (var home in state.Society.Households)
             if (home.EconomicAccountId is not null &&
                 !state.EconomicAccountItems.Any(account => account.Id == home.EconomicAccountId))
