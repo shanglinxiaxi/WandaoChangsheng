@@ -751,7 +751,12 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
               ...proposals.map((proposal) => ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                title: Text(proposal.intent.buildingType!.name),
+                title: Text(
+                  proposal.intent.buildingType?.name ??
+                      (proposal.intent.type == WorldIntentType.repairBuilding
+                          ? '修缮现有建筑'
+                          : '升级现有建筑'),
+                ),
                 subtitle: Text(proposal.rationale +
                     (proposal.intent.delegated ? ' · 委托：${proposal.intent.contractorId}' : ' · 自建')),
                 trailing: TextButton(
