@@ -161,6 +161,7 @@ public sealed class SocietyTaskExecutionTests
             new SocietyState(11,
                 [
                     new Person("farmer", "农户", SocietyRole.Farmer, "river", "home"),
+                    new Person("farmer-2", "农户乙", SocietyRole.Farmer, "river", "home"),
                     new Person("carrier", "脚夫", SocietyRole.Carrier, "river")
                 ],
                 [new Household("home", "river", Population: 5, Grain: 20)],
@@ -171,7 +172,7 @@ public sealed class SocietyTaskExecutionTests
                 [
                     new SocietyTask("harvest", SocietyAction.Harvest, ["farmer"], "river",
                         HouseholdId: "home", Amount: 3),
-                    new SocietyTask("store", SocietyAction.Store, ["farmer"], "river",
+                    new SocietyTask("store", SocietyAction.Store, ["farmer-2"], "river",
                         HouseholdId: "home", Amount: 5),
                     new SocietyTask("transport", SocietyAction.Transport, ["carrier"], "river",
                         TargetRegionId: "coast", Amount: 4)
@@ -179,7 +180,7 @@ public sealed class SocietyTaskExecutionTests
             TaskAssignments:
             [
                 new SocietyTaskAssignment("harvest", 11, ["farmer"]),
-                new SocietyTaskAssignment("store", 11, ["farmer"]),
+                new SocietyTaskAssignment("store", 11, ["farmer-2"]),
                 new SocietyTaskAssignment("transport", 11, ["carrier"])
             ]);
 
@@ -200,7 +201,8 @@ public sealed class SocietyTaskExecutionTests
         var state = new IntegratedWorldState(
             new SocietyState(11,
                 [
-                    new Person("official", "官吏", SocietyRole.Official, "river")
+                    new Person("official", "官吏", SocietyRole.Official, "river"),
+                    new Person("official-2", "官吏乙", SocietyRole.Official, "river")
                 ],
                 [new Household("home", "river", EconomicAccountId: "home-cash")],
                 [new Region("river", "河谷", TreasuryAccountId: "treasury",
@@ -208,7 +210,7 @@ public sealed class SocietyTaskExecutionTests
                 [
                     new SocietyTask("tax", SocietyAction.AssessTax, ["official"], "river",
                         HouseholdId: "home", Amount: 10),
-                    new SocietyTask("relief", SocietyAction.Relief, ["official"], "river",
+                    new SocietyTask("relief", SocietyAction.Relief, ["official-2"], "river",
                         HouseholdId: "home", Amount: 4)
                 ], []),
             EconomicAccounts:
@@ -220,7 +222,7 @@ public sealed class SocietyTaskExecutionTests
             TaskAssignments:
             [
                 new SocietyTaskAssignment("tax", 11, ["official"]),
-                new SocietyTaskAssignment("relief", 11, ["official"])
+                new SocietyTaskAssignment("relief", 11, ["official-2"])
             ]);
 
         var next = new TaskDailyPhase().ExecuteWithEvents(state,
@@ -240,7 +242,8 @@ public sealed class SocietyTaskExecutionTests
                 [
                     new Person("teacher", "师者", SocietyRole.Official, "river", "home",
                         Skills: new Dictionary<SocietySkill, int> { [SocietySkill.Commerce] = 3 }),
-                    new Person("student", "学徒", SocietyRole.Official, "river", "home")
+                    new Person("student", "学徒", SocietyRole.Official, "river", "home"),
+                    new Person("land-official", "地政官", SocietyRole.Official, "river")
                 ],
                 [
                     new Household("home", "river", Population: 5),
@@ -248,7 +251,7 @@ public sealed class SocietyTaskExecutionTests
                 ],
                 [new Region("river", "河谷")],
                 [
-                    new SocietyTask("land-transfer", SocietyAction.TransferLand, ["teacher"],
+                    new SocietyTask("land-transfer", SocietyAction.TransferLand, ["land-official"],
                         "river", HouseholdId: "home", ParcelId: "field", TargetOwnerId: "recipient"),
                     new SocietyTask("train-commerce", SocietyAction.TrainSkill, ["teacher", "student"],
                         "river", TrainingSkill: SocietySkill.Commerce, Amount: 2)
@@ -256,7 +259,7 @@ public sealed class SocietyTaskExecutionTests
             Land: [new LandParcel("field", "river", 2, 80, "home")],
             TaskAssignments:
             [
-                new SocietyTaskAssignment("land-transfer", 11, ["teacher"]),
+                new SocietyTaskAssignment("land-transfer", 11, ["land-official"]),
                 new SocietyTaskAssignment("train-commerce", 11, ["teacher", "student"])
             ]);
 
