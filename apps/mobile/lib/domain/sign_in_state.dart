@@ -27,10 +27,9 @@ class SignInState {
     final rawDays = json['totalDays'];
     final days = rawDays is int && rawDays >= 0 ? rawDays : 0;
     final rawClaims = json['claimedMilestoneIds'];
-    final rawVersion = json['schemaVersion'];
     return SignInState(
-      // Unknown future schemas are read conservatively as the current schema.
-      schemaVersion: rawVersion == 1 ? 1 : 1,
+      // Unknown versions are normalized to the supported schema.
+      schemaVersion: 1,
       totalDays: days,
       lastSignInDate: json['lastSignInDate'] is String
           ? json['lastSignInDate'] as String : null,
