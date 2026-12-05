@@ -10,10 +10,17 @@ import 'valley_world_engine.dart';
 import 'society_simulation.dart';
 
 class WorldTickResult {
-  const WorldTickResult({required this.valley, required this.society});
+  const WorldTickResult({
+    required this.valley,
+    required this.society,
+    required this.ledger,
+    required this.events,
+  });
 
   final ValleyActionResult valley;
   final SocietySettlement society;
+  final List<Map<String, Object?>> ledger;
+  final List<Map<String, Object?>> events;
 }
 
 /// Local-first persistence for the two primary game entities.
@@ -326,12 +333,26 @@ class CoreGameRepository {
         if (societyState is! Map<String, dynamic> || summaries is! List) {
           throw StateError('社会模拟事务回执格式无效');
         }
+        final ledger = await txn.query(
+          'world_resource_ledger',
+          where: 'world_id = ?',
+          whereArgs: [worldId],
+          orderBy: 'id ASC',
+        );
+        final events = await txn.query(
+          'world_events',
+          where: 'world_id = ?',
+          whereArgs: [worldId],
+          orderBy: 'day ASC, id ASC',
+        );
         return WorldTickResult(
           valley: valley,
           society: SocietySettlement(
             SocietyWorldState.fromJson(societyState),
             summaries.cast<String>(),
           ),
+          ledger: ledger,
+          events: events,
         );
       }
 
@@ -558,7 +579,24 @@ class CoreGameRepository {
         'created_at': now,
       });
 
-      return WorldTickResult(valley: valleyResult, society: societyResult);
+      final ledger = await txn.query(
+        'world_resource_ledger',
+        where: 'world_id = ?',
+        whereArgs: [worldId],
+        orderBy: 'id ASC',
+      );
+      final events = await txn.query(
+        'world_events',
+        where: 'world_id = ?',
+        whereArgs: [worldId],
+        orderBy: 'day ASC, id ASC',
+      );
+      return WorldTickResult(
+        valley: valleyResult,
+        society: societyResult,
+        ledger: ledger,
+        events: events,
+      );
     });
   }
 
