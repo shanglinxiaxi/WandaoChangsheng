@@ -1126,6 +1126,10 @@ class WorldTransactionEngine {
             );
             replaceProject(project);
           }
+          if (project.delegated && !project.qualityAccepted) {
+            project = project.copyWith(qualityAccepted: true);
+            replaceProject(project);
+          }
           final commissioned = _construction.commission(project, inspectorSkills: crewSkills);
           buildings.add(commissioned);
           projects.removeWhere((item) => item.id == project.id);
@@ -1148,6 +1152,10 @@ class WorldTransactionEngine {
             );
           }
           addEvent(intent, 'building_commissioned', '建筑 ${commissioned.id} 已验收并投入使用');
+          if (project.delegated) {
+            addEvent(intent, 'construction_contract_accepted',
+                '委托合同${project.id}质量验收通过，合同款已结清');
+          }
           break;
 
         case WorldIntentType.rectifyConstruction:
