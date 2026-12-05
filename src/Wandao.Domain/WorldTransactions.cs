@@ -30,6 +30,18 @@ public sealed record TransactionResult(
     string? RejectionReason,
     IReadOnlyList<WorldEvent> Events);
 
+public sealed record WorldKernelResult<TState>(
+    bool Committed,
+    string? RejectionReason,
+    TState State,
+    long Revision,
+    IReadOnlyList<WorldEvent> Events);
+
+public sealed record WorldTickContext(
+    string TickId,
+    WorldDay Day,
+    long ExpectedRevision);
+
 public interface IWorldState<TState>
 {
     TState DeepClone();
@@ -44,12 +56,27 @@ public interface IWorldIntentHandler<TState>
 }
 
 /// <summary>
-/// Atomic coordinator contract. Handlers can only mutate a private candidate copy.
-/// The live state is replaced once all handlers and invariants pass.
+/// A phase calculates a new candidate snapshot. It never commits or writes to the live kernel.
+/// Dependencies are phase IDs; ordering is deterministic.
+/// </summary>
+public interface IWorldTickPhase<TState>
+{
+    string PhaseId { get; }
+    int Order { get; }
+    IReadOnlyList<string> DependsOn { get; }
+    TState Execute(TState candidate, WorldTickContext context);
+    IReadOnlyList<WorldEvent> Events(WorldTickContext context);
+}
+
+/// <summary>
+/// The sole live-state writer. Transactions and WorldTick both pass through CommitCandidate,
+/// so snapshot replacement, event append and idempotency receipts share one atomic boundary.
+/// Callers may calculate in parallel, but commits are serialized by the kernel lock.
 /// </summary>
 public sealed class WorldTransactionCoordinator<TState>
     where TState : class, IWorldState<TState>
 {
+    private readonly object _gate = new();
     private readonly IReadOnlyDictionary<string, IWorldIntentHandler<TState>> _handlers;
     private readonly HashSet<string> _receipts = new(StringComparer.Ordinal);
     private readonly List<WorldEvent> _eventLog = [];
@@ -60,50 +87,216 @@ public sealed class WorldTransactionCoordinator<TState>
     {
         State = initialState ?? throw new ArgumentNullException(nameof(initialState));
         _handlers = handlers.ToDictionary(x => x.IntentType, StringComparer.Ordinal);
+        var violations = State.ValidateInvariants();
+        if (violations.Count > 0)
+            throw new ArgumentException("初始世界状态不满足约束：" + string.Join("；", violations), nameof(initialState));
     }
 
     public TState State { get; private set; }
-    public IReadOnlyList<WorldEvent> EventLog => _eventLog.AsReadOnly();
-
-    public TransactionResult Commit(
-        IReadOnlyList<WorldIntent> intents,
-        WorldDay day)
+    public long Revision { get; private set; }
+    public IReadOnlyList<WorldEvent> EventLog
     {
-        if (intents.Count == 0)
-            return new(false, "事务没有变化意图。", []);
+        get { lock (_gate) return _eventLog.ToArray(); }
+    }
 
-        var ids = intents.Select(x => x.IntentId).ToArray();
-        if (ids.Any(string.IsNullOrWhiteSpace) || ids.Distinct(StringComparer.Ordinal).Count() != ids.Length)
-            return new(false, "事务意图编号为空或重复。", []);
-        if (ids.Any(_receipts.Contains))
-            return new(false, "事务包含已处理的意图编号。", []);
+    /// <summary>Commits an already-calculated domain mutation through the sole write boundary.</summary>
+    public WorldKernelResult<TState> CommitSnapshot(
+        string transactionId,
+        long expectedRevision,
+        WorldDay day,
+        Func<TState, TState> calculate,
+        IReadOnlyList<WorldEvent>? events = null)
+    {
+        ArgumentNullException.ThrowIfNull(calculate);
+        lock (_gate)
+        {
+            return CommitCandidate(transactionId, expectedRevision, [transactionId], day, candidate =>
+            {
+                var next = calculate(candidate);
+                return (next, events ?? []);
+            });
+        }
+    }
 
-        var candidate = State.DeepClone();
-        var pendingEvents = new List<WorldEvent>();
+    /// <summary>
+    /// Runs every registered phase against one private candidate. The live state is replaced once,
+    /// only after the complete phase graph and final invariants pass.
+    /// </summary>
+    public WorldKernelResult<TState> RunWorldTick(
+        WorldTickContext context,
+        IReadOnlyList<IWorldTickPhase<TState>> phases)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(phases);
+        lock (_gate)
+        {
+            if (context.Day.Value < 1)
+                return Rejected("world_day_invalid");
+            if (context.ExpectedRevision != Revision)
+                return Rejected("world_revision_conflict");
+            if (string.IsNullOrWhiteSpace(context.TickId))
+                return Rejected("world_tick_id_required");
+            if (_receipts.Contains(context.TickId))
+                return Rejected("duplicate_world_tick");
+            if (phases.Count == 0)
+                return Rejected("world_tick_has_no_phases");
+
+            IReadOnlyList<IWorldTickPhase<TState>> ordered;
+            try { ordered = OrderPhases(phases); }
+            catch (Exception ex) { return Rejected("world_tick_phase_graph_invalid:" + ex.Message); }
+
+            return CommitCandidate(context.TickId, context.ExpectedRevision,
+                [context.TickId], context.Day, candidate =>
+                {
+                    var pendingEvents = new List<WorldEvent>();
+                    var current = candidate;
+                    foreach (var phase in ordered)
+                    {
+                        current = phase.Execute(current, context)
+                            ?? throw new InvalidOperationException("WorldTick 阶段返回了空状态：" + phase.PhaseId);
+                        var violations = current.ValidateInvariants();
+                        if (violations.Count > 0)
+                            throw new InvalidOperationException(
+                                "WorldTick 阶段 " + phase.PhaseId + " 违反世界约束：" + string.Join("；", violations));
+                        pendingEvents.AddRange(phase.Events(context) ?? []);
+                    }
+                    return (current, (IReadOnlyList<WorldEvent>)pendingEvents);
+                });
+        }
+    }
+
+    /// <summary>Compatibility adapter for registered intent handlers; still uses the same commit point.</summary>
+    public TransactionResult Commit(IReadOnlyList<WorldIntent> intents, WorldDay day)
+    {
+        ArgumentNullException.ThrowIfNull(intents);
+        lock (_gate)
+        {
+            if (intents.Count == 0)
+                return new(false, "事务没有变化意图。", []);
+            var ids = intents.Select(x => x.IntentId).ToArray();
+            if (ids.Any(string.IsNullOrWhiteSpace) || ids.Distinct(StringComparer.Ordinal).Count() != ids.Length)
+                return new(false, "事务意图编号为空或重复。", []);
+            if (ids.Any(_receipts.Contains))
+                return new(false, "事务包含已处理的意图编号。", []);
+
+            var result = CommitCandidate("intent-batch:" + string.Join("|", ids), Revision, ids, day, candidate =>
+            {
+                var pendingEvents = new List<WorldEvent>();
+                foreach (var intent in intents)
+                {
+                    if (!_handlers.TryGetValue(intent.IntentType, out var handler))
+                        throw new InvalidOperationException("未知意图类型：" + intent.IntentType);
+                    handler.Validate(candidate, intent);
+                    pendingEvents.AddRange(handler.Apply(candidate, intent, day));
+                }
+                return (candidate, (IReadOnlyList<WorldEvent>)pendingEvents);
+            });
+            return new TransactionResult(result.Committed, result.RejectionReason, result.Events);
+        }
+    }
+
+    private WorldKernelResult<TState> CommitCandidate(
+        string transactionId,
+        long expectedRevision,
+        IReadOnlyList<string> receiptIds,
+        WorldDay day,
+        Func<TState, (TState State, IReadOnlyList<WorldEvent> Events)> calculate)
+    {
+        if (string.IsNullOrWhiteSpace(transactionId))
+            return Rejected("transaction_id_required");
+        if (expectedRevision != Revision)
+            return Rejected("world_revision_conflict");
+        if (receiptIds.Any(string.IsNullOrWhiteSpace) || receiptIds.Distinct(StringComparer.Ordinal).Count() != receiptIds.Count)
+            return Rejected("invalid_or_duplicate_receipt");
+        if (receiptIds.Any(_receipts.Contains) || _receipts.Contains(transactionId))
+            return Rejected("duplicate_transaction");
 
         try
         {
-            foreach (var intent in intents)
+            var candidate = State.DeepClone();
+            var calculated = calculate(candidate);
+            var next = calculated.State ?? throw new InvalidOperationException("事务返回了空世界状态");
+            var violations = next.ValidateInvariants();
+            if (violations.Count > 0)
+                return Rejected("world_invariant_violation:" + string.Join("；", violations));
+
+            var pendingEvents = calculated.Events ?? [];
+            var knownEventIds = _eventLog.Select(x => x.EventId).ToHashSet(StringComparer.Ordinal);
+            foreach (var item in pendingEvents)
             {
-                if (!_handlers.TryGetValue(intent.IntentType, out var handler))
-                    return new(false, $"未知意图类型：{intent.IntentType}", []);
-                handler.Validate(candidate, intent);
-                pendingEvents.AddRange(handler.Apply(candidate, intent, day));
+                if (string.IsNullOrWhiteSpace(item.EventId) || string.IsNullOrWhiteSpace(item.EventType) ||
+                    item.Day != day || !knownEventIds.Add(item.EventId))
+                    return Rejected("invalid_or_duplicate_world_event");
             }
 
-            var violations = candidate.ValidateInvariants();
-            if (violations.Count > 0)
-                return new(false, string.Join("；", violations), []);
-
-            // Commit point: replace state, append events and idempotency receipts together.
-            State = candidate;
+            var nextRevision = checked(Revision + 1);
+            // Single commit point: no code that can fail is allowed after these assignments.
+            State = next;
             _eventLog.AddRange(pendingEvents);
-            foreach (var id in ids) _receipts.Add(id);
-            return new(true, null, pendingEvents.AsReadOnly());
+            foreach (var id in receiptIds) _receipts.Add(id);
+            _receipts.Add(transactionId);
+            Revision = nextRevision;
+            return new WorldKernelResult<TState>(true, null, State, Revision, pendingEvents.ToArray());
+        }
+        catch (OverflowException)
+        {
+            return Rejected("world_revision_overflow");
         }
         catch (Exception ex)
         {
-            return new(false, ex.Message, []);
+            return Rejected("transaction_rejected:" + ex.Message);
         }
+    }
+
+    private WorldKernelResult<TState> Rejected(string reason) =>
+        new(false, reason, State, Revision, []);
+
+    private static IReadOnlyList<IWorldTickPhase<TState>> OrderPhases(
+        IReadOnlyList<IWorldTickPhase<TState>> phases)
+    {
+        var byId = new Dictionary<string, IWorldTickPhase<TState>>(StringComparer.Ordinal);
+        foreach (var phase in phases)
+            if (phase is null || string.IsNullOrWhiteSpace(phase.PhaseId) ||
+                !byId.TryAdd(phase.PhaseId, phase))
+                throw new InvalidOperationException("阶段 ID 为空或重复");
+
+        var indegree = byId.Keys.ToDictionary(x => x, _ => 0, StringComparer.Ordinal);
+        var dependents = byId.Keys.ToDictionary(x => x, _ => new List<string>(), StringComparer.Ordinal);
+        foreach (var phase in phases)
+        {
+            var dependencies = phase.DependsOn ?? [];
+            if (dependencies.Distinct(StringComparer.Ordinal).Count() != dependencies.Count)
+                throw new InvalidOperationException("阶段依赖重复：" + phase.PhaseId);
+            foreach (var dependency in dependencies)
+            {
+                if (!byId.ContainsKey(dependency))
+                    throw new InvalidOperationException("阶段依赖未注册：" + phase.PhaseId + " -> " + dependency);
+                indegree[phase.PhaseId]++;
+                dependents[dependency].Add(phase.PhaseId);
+            }
+        }
+
+        var ready = new SortedSet<(int Order, string Id)>(
+            Comparer<(int Order, string Id)>.Create((a, b) =>
+            {
+                var order = a.Order.CompareTo(b.Order);
+                return order != 0 ? order : StringComparer.Ordinal.Compare(a.Id, b.Id);
+            }));
+        foreach (var phase in phases.Where(x => indegree[x.PhaseId] == 0))
+            ready.Add((phase.Order, phase.PhaseId));
+
+        var ordered = new List<IWorldTickPhase<TState>>(phases.Count);
+        while (ready.Count > 0)
+        {
+            var item = ready.Min;
+            ready.Remove(item);
+            ordered.Add(byId[item.Id]);
+            foreach (var dependent in dependents[item.Id])
+                if (--indegree[dependent] == 0)
+                    ready.Add((byId[dependent].Order, dependent));
+        }
+        if (ordered.Count != phases.Count)
+            throw new InvalidOperationException("阶段依赖存在循环");
+        return ordered.AsReadOnly();
     }
 }
