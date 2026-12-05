@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'cultivation_page.dart';
 import 'domain/progression_names.dart';
+import 'domain/progression_names_repository.dart';
 import 'domain/character.dart';
 import 'domain/core_game_repository.dart';
 import 'domain/faction.dart';
@@ -144,7 +145,8 @@ class FactionPage extends StatefulWidget {
 
 class _FactionPageState extends State<FactionPage> {
   final repo = CoreGameRepository();
-  final names = const ProgressionNames();
+  final namesRepository = ProgressionNamesRepository();
+  ProgressionNames names = const ProgressionNames();
   PlayerCharacter? player;
   Faction? faction;
   List<PlayerCharacter> characters = const [];
@@ -157,13 +159,16 @@ class _FactionPageState extends State<FactionPage> {
 
   Future<void> _load() async {
     try {
-      final all = await repo.loadCharacters();
+      final results = await Future.wait([repo.loadCharacters(), namesRepository.load()]);
+      final all = results[0] as List<PlayerCharacter>;
+      final loadedNames = results[1] as ProgressionNames;
       final p = all.isEmpty ? null : all.first;
       final f = p?.factionId == null ? null : await repo.loadFaction(p!.factionId!);
       if (mounted) setState(() {
         player = p;
         faction = f;
         characters = all;
+        names = loadedNames;
         loading = false;
       });
     } catch (e) {
