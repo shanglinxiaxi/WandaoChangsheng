@@ -15,6 +15,13 @@ void main() {
       expect(first.danger, second.danger);
     });
 
+    test('negative seeds are normalized before persistence', () {
+      final generator = DungeonGenerator();
+      final dungeon = generator.generate(-1);
+      expect(dungeon.seed, 0x7fffffff);
+      expect(dungeon.id, 'dungeon-7fffffff');
+    });
+
     test('danger stays within supported range', () {
       final generator = DungeonGenerator();
       for (var seed = 0; seed < 500; seed++) {
