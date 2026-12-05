@@ -22,9 +22,15 @@ class _FakeValleyRepository extends CoreGameRepository {
   Future<ValleyActionResult> settleValleyAction({
     required String actionId,
     required ValleyActionType action,
+    String? actorId,
     String worldId = 'hegu_zhou',
   }) async {
-    final result = const ValleyWorldEngine().apply(state, actionId: actionId, action: action);
+    final result = const ValleyWorldEngine().apply(
+      state,
+      actionId: actionId,
+      action: action,
+      actorId: actorId,
+    );
     state = result.state;
     for (final delta in result.deltas) {
       ledger.add({
@@ -32,33 +38,41 @@ class _FakeValleyRepository extends CoreGameRepository {
         'delta': delta.delta,
         'day': state.day,
         'action_id': actionId,
+        'actor_id': result.actorId,
       });
     }
     events.add({
       'day': state.day,
       'event_type': action.name,
       'payload': result.summary,
+      'actor_id': result.actorId,
     });
     return result;
   }
 }
 
 void main() {
-  testWidgets('valley campaign teaches through a real action and shows ledger', (tester) async {
+  testWidgets('campaign walks the player through production and storage', (tester) async {
     final repository = _FakeValleyRepository();
-    await tester.pumpWidget(MaterialApp(
-      home: ValleyCampaignPage(repository: repository),
-    ));
+    await tester.pumpWidget(MaterialApp(home: ValleyCampaignPage(repository: repository)));
     await tester.pumpAndSettle();
 
-    expect(find.text('第一课：观察粮食、官库、仓储、粮价与地方秩序。先理解现状，再选择行动。'), findsOneWidget);
-    await tester.tap(find.text('组织收储'));
+    expect(find.text('第一课：观察田间、仓廪、市场、官库与主事人物。'), findsOneWidget);
+    await tester.tap(find.text('组织生产'));
     await tester.pumpAndSettle();
 
     expect(repository.state.day, 2);
+    expect(repository.state.fieldGrain, 50);
+    expect(repository.state.grain, 100);
+    expect(find.textContaining('田间待收粮'), findsOneWidget);
+    expect(find.textContaining('田间收获 50 石'), findsOneWidget);
+    expect(find.textContaining('field_grain  +50'), findsOneWidget);
+
+    await tester.tap(find.text('粮食入仓'));
+    await tester.pumpAndSettle();
+    expect(repository.state.day, 3);
+    expect(repository.state.fieldGrain, 30);
     expect(repository.state.grain, 120);
-    expect(find.textContaining('入仓粮食 20 石'), findsOneWidget);
     expect(find.textContaining('grain  +20'), findsOneWidget);
-    expect(find.textContaining('第2日 · harvest'), findsOneWidget);
   });
 }
