@@ -91,22 +91,26 @@ class SocietyHousehold {
 class SocietyRegion {
   const SocietyRegion({required this.id,required this.name,this.warehouse=100,
     this.capacity=200,this.market=0,this.fieldGrain=0,this.basePrice=10,this.price=10,
-    this.transportCost=2,this.treasury=100,this.order=60,this.demandBonus=0,this.competition=1});
+    this.transportCost=2,this.treasury=100,this.order=60,this.demandBonus=0,this.competition=1,
+    this.storageProtection=0,this.constructionDemand=0});
   final String id,name;
-  final int warehouse,capacity,market,fieldGrain,basePrice,price,transportCost,treasury,order,demandBonus,competition;
-  SocietyRegion copyWith({int? warehouse,int? capacity,int? market,int? fieldGrain,int? price,int? treasury,int? order,int? demandBonus,int? competition})=>
+  final int warehouse,capacity,market,fieldGrain,basePrice,price,transportCost,treasury,order,demandBonus,competition,storageProtection,constructionDemand;
+  SocietyRegion copyWith({int? warehouse,int? capacity,int? market,int? fieldGrain,int? price,int? treasury,int? order,int? demandBonus,int? competition,int? storageProtection,int? constructionDemand})=>
     SocietyRegion(id:id,name:name,warehouse:warehouse??this.warehouse,
       capacity:capacity??this.capacity,market:market??this.market,fieldGrain:fieldGrain??this.fieldGrain,basePrice:basePrice,
-      price:price??this.price,transportCost:transportCost,treasury:treasury??this.treasury,order:order??this.order,demandBonus:demandBonus??this.demandBonus,competition:competition??this.competition);
+      price:price??this.price,transportCost:transportCost,treasury:treasury??this.treasury,order:order??this.order,demandBonus:demandBonus??this.demandBonus,competition:competition??this.competition,
+      storageProtection:storageProtection??this.storageProtection,constructionDemand:constructionDemand??this.constructionDemand);
   Map<String,Object?> toJson()=>{'id':id,'name':name,'warehouse':warehouse,
     'capacity':capacity,'market':market,'fieldGrain':fieldGrain,'basePrice':basePrice,'price':price,
-    'transportCost':transportCost,'treasury':treasury,'order':order,'demandBonus':demandBonus,'competition':competition};
+    'transportCost':transportCost,'treasury':treasury,'order':order,'demandBonus':demandBonus,'competition':competition,
+     'storageProtection':storageProtection,'constructionDemand':constructionDemand};
   factory SocietyRegion.fromJson(Map<String,dynamic> j)=>SocietyRegion(
     id:j['id'] as String,name:j['name'] as String,
     warehouse:j['warehouse'] as int? ?? 100,capacity:j['capacity'] as int? ?? 200,
     market:j['market'] as int? ?? 0,fieldGrain:j['fieldGrain'] as int? ?? 0,basePrice:j['basePrice'] as int? ?? 10,
     price:j['price'] as int? ?? 10,transportCost:j['transportCost'] as int? ?? 2,
-    treasury:j['treasury'] as int? ?? 100,order:j['order'] as int? ?? 60,demandBonus:j['demandBonus'] as int? ?? 0,competition:j['competition'] as int? ?? 1);
+    treasury:j['treasury'] as int? ?? 100,order:j['order'] as int? ?? 60,demandBonus:j['demandBonus'] as int? ?? 0,competition:j['competition'] as int? ?? 1,
+     storageProtection:j['storageProtection'] as int? ?? 0,constructionDemand:j['constructionDemand'] as int? ?? 0);
 }
 
 class SocietyTask {
@@ -792,9 +796,10 @@ class SocietySimulationEngine {
     // Seasonal/weather spoilage and regional supply-demand price convergence.
     final lossRate=state.season==ValleySeason.summer||state.weather==ValleyWeather.rain?3:1;
     for(final r in regions.values.toList()) {
-      final loss=r.warehouse*lossRate~/100;
+      final regionalLossRate=(lossRate-r.storageProtection).clamp(0,lossRate).toInt();
+      final loss=r.warehouse*regionalLossRate~/100;
       final supply=r.warehouse+r.market;
-      final demand=homes.values.where((h)=>h.regionId==r.id).fold<int>(r.demandBonus,(s,h)=>s+h.population);
+      final demand=homes.values.where((h)=>h.regionId==r.id).fold<int>(r.demandBonus+r.constructionDemand,(s,h)=>s+h.population);
       final target=(r.basePrice*(demand+1)~/ (supply+1)).clamp(1,r.basePrice*4).toInt();
       final priceStress = r.price > r.basePrice * 2 ? 2 : (r.price > r.basePrice ? 1 : 0);
       final weatherStress = state.weather == ValleyWeather.drought || state.weather == ValleyWeather.storm ? 1 : 0;
