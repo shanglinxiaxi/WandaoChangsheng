@@ -8,6 +8,8 @@ import 'domain/game_inventory.dart';
 import 'domain/game_inventory_repository.dart';
 import 'domain/society_simulation.dart';
 import 'domain/world_calendar.dart';
+import 'domain/progression_names.dart';
+import 'domain/progression_names_repository.dart';
 
 class RelationshipPage extends StatefulWidget {
   const RelationshipPage({super.key});
@@ -25,6 +27,7 @@ class _RelationshipPageState extends State<RelationshipPage> {
   List<SocietyPerson> _people = const [];
   List<CharacterRelationship> _records = const [];
   int _day = 1;
+  ProgressionNames _names = const ProgressionNames();
   bool _loading = true;
   bool _busy = false;
   String _message = '人物关系通过交谈、协助、切磋、赠礼与冲突逐步发展；赠礼消耗行囊中的信物。';
@@ -40,12 +43,14 @@ class _RelationshipPageState extends State<RelationshipPage> {
       final characters = await _repository.loadCharacters();
       final world = await _repository.loadIntegratedWorldState();
       final records = await _relationships.load();
+      final names = await ProgressionNamesRepository().load();
       if (!mounted) return;
       setState(() {
         _player = characters.isEmpty ? null : characters.first;
         _people = world.society.people;
         _day = world.society.day;
         _records = records;
+        _names = names;
         _loading = false;
       });
     } catch (error) {
@@ -109,21 +114,7 @@ class _RelationshipPageState extends State<RelationshipPage> {
     SocietyRole.official => '官吏',
   };
 
-  String _regionName(String id) => switch (id) {
-    'river' => '河谷州',
-    'harbor' => '东港',
-    'northwood' => '北林郡',
-    'ironridge' => '铁岭郡',
-    'southplain' => '南原郡',
-    'westpass' => '西陉关',
-    'eastmarket' => '东市郡',
-    'lakeland' => '泽湖郡',
-    'capital' => '中州王畿',
-    'northgrassland' => '北原草原',
-    'southmarsh' => '南泽水网',
-    'frontier' => '边疆屯垦',
-    _ => id,
-  };
+  String _regionName(String id) => _names.regionName(id);
 
   @override
   Widget build(BuildContext context) {
