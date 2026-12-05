@@ -5,7 +5,7 @@ import 'package:sqflite/sqflite.dart';
 import 'character.dart';
 import 'faction.dart';
 import 'dungeon.dart';
-import 'game_database.dart';
+import 'game_database.dart';\nimport 'valley_world_engine.dart';
 
 /// Local-first persistence for the two primary game entities.
 class CoreGameRepository {
@@ -153,6 +153,190 @@ class CoreGameRepository {
     final db = await _database.database;
     await db.delete('factions', where: 'id = ?', whereArgs: [id]);
   }
+
+  Future<ValleyWorldState> loadValleyWorldState({
+    String worldId = 'hegu_zhou',
+  }) async {
+    final db = await _database.database;
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'valley_world_state',
+        where: 'world_id = ?',
+        whereArgs: [worldId],
+        limit: 1,
+      );
+      if (rows.isNotEmpty) {
+        final decoded = jsonDecode(rows.single['payload'] as String);
+        if (decoded is! Map<String, dynamic>) {
+          throw StateError('世界存档损坏，无法读取');
+        }
+        return ValleyWorldState.fromJson(decoded);
+      }
+      final initial = ValleyWorldState(worldId: worldId);
+      await txn.insert('valley_world_state', {
+        'world_id': worldId,
+        'payload': jsonEncode(initial.toJson()),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      return initial;
+    });
+  }
+
+  Future<ValleyActionResult> settleValleyAction({
+    required String actionId,
+    required ValleyActionType action,
+    String worldId = 'hegu_zhou',
+  }) async {
+    if (actionId.trim().isEmpty) throw ArgumentError('行动编号不能为空');
+    final db = await _database.database;
+    return db.transaction((txn) async {
+      final receiptRows = await txn.query(
+        'world_action_receipts',
+        where: 'action_id = ?',
+        whereArgs: [actionId],
+        limit: 1,
+      );
+      if (receiptRows.isNotEmpty) {
+        final stored = jsonDecode(
+          receiptRows.single['result_payload'] as String,
+        );
+        if (stored is! Map<String, dynamic>) {
+          throw StateError('行动回执损坏，拒绝重复结算');
+        }
+        return _decodeValleyResult(stored);
+      }
+
+      final stateRows = await txn.query(
+        'valley_world_state',
+        where: 'world_id = ?',
+        whereArgs: [worldId],
+        limit: 1,
+      );
+      final current = stateRows.isEmpty
+          ? ValleyWorldState(worldId: worldId)
+          : ValleyWorldState.fromJson(
+              jsonDecode(stateRows.single['payload'] as String)
+                  as Map<String, dynamic>,
+            );
+      final result = const ValleyWorldEngine().apply(
+        current,
+        actionId: actionId,
+        action: action,
+      );
+      final now = DateTime.now().toUtc().toIso8601String();
+      await txn.insert(
+        'valley_world_state',
+        {
+          'world_id': worldId,
+          'payload': jsonEncode(result.state.toJson()),
+          'updated_at': now,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      for (final delta in result.deltas) {
+        await txn.insert('world_resource_ledger', {
+          'world_id': worldId,
+          'action_id': actionId,
+          'resource': delta.resource,
+          'delta': delta.delta,
+          'day': result.state.day,
+          'created_at': now,
+        });
+      }
+      await txn.insert('world_events', {
+        'id': result.eventId,
+        'world_id': worldId,
+        'action_id': actionId,
+        'day': result.state.day,
+        'event_type': action.name,
+        'payload': jsonEncode({
+          'summary': result.summary,
+          'deltas': result.deltas
+              .map((delta) => {
+                    'resource': delta.resource,
+                    'delta': delta.delta,
+                  })
+              .toList(),
+        }),
+        'created_at': now,
+      });
+      await txn.insert('world_action_receipts', {
+        'action_id': actionId,
+        'world_id': worldId,
+        'result_payload': jsonEncode(_encodeValleyResult(result)),
+        'created_at': now,
+      });
+      return result;
+    });
+  }
+
+  Future<List<Map<String, Object?>>> loadValleyLedger({
+    String worldId = 'hegu_zhou',
+  }) async {
+    final db = await _database.database;
+    return db.query(
+      'world_resource_ledger',
+      where: 'world_id = ?',
+      whereArgs: [worldId],
+      orderBy: 'id ASC',
+    );
+  }
+
+  Future<List<Map<String, Object?>>> loadValleyEvents({
+    String worldId = 'hegu_zhou',
+  }) async {
+    final db = await _database.database;
+    return db.query(
+      'world_events',
+      where: 'world_id = ?',
+      whereArgs: [worldId],
+      orderBy: 'day ASC, id ASC',
+    );
+  }
+
+  Map<String, Object?> _encodeValleyResult(ValleyActionResult result) => {
+        'state': result.state.toJson(),
+        'actionId': result.actionId,
+        'action': result.action.name,
+        'summary': result.summary,
+        'eventId': result.eventId,
+        'deltas': result.deltas
+            .map((delta) => {
+                  'resource': delta.resource,
+                  'delta': delta.delta,
+                })
+            .toList(),
+      };
+
+  ValleyActionResult _decodeValleyResult(Map<String, dynamic> json) {
+    final state = json['state'];
+    final deltas = json['deltas'];
+    if (state is! Map<String, dynamic> || deltas is! List) {
+      throw StateError('行动回执格式无效');
+    }
+    final actionName = json['action'] as String;
+    final action = ValleyActionType.values.firstWhere(
+      (item) => item.name == actionName,
+      orElse: () => throw StateError('行动回执包含未知行动'),
+    );
+    return ValleyActionResult(
+      state: ValleyWorldState.fromJson(state),
+      actionId: json['actionId'] as String,
+      action: action,
+      summary: json['summary'] as String,
+      eventId: json['eventId'] as String,
+      deltas: deltas.map((item) {
+        if (item is! Map<String, dynamic>) {
+          throw StateError('行动资源流水格式无效');
+        }
+        return ValleyResourceDelta(
+          item['resource'] as String,
+          item['delta'] as int,
+        );
+      }).toList(growable: false),
+    );
+  }
+
   Future<void> saveDungeon(Dungeon dungeon) async {
     final db = await _database.database;
     await db.insert(
