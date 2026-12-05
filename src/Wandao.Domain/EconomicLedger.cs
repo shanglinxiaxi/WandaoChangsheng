@@ -67,6 +67,19 @@ public sealed record EconomicLedgerTransferResult(
     IReadOnlyList<EconomicAccount> Accounts,
     IReadOnlyList<EconomicLedgerEntry> Entries);
 
+public sealed record EconomicMarketResult(
+    IReadOnlyList<EconomicAccount> Accounts,
+    IReadOnlyList<EconomicLedgerEntry> Entries,
+    IReadOnlyList<EconomicInventory> Inventories,
+    IReadOnlyList<MarketOrder> Orders,
+    IReadOnlyList<string> TradeSummaries);
+
+public sealed record EconomicLeaseSettlementResult(
+    IReadOnlyList<EconomicAccount> Accounts,
+    IReadOnlyList<EconomicLedgerEntry> Entries,
+    IReadOnlyList<LandLeaseContract> Leases,
+    IReadOnlyList<string> SettlementSummaries);
+
 /// <summary>
 /// Double-entry cash ledger. Every transfer debits one account and credits another by
 /// the same amount; no operation can mint or destroy currency.
@@ -128,6 +141,159 @@ public static class EconomicLedgerEngine
         var nextEntries = entries.Append(new EconomicLedgerEntry(
             entryId, day, debitAccountId, creditAccountId, amount, entryType, referenceId)).ToArray();
         return new EconomicLedgerTransferResult(true, null, nextAccounts, nextEntries);
+    }
+
+    public static EconomicMarketResult ClearMarket(
+        IReadOnlyList<EconomicAccount> accounts,
+        IReadOnlyList<EconomicLedgerEntry> entries,
+        IReadOnlyList<EconomicInventory> inventories,
+        IReadOnlyList<MarketOrder> orders,
+        int day)
+    {
+        var workingAccounts = accounts.ToList();
+        var workingEntries = entries.ToList();
+        var workingInventory = inventories.ToDictionary(
+            item => (item.AccountId, item.CommodityId),
+            item => item.Quantity);
+        var workingOrders = orders.ToDictionary(order => order.Id, StringComparer.Ordinal);
+        var summaries = new List<string>();
+        var sequence = 0;
+
+        var buyOrders = orders.Where(order => order.Active && order.Side == MarketOrderSide.Buy &&
+                order.RemainingQuantity > 0 && order.CreatedDay <= day)
+            .OrderByDescending(order => order.LimitPrice)
+            .ThenBy(order => order.CreatedDay)
+            .ThenBy(order => order.Id, StringComparer.Ordinal)
+            .ToArray();
+        var sellOrders = orders.Where(order => order.Active && order.Side == MarketOrderSide.Sell &&
+                order.RemainingQuantity > 0 && order.CreatedDay <= day)
+            .OrderBy(order => order.LimitPrice)
+            .ThenBy(order => order.CreatedDay)
+            .ThenBy(order => order.Id, StringComparer.Ordinal)
+            .ToArray();
+
+        foreach (var originalBuy in buyOrders)
+        {
+            var buy = workingOrders[originalBuy.Id];
+            foreach (var originalSell in sellOrders)
+            {
+                buy = workingOrders[originalBuy.Id];
+                var sell = workingOrders[originalSell.Id];
+                if (buy.RemainingQuantity <= 0) break;
+                if (sell.RemainingQuantity <= 0 ||
+                    buy.RegionId != sell.RegionId ||
+                    buy.CommodityId != sell.CommodityId)
+                    continue;
+                if (buy.LimitPrice < sell.LimitPrice) break;
+                if (buy.AccountId == sell.AccountId) continue;
+
+                var sellerKey = (sell.AccountId, sell.CommodityId);
+                var availableStock = workingInventory.GetValueOrDefault(sellerKey);
+                var buyer = workingAccounts.FirstOrDefault(account => account.Id == buy.AccountId);
+                if (buyer is null) continue;
+                var availableCash = buyer.Balance + buyer.CreditLimit;
+                if (availableCash <= 0) continue;
+
+                var tradePrice = sell.LimitPrice;
+                var affordable = availableCash / tradePrice;
+                var quantity = Math.Min(
+                    Math.Min(buy.RemainingQuantity, sell.RemainingQuantity),
+                    Math.Min(availableStock, affordable));
+                if (quantity <= 0) continue;
+
+                var amount = checked(quantity * tradePrice);
+                var entryId = $"market:{buy.Id}:{sell.Id}:{sequence++}";
+                var transfer = Transfer(workingAccounts, workingEntries, entryId, day,
+                    buy.AccountId, sell.AccountId, amount, "market_trade",
+                    buy.Id + "|" + sell.Id);
+                if (!transfer.Success) continue;
+
+                workingAccounts = transfer.Accounts.ToList();
+                workingEntries = transfer.Entries.ToList();
+                workingInventory[sellerKey] = availableStock - quantity;
+                var buyerKey = (buy.AccountId, buy.CommodityId);
+                workingInventory[buyerKey] = checked(
+                    workingInventory.GetValueOrDefault(buyerKey) + quantity);
+
+                workingOrders[buy.Id] = buy with
+                {
+                    RemainingQuantity = buy.RemainingQuantity - quantity,
+                    Active = buy.RemainingQuantity - quantity > 0
+                };
+                workingOrders[sell.Id] = sell with
+                {
+                    RemainingQuantity = sell.RemainingQuantity - quantity,
+                    Active = sell.RemainingQuantity - quantity > 0
+                };
+                summaries.Add($"市场成交 {buy.CommodityId} {quantity} 单位，单价 {tradePrice}");
+            }
+        }
+
+        var inventoryResult = workingInventory
+            .OrderBy(pair => pair.Key.AccountId, StringComparer.Ordinal)
+            .ThenBy(pair => pair.Key.CommodityId, StringComparer.Ordinal)
+            .Select(pair => new EconomicInventory(pair.Key.AccountId, pair.Key.CommodityId, pair.Value))
+            .ToArray();
+        return new EconomicMarketResult(
+            workingAccounts.AsReadOnly(),
+            workingEntries.AsReadOnly(),
+            inventoryResult,
+            workingOrders.Values.OrderBy(order => order.Id, StringComparer.Ordinal).ToArray(),
+            summaries.AsReadOnly());
+    }
+
+    public static EconomicLeaseSettlementResult SettleDueLeases(
+        IReadOnlyList<EconomicAccount> accounts,
+        IReadOnlyList<EconomicLedgerEntry> entries,
+        IReadOnlyList<LandLeaseContract> leases,
+        int day)
+    {
+        var workingAccounts = accounts.ToList();
+        var workingEntries = entries.ToList();
+        var updatedLeases = new List<LandLeaseContract>(leases.Count);
+        var summaries = new List<string>();
+
+        foreach (var lease in leases.OrderBy(item => item.Id, StringComparer.Ordinal))
+        {
+            if (!lease.Active || lease.NextDueDay > day)
+            {
+                updatedLeases.Add(lease);
+                continue;
+            }
+
+            var periodsDue = (day - lease.NextDueDay) / lease.PeriodDays + 1;
+            var rentDue = checked(lease.RentPerPeriod * periodsDue);
+            var totalDue = checked(rentDue + lease.Arrears);
+            var nextDueDay = checked(lease.NextDueDay + periodsDue * lease.PeriodDays);
+            if (totalDue == 0)
+            {
+                updatedLeases.Add(lease with { NextDueDay = nextDueDay, Arrears = 0 });
+                continue;
+            }
+
+            var transfer = Transfer(workingAccounts, workingEntries,
+                $"lease:{lease.Id}:settle:{day}", day,
+                lease.LesseeAccountId, lease.LessorAccountId, totalDue,
+                "land_rent", lease.Id);
+            if (transfer.Success)
+            {
+                workingAccounts = transfer.Accounts.ToList();
+                workingEntries = transfer.Entries.ToList();
+                updatedLeases.Add(lease with { NextDueDay = nextDueDay, Arrears = 0 });
+                summaries.Add($"租赁 {lease.Id} 已结清租金 {totalDue}");
+            }
+            else
+            {
+                updatedLeases.Add(lease with { NextDueDay = nextDueDay, Arrears = totalDue });
+                summaries.Add($"租赁 {lease.Id} 租金未结，形成欠租 {totalDue}");
+            }
+        }
+
+        return new EconomicLeaseSettlementResult(
+            workingAccounts.AsReadOnly(),
+            workingEntries.AsReadOnly(),
+            updatedLeases.AsReadOnly(),
+            summaries.AsReadOnly());
     }
 
     private static int FindAccount(IReadOnlyList<EconomicAccount> accounts, string id)
