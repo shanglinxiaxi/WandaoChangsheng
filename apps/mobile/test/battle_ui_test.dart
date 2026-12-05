@@ -5,6 +5,10 @@ void main() {
   testWidgets('player can open battle challenge and run it repeatedly', (tester) async {
     await tester.pumpWidget(const WandaoApp());
 
+    await tester.scrollUntilVisible(
+      find.text('万界征战 · 演武挑战'), 400,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('万界征战 · 演武挑战'));
     await tester.pumpAndSettle();
 
