@@ -25,7 +25,7 @@ public sealed class WorldTransactionCoordinator
             catch (OverflowException) { return WorldCommitResult.Rejected("resource_delta_overflow", current); }
         }
 
-        var nextResources = new Dictionary<string, long>(current.Resources, StringComparer.Ordinal);
+        var nextResources = current.Resources.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         foreach (var (resourceId, amount) in aggregated)
         {
             var before = nextResources.GetValueOrDefault(resourceId);
