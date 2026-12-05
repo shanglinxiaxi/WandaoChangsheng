@@ -41,6 +41,26 @@ public sealed class IntegratedWorldKernelTests
         ];
     }
 
+    private sealed class SequentialSocietyTestPhase(bool fail = false)
+        : IWorldSequentialTickPhase<IntegratedWorldState>
+    {
+        public string PhaseId => "society";
+        public int Order => 7;
+        public IReadOnlyList<string> DependsOn => ["cultivation"];
+        public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
+            ExecuteWithEvents(candidate, context).State;
+        public (IntegratedWorldState State, IReadOnlyList<WorldEvent> Events) ExecuteWithEvents(
+            IntegratedWorldState candidate, WorldTickContext context)
+        {
+            if (fail) throw new InvalidOperationException("阶段模拟失败");
+            return (candidate, []);
+        }
+        public IReadOnlyList<WorldEvent> Events(WorldTickContext context) =>
+        [
+            new WorldEvent($"tick:{context.TickId}:society", context.Day, "phase_completed", "society", "society")
+        ];
+    }
+
     private sealed class SequentialTaskTestPhase(bool fail = false)
         : IWorldSequentialTickPhase<IntegratedWorldState>
     {
@@ -63,9 +83,12 @@ public sealed class IntegratedWorldKernelTests
 
     private static IReadOnlyList<IWorldTickPhase<IntegratedWorldState>> AllPhases(string? failing = null) =>
         IntegratedWorldKernel.RequiredTickPhaseIds
-            .Select((id, index) => (IWorldTickPhase<IntegratedWorldState>)(id == "tasks"
-                ? new SequentialTaskTestPhase(id == failing)
-                : new TickPhase(id, index, id == failing)))
+            .Select((id, index) => (IWorldTickPhase<IntegratedWorldState>)(id switch
+            {
+                "society" => new SequentialSocietyTestPhase(id == failing),
+                "tasks" => new SequentialTaskTestPhase(id == failing),
+                _ => new TickPhase(id, index, id == failing)
+            }))
             .ToArray();
 
     private sealed class SnapshotPatchPhase(
@@ -125,9 +148,10 @@ public sealed class IntegratedWorldKernelTests
 
         Assert.Equal(IntegratedWorldKernel.RequiredTickPhaseIds.ToArray(),
             kernel.TickPhases.Select(phase => phase.PhaseId).ToArray());
-        Assert.All(kernel.TickPhases.Take(8),
+        Assert.All(kernel.TickPhases.Take(7),
             phase => Assert.IsAssignableFrom<IWorldSnapshotTickPhase<IntegratedWorldState>>(phase));
-        Assert.IsAssignableFrom<IWorldSequentialTickPhase<IntegratedWorldState>>(kernel.TickPhases.Last());
+        Assert.All(kernel.TickPhases.Skip(7),
+            phase => Assert.IsAssignableFrom<IWorldSequentialTickPhase<IntegratedWorldState>>(phase));
 
         var result = kernel.RunWorldTick("default-pipeline-day-91", 0, new WorldDay(91));
 
