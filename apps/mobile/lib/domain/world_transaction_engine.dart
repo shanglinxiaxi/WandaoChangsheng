@@ -1316,9 +1316,6 @@ class WorldAutoPlanner {
           parcel.use == WorldLandUse.wilderness).firstOrNull;
       if (availablePlot == null) continue;
       final workforce = labor.where((item) => item.regionId == region.id).firstOrNull;
-      final contractor = allowDelegation
-          ? state.contractors.where((item) => item.regionId == region.id && item.active).firstOrNull
-          : null;
       final population = state.society.households.where((home) => home.regionId == region.id)
           .fold<int>(0, (sum, home) => sum + home.population);
       final disease = state.health.where((record) =>
