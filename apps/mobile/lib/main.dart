@@ -906,7 +906,7 @@ class _BattlePageState extends State<BattlePage> {
                                 Text('伤害 ${entry.damage}', style: const TextStyle(fontWeight: FontWeight.bold)),
                               ]),
                               const SizedBox(height: 5),
-                              Text(entry.description, style: const TextStyle(height: 1.45)),
+                              Text(_localizedBattleDescription(entry.description), style: const TextStyle(height: 1.45)),
                             ],
                           ),
                         )),
@@ -939,7 +939,7 @@ class _BattlePageState extends State<BattlePage> {
                   ...record.result.log.map((entry) => ListTile(
                     dense: true,
                     title: Text('第${entry.round}回合 · ${entry.actor}'),
-                    subtitle: Text(entry.description),
+                    subtitle: Text(_localizedBattleDescription(entry.description)),
                     trailing: Text('-${entry.damage}'),
                   )),
                 ],
@@ -955,6 +955,27 @@ class _BattlePageState extends State<BattlePage> {
     );
   }
 
+  String _localizedBattleDescription(String source) {
+    var text = source;
+    const replacements = {
+      'assault': '强攻',
+      'defense': '固守',
+      'flanking': '侧翼迂回',
+      'ambush': '伏击',
+      'formation': '阵法推进',
+    };
+    for (final entry in replacements.entries) {
+      text = text.replaceAll(entry.key, entry.value);
+    }
+    if (text.contains('发动攻势') && !text.contains('我方采用')) {
+      text = '我方发动攻势，$text';
+    }
+    if (text.contains('组织反击') && !text.contains('敌方采用')) {
+      text = '敌方组织反击，$text';
+    }
+    return text;
+  }
+
   String _tacticName(BattleTactic tactic) {
     switch (tactic) {
       case BattleTactic.assault:
@@ -962,11 +983,11 @@ class _BattlePageState extends State<BattlePage> {
       case BattleTactic.defense:
         return '固守';
       case BattleTactic.flanking:
-        return '侧翼';
+        return '侧翼迂回';
       case BattleTactic.ambush:
         return '伏击';
       case BattleTactic.formation:
-        return '阵法';
+        return '阵法推进';
     }
   }
 }
