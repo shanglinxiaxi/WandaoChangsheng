@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:wandao_changsheng/domain/core_game_repository.dart';
@@ -15,6 +17,15 @@ void main() {
     repository = CoreGameRepository(database: database);
   });
   tearDown(() async => database.closeForTests());
+
+  Future<void> seedValleyState(ValleyWorldState state) async {
+    final db = await database.database;
+    await db.insert('valley_world_state', {
+      'world_id': state.worldId,
+      'payload': jsonEncode(state.toJson()),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
 
   test('distinct social roles cooperate across harvest storage transport and trade', () {
     const state = SocietyWorldState(day: 90,
@@ -148,7 +159,7 @@ void main() {
   });
 
   test('legacy coupling migration consolidates old stocks once without losing households', () async {
-    await repository.saveValleyWorldState(const ValleyWorldState(
+    await seedValleyState(const ValleyWorldState(
       day: 1,
       fieldGrain: 3,
       grain: 30,
