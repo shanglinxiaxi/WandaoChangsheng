@@ -199,7 +199,7 @@ class _CultivationPageState extends State<CultivationPage> {
   Widget build(BuildContext context) {
     final player = _player;
     final state = _state;
-    final date = const WorldCalendar().dateAt(_worldDay);
+    final date = WorldCalendar(eraName: _names.eraName).dateAt(_worldDay);
     final progress = player == null
         ? 0.0
         : (player.experience / player.experienceToNextLevel).clamp(0.0, 1.0);
