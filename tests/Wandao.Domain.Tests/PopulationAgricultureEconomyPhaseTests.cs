@@ -204,15 +204,15 @@ public sealed class PopulationAgricultureEconomyPhaseTests
         Assert.Empty(kernel.EventLog);
     }
 
-    private sealed class FailingPhase : IWorldSnapshotTickPhase<IntegratedWorldState>
+    private sealed class FailingPhase : IWorldSequentialTickPhase<IntegratedWorldState>
     {
         public string PhaseId => "tasks";
         public int Order => 7;
         public IReadOnlyList<string> DependsOn => ["cultivation"];
         public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
-            Propose(candidate, context).Apply(candidate);
-        public IWorldTickProposal<IntegratedWorldState> Propose(
-            IntegratedWorldState snapshot, WorldTickContext context) =>
+            ExecuteWithEvents(candidate, context).State;
+        public (IntegratedWorldState State, IReadOnlyList<WorldEvent> Events) ExecuteWithEvents(
+            IntegratedWorldState candidate, WorldTickContext context) =>
             throw new InvalidOperationException("deliberate phase failure");
         public IReadOnlyList<WorldEvent> Events(WorldTickContext context) => [];
     }
