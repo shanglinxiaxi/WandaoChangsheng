@@ -17,10 +17,13 @@ class _FakeValleyRepository extends CoreGameRepository {
       SocietyPerson(id: 'official_1', name: '书吏·顾', role: SocietyRole.official),
     ],
     households: [
-      SocietyHousehold(id: 'house_a', regionId: 'river', population: 8, grain: 40, farmland: 6, taxRate: 10),
-      SocietyHousehold(id: 'house_b', regionId: 'river', population: 5, grain: 24, farmland: 3, taxRate: 15),
+      SocietyHousehold(id: 'house_a', regionId: 'river', population: 60, grain: 240, farmland: 3, taxRate: 10),
+      SocietyHousehold(id: 'house_b', regionId: 'river', population: 40, grain: 160, farmland: 2, taxRate: 15),
     ],
-    regions: [SocietyRegion(id: 'river', name: '河谷州'), SocietyRegion(id: 'harbor', name: '东港')],
+    regions: [
+      SocietyRegion(id: 'river', name: '河谷州', warehouse: 100, capacity: 120, treasury: 80),
+      SocietyRegion(id: 'harbor', name: '东港'),
+    ],
   );
 
   @override
@@ -31,13 +34,26 @@ class _FakeValleyRepository extends CoreGameRepository {
     String? actorId,
     String worldId = 'hegu_zhou',
   }) async {
-    final valleyResult = const ValleyWorldEngine().apply(
-      state,
+    const coupler = SocietyValleyCoupler();
+    final projected = coupler.projectSocietyToValley(state, society);
+    final actionResult = const ValleyWorldEngine().apply(
+      projected,
       actionId: tickId,
       action: action,
       actorId: actorId,
     );
-    final societyResult = const SocietySimulationEngine().settleDay(society);
+    final preparedSociety = coupler.applyValleyToSociety(society, actionResult.state);
+    final societyResult = const SocietySimulationEngine().settleDay(preparedSociety);
+    final finalValley = coupler.projectSocietyToValley(actionResult.state, societyResult.state);
+    final valleyResult = ValleyActionResult(
+      state: finalValley,
+      actionId: actionResult.actionId,
+      action: actionResult.action,
+      actorId: actionResult.actorId,
+      summary: actionResult.summary,
+      deltas: actionResult.deltas,
+      eventId: actionResult.eventId,
+    );
     state = valleyResult.state;
     society = societyResult.state;
     return WorldTickResult(valley: valleyResult, society: societyResult);
