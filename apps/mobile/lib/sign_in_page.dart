@@ -79,7 +79,7 @@ class _SignInPageState extends State<SignInPage> {
   @override
   Widget build(BuildContext context) {
     final snapshot = _snapshot;
-    final state = snapshot?.state;
+    final state = snapshot?.state ?? const SignInState();
     final todayKey = SignInCalendar.dateKey(DateTime.now());
     final signedToday = state?.lastSignInDate == todayKey;
     final next = state == null ? null : SignInRewardCatalog.next(state.totalDays);
@@ -103,7 +103,7 @@ class _SignInPageState extends State<SignInPage> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text('${state!.totalDays}',
+                          Text('${state.totalDays}',
                               style: const TextStyle(fontSize: 42, fontWeight: FontWeight.bold,
                                   color: Color(0xFFD7BD88))),
                           const Padding(
@@ -206,7 +206,7 @@ class _SignInPageState extends State<SignInPage> {
                           children: snapshot.inventory.entries.map((entry) =>
                             ListTile(
                               contentPadding: EdgeInsets.zero,
-                              title: Text(entry.key),
+                              title: Text(_rewardName(entry.key)),
                               trailing: Text('× ${entry.value}',
                                   style: const TextStyle(color: Color(0xFFD7BD88))),
                             ),
@@ -216,6 +216,23 @@ class _SignInPageState extends State<SignInPage> {
               ],
             ),
     );
+  }
+
+  String _rewardName(String key) {
+    const names = {
+      'starter_supply': '启程补给',
+      'cultivation_supply': '修炼补给',
+      'seed_bundle': '培育种子包',
+      'research_material': '研究材料',
+      'cosmetic_token': '外观凭证',
+      'companion_supply': '伙伴补给',
+      'keepsake_token': '纪念收藏凭证',
+      'exploration_clue': '探索线索',
+      'anniversary_token': '周年纪念凭证',
+      'title_token': '称号凭证',
+      'legacy_relic': '传承遗物',
+    };
+    return names[key] ?? key;
   }
 
   Widget _panel({required Widget child}) => Container(
