@@ -2,7 +2,7 @@ name: Unity Domain CI
 
 on:
   push:
-    branches: [feature/unified-csharp-world-kernel, feature/unity-2-5d-foundation]
+    branches: [feature/unified-csharp-world-kernel, feature/unity-2-5d-foundation, feature/unity-save-session-adapter]
     paths:
       - 'src/**'
       - 'tests/**'
