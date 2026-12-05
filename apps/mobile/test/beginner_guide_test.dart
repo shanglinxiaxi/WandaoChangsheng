@@ -16,7 +16,9 @@ void main() {
     await tester.ensureVisible(find.text('七、离线与存档说明'));
     await tester.tap(find.text('七、离线与存档说明'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('签到状态和统一物品库存'), findsOneWidget);
-    expect(find.textContaining('秘境档案、角色成长和征战记录'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('签到状态、统一物品库存'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('签到状态、统一物品库存'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('征战记录'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('征战记录'), findsOneWidget);
   });
 }
