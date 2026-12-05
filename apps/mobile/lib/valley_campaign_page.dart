@@ -844,7 +844,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      _actionButton('收获粮食', '按季节、天气和人物能力结算田间收获', ValleyActionType.harvest),
+                      _actionButton('组织生产', '按季节、天气、土地地力和人物能力结算田间收获', ValleyActionType.harvest),
                       _actionButton('粮食入仓', '将田间粮食转入仓储并受容量限制', ValleyActionType.store),
                       _actionButton('跨区运输', '消耗运输能力并影响两地供需', ValleyActionType.transport),
                       _actionButton('市场贸易', '根据市场供需和价格结算贸易', ValleyActionType.openTrade),
