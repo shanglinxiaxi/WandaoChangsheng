@@ -21,7 +21,7 @@ class Dungeon {
   final DungeonDisposition disposition;
   final List<String> parentIds;
 
-  Dungeon copyWith({DungeonDisposition? disposition}) => Dungeon(
+  Map<String, Object?> toJson() => {\n        'id': id, 'name': name, 'seed': seed, 'ecology': ecology,\n        'resources': resources, 'danger': danger,\n        'disposition': disposition.name, 'parentIds': parentIds,\n      };\n\n  factory Dungeon.fromJson(Map<String, Object?> json) => Dungeon(\n        id: json['id']! as String, name: json['name']! as String,\n        seed: json['seed'] as int? ?? 0, ecology: json['ecology']! as String,\n        resources: (json['resources'] as List? ?? const []).cast<String>(),\n        danger: json['danger'] as int? ?? 1,\n        disposition: DungeonDisposition.values.firstWhere(\n          (value) => value.name == json['disposition'],\n          orElse: () => DungeonDisposition.unexplored,\n        ),\n        parentIds: (json['parentIds'] as List? ?? const []).cast<String>(),\n      );\n\n  Dungeon copyWith({DungeonDisposition? disposition}) => Dungeon(
         id: id,
         name: name,
         seed: seed,
