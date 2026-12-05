@@ -552,8 +552,8 @@ class WorldTransactionEngine {
       }
       for (final workerId in project.workerIds) {
         final worker = state.society.people.where((person) => person.id == workerId).firstOrNull;
-        if (worker == null || worker.regionId != project.regionId) {
-          throw StateError('建设项目引用了不存在或不在本地区的施工人员：${project.id}/$workerId');
+        if (worker == null) {
+          throw StateError('建设项目引用了不存在的施工人员：${project.id}/$workerId');
         }
       }
     }
@@ -909,7 +909,8 @@ class WorldTransactionEngine {
               people.firstWhere((person) => person.id == id,
                   orElse: () => throw StateError('施工人员不存在：$id'))).toList();
           if (!project.delegated && (assignedWorkers.length < _construction.quote(project.type).minimumLabor ||
-              assignedWorkers.any((person) => !person.active || person.energy < 2))) {
+              assignedWorkers.any((person) => !person.active || person.energy < 2 ||
+                  person.regionId != project.regionId))) {
             throw StateError('工程分配人员不足、离岗或精力不足');
           }
           final workerSkills = project.delegated
