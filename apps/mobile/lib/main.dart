@@ -19,6 +19,7 @@ import 'valley_campaign_page.dart';
 import 'cultivation_page.dart';
 import 'update_page.dart';
 import 'market_page.dart';
+import 'relationship_page.dart';
 
 void main() => runApp(const WandaoApp());
 
@@ -345,6 +346,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
             const SizedBox(height: 10),
             _cultivationEntry(),
             const SizedBox(height: 10),
+            _relationshipEntry(),
+            const SizedBox(height: 10),
             _factionEntry(),
             const SizedBox(height: 10),
             _guideEntry(),
@@ -542,6 +545,19 @@ class _ChroniclePageState extends State<ChroniclePage> {
             );
             await _loadArchives();
           },
+        ),
+      );
+
+  Widget _relationshipEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.people_alt_outlined, color: Color(0xFFD7BD88)),
+          title: const Text('人物关系 · 人情世故'),
+          subtitle: const Text('交谈、切磋、协助与冲突，关系随经历发展'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const RelationshipPage()),
+          ),
         ),
       );
 
