@@ -401,7 +401,9 @@ void main() {
       approvedPlanIds: {proposals.single.id},
     );
     expect(result.state.projects.single.delegated, isTrue);
-    expect(result.state.society.regions.single.treasury, 80);
+    expect(result.state.society.regions.single.treasury, 94);
+    expect(result.state.projects.single.contractTotal, 20);
+    expect(result.state.projects.single.contractPaid, 6);
     expect(result.state.land.single.reservedByProjectId, result.state.projects.single.id);
   });
 
@@ -844,6 +846,74 @@ void main() {
       building.type == SocietyBuildingType.wall), isTrue);
     expect(completed.society.regions.single.order, 63);
     expect(completed.society.people.first.workload, greaterThan(1));
+  });
+
+
+  test('delegated contract pays 30/30/20/20 milestones before quality acceptance', () {
+    final inspector = const SocietyPerson(
+      id: 'inspector', name: '验收官', role: SocietyRole.official,
+    ).allocateSkills({'engineering': 3, 'governance': 2});
+    final initial = IntegratedWorldState(
+      society: SocietyWorldState(
+        people: [inspector],
+        households: const [
+          SocietyHousehold(id: 'family', regionId: 'river', population: 30, grain: 100),
+        ],
+        regions: const [
+          SocietyRegion(id: 'river', name: '河谷', treasury: 100),
+        ],
+      ),
+      land: const [
+        WorldLandParcel(
+          id: 'site', regionId: 'river', area: 10, quality: 60,
+          ownerId: 'player', use: WorldLandUse.wilderness,
+          title: WorldLandTitle.crown,
+        ),
+      ],
+      stocks: const [
+        WorldResourceStock(regionId: 'river', items: {'timber': 20, 'stone': 10}),
+      ],
+      contractors: const [
+        WorldContractor(
+          id: 'guild', regionId: 'river', name: '营造行会',
+          skills: {'construction': 3}, availableLabor: 6,
+        ),
+      ],
+    );
+    final proposal = const WorldAutoPlanner().propose(
+      initial, requesterId: 'player',
+    ).single;
+    final started = const WorldAutoPlanner().executeApproved(
+      state: initial,
+      transactionId: 'contract-installments-start',
+      proposals: [proposal],
+      approvedPlanIds: {proposal.id},
+    ).state;
+    final intents = <WorldIntent>[
+      for (var step = 0; step < 5; step++)
+        WorldIntent(
+          id: 'contract-installment-$step',
+          type: WorldIntentType.advanceConstruction,
+          regionId: 'river',
+          projectId: started.projects.single.id,
+        ),
+      WorldIntent(
+        id: 'contract-quality-acceptance',
+        type: WorldIntentType.commissionConstruction,
+        regionId: 'river',
+        projectId: started.projects.single.id,
+        actorIds: const ['inspector'],
+      ),
+    ];
+    final completed = engine.execute(
+      initial: started,
+      transactionId: 'contract-installments-complete',
+      advanceDay: false,
+      intents: intents,
+    ).state;
+    expect(completed.projects, isEmpty);
+    expect(completed.buildings.single.type, SocietyBuildingType.granary);
+    expect(completed.society.regions.single.treasury, 80);
   });
 
 }
