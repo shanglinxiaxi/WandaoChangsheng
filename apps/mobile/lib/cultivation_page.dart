@@ -6,6 +6,7 @@ import 'domain/cultivation_repository.dart';
 import 'domain/cultivation_system.dart';
 import 'domain/game_inventory.dart';
 import 'domain/game_inventory_repository.dart';
+import 'domain/progression_names.dart';
 import 'domain/world_calendar.dart';
 import 'technique_workshop_page.dart';
 
@@ -63,6 +64,9 @@ class _CultivationPageState extends State<CultivationPage> {
           proficiency: 100, bonusPercent: 0,
         )],
       );
+      if (state.realm == CultivationRealm.mortal && player.realm != '凡人') {
+        state = state.copyWith(realm: cultivationRealmFromName(player.realm));
+      }
       if (state.techniques.isEmpty && state.technique != null) {
         state = state.copyWith(techniques: [state.technique!]);
       }
@@ -87,6 +91,46 @@ class _CultivationPageState extends State<CultivationPage> {
         _loading = false;
         _message = '修行资料读取失败：$error';
       });
+    }
+  }
+
+  Future<void> _breakthrough() async {
+    final player = _player;
+    final state = _state;
+    if (player == null || state == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final required = const CultivationEngine().requiredBreakthroughProgress(state);
+      final roll = (_worldDay * 37 + state.realmProgress * 13 +
+          state.realmStage * 19 + player.effectiveAttributes.comprehension * 7) % 100;
+      final result = const CultivationEngine().attemptBreakthrough(
+        current: state,
+        day: _worldDay,
+        comprehension: player.effectiveAttributes.comprehension,
+        constitution: player.effectiveAttributes.constitution,
+        roll: roll,
+      );
+      final costId = 'breakthrough:${player.id}:$_worldDay:${state.realm.name}:${state.realmStage}:${state.realmProgress}';
+      await _inventory.apply(InventoryChange(
+        itemId: 'spirit_stone',
+        delta: -3,
+        sourceType: 'realm_breakthrough',
+        sourceId: costId,
+        note: '境界突破消耗',
+      ));
+      final updatedPlayer = player.copyWith(realm: result.state.realm.chineseName);
+      await _characters.saveCharacter(updatedPlayer);
+      await _cultivation.save(player.id, result.state);
+      if (!mounted) return;
+      setState(() {
+        _player = updatedPlayer;
+        _state = result.state;
+        _message = '${result.message} 成功率：${result.successChance}%。';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _message = '突破未能结算：$error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -173,13 +217,29 @@ class _CultivationPageState extends State<CultivationPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                          Text(player.realm, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                          Text('等级 ${player.level}', style: const TextStyle(color: Color(0xFFD7BD88))),
+                          Text(state.realm.chineseName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                          Text('${const ProgressionNames().realmStage(state.realmStage)} · 等级 ${player.level}', style: const TextStyle(color: Color(0xFFD7BD88))),
                         ]),
                         const SizedBox(height: 10),
                         LinearProgressIndicator(value: progress, minHeight: 8),
                         const SizedBox(height: 8),
                         Text('修为 ${player.experience} / ${player.experienceToNextLevel}'),
+                        const SizedBox(height: 8),
+                        Text('境界积累 ${state.realmProgress} / ${const CultivationEngine().requiredBreakthroughProgress(state)}'),
+                        const SizedBox(height: 8),
+                        LinearProgressIndicator(
+                          value: (state.realmProgress / const CultivationEngine().requiredBreakthroughProgress(state)).clamp(0.0, 1.0),
+                          minHeight: 5,
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: _busy || state.realmProgress < const CultivationEngine().requiredBreakthroughProgress(state) ? null : _breakthrough,
+                            icon: const Icon(Icons.bolt),
+                            label: const Text('尝试突破境界 · 消耗 3 灵石'),
+                          ),
+                        ),
                         const SizedBox(height: 12),
                         Row(children: [
                           _stat('今日修为', '$dailyUsed / 100'),
@@ -272,7 +332,7 @@ class _CultivationPageState extends State<CultivationPage> {
           const Text('洞府静室', style: TextStyle(color: Color(0xFFE0C991), letterSpacing: 2)),
           const SizedBox(height: 10),
           Text(player.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-          Text('${player.realm} · ${player.title} · ${player.ageAtWorldDay(_worldDay)}岁'),
+          Text('${state.realm.chineseName} · ${player.title} · ${player.ageAtWorldDay(_worldDay)}岁'),
           const SizedBox(height: 12),
           Text(date, style: const TextStyle(color: Color(0xFFE0C991))),
           Text('$season季 · 精力 ${state.energy}/100', style: const TextStyle(color: Colors.white70)),
