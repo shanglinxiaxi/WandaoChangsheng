@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wandao_changsheng/domain/society_construction.dart';
 import 'package:wandao_changsheng/domain/society_simulation.dart';
 import 'package:wandao_changsheng/domain/world_transaction_engine.dart';
+import 'package:wandao_changsheng/domain/world_map.dart';
 
 void main() {
   const engine = WorldTransactionEngine();
@@ -448,6 +449,62 @@ void main() {
     ).state;
     expect(result.society.regions.single.constructionDemand, 1);
     expect(const WorldTransactionEngine().laborByRegion(result).single.availableLabor, 7);
+  });
+
+  test('regional fortifications reduce danger losses on mapped transport routes', () {
+    IntegratedWorldState make(List<SocietyBuilding> buildings) => IntegratedWorldState(
+      society: const SocietyWorldState(
+        people: [
+          SocietyPerson(id: 'carrier', name: '运夫', role: SocietyRole.carrier),
+        ],
+        regions: [
+          SocietyRegion(id: 'river', name: '河谷', warehouse: 100, capacity: 200, treasury: 1000),
+          SocietyRegion(id: 'harbor', name: '东港', capacity: 200),
+        ],
+        tasks: [
+          SocietyTask(
+            id: 'transport',
+            action: SocietyAction.transport,
+            actorIds: ['carrier'],
+            regionId: 'river',
+            targetRegionId: 'harbor',
+            amount: 10,
+          ),
+        ],
+      ),
+      buildings: buildings,
+      map: const WorldMapState(
+        nodes: [
+          WorldMapNode(id: 'river-node', regionId: 'river', name: '河谷', x: 10, y: 10),
+          WorldMapNode(id: 'harbor-node', regionId: 'harbor', name: '东港', x: 80, y: 80),
+        ],
+        routes: [
+          WorldMapRoute(
+            id: 'river-harbor',
+            fromRegionId: 'river',
+            toRegionId: 'harbor',
+            distance: 5,
+            roadLevel: 1,
+            danger: 40,
+          ),
+        ],
+      ),
+    );
+    final exposed = engine.execute(
+      initial: make(const []),
+      transactionId: 'exposed-route',
+      intents: const [],
+    ).state.society.regions.firstWhere((region) => region.id == 'harbor').market;
+    final fortified = engine.execute(
+      initial: make(const [
+        SocietyBuilding(id: 'wall', regionId: 'river', type: SocietyBuildingType.wall),
+        SocietyBuilding(id: 'fortress', regionId: 'river', type: SocietyBuildingType.fortress),
+        SocietyBuilding(id: 'castle', regionId: 'river', type: SocietyBuildingType.castle),
+      ]),
+      transactionId: 'fortified-route',
+      intents: const [],
+    ).state.society.regions.firstWhere((region) => region.id == 'harbor').market;
+    expect(fortified, greaterThan(exposed));
   });
 
   test('construction projects, land, buildings and health records round-trip', () {
