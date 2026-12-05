@@ -168,6 +168,44 @@ public sealed class SocietyTaskExecutionTests
     }
 
     [Fact]
+    public void Inheritance_moves_commodity_inventory_between_personal_accounts_without_loss()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(7199,
+                [
+                    new Person("parent", "长者", SocietyRole.Merchant, "river", "home",
+                        EconomicAccountId: "parent-cash"),
+                    new Person("child", "继承人", SocietyRole.Merchant, "river", "home",
+                        EconomicAccountId: "child-cash")
+                ],
+                [new Household("home", "river", Population: 2, Grain: 20)],
+                [new Region("river", "河谷")], [], []),
+            EconomicAccounts:
+            [
+                new EconomicAccount("parent-cash", "parent", EconomicAccountKind.Household, "CNY", 0),
+                new EconomicAccount("child-cash", "child", EconomicAccountKind.Household, "CNY", 0)
+            ],
+            EconomicInventories: [new EconomicInventory("parent-cash", "灵石", 10)],
+            PersonProfiles:
+            [
+                new PersonLifeProfile("parent", PersonSex.Male, 1, Health: 0),
+                new PersonLifeProfile("child", PersonSex.Male, 1, FatherId: "parent")
+            ]);
+
+        var next = new SocietyDynamicsDailyPhase().Execute(initial,
+            new WorldTickContext("inherit-inventory", new WorldDay(7200), 0));
+
+        Assert.DoesNotContain(next.EconomicInventoryItems,
+            item => item.AccountId == "parent-cash" && item.CommodityId == "灵石");
+        Assert.Equal(10, next.EconomicInventoryItems.Single(item =>
+            item.AccountId == "child-cash" && item.CommodityId == "灵石").Quantity);
+        var record = Assert.Single(next.InheritedInventoryItems);
+        Assert.Equal("灵石", record.CommodityId);
+        Assert.Equal(10, record.Quantity);
+        Assert.Equal(0, Assert.Single(next.InheritanceRecordItems).Amount);
+    }
+
+    [Fact]
     public void Household_split_allocates_existing_debt_without_minting_or_erasing_liabilities()
     {
         var initial = SplitState() with
