@@ -300,7 +300,7 @@ class CultivationEngine {
       success: success,
       successChance: chance,
       message: success
-          ? '突破成功，境界提升至${nextRealm.chineseName}·${const ProgressionNames().realmStage(nextStage)}。'
+          ? '突破成功，境界提升至${nextRealm.chineseName}·${const ['初期', '中期', '后期', '圆满'][nextStage]}。'
           : '突破失败，根基受到震荡，损失部分修为进度；可继续积累后再次尝试。',
     );
   }
