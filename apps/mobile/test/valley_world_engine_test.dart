@@ -220,9 +220,9 @@ void main() {
     expect(await repository.loadValleyEvents(), isEmpty);
   });
 
-  test('schema v6 preserves legacy tables and adds actor attribution', () async {
+  test('schema v7 preserves legacy tables and adds world tick receipts', () async {
     final db = await database.database;
-    expect(await db.getVersion(), 6);
+    expect(await db.getVersion(), 7);
     final rows = await db.rawQuery(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
     );
