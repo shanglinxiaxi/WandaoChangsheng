@@ -415,6 +415,12 @@ class WorldTransactionEngine {
       }
     }
     final regionIds = state.society.regions.map((region) => region.id).toSet();
+    for (final region in state.society.regions) {
+      if (region.storageProtection < 0 || region.storageProtection > 100 ||
+          region.constructionDemand < 0) {
+        throw StateError('地区建筑经济参数越界：${region.id}');
+      }
+    }
     final householdIds = state.society.households.map((home) => home.id).toSet();
     for (final parcel in state.land) {
       if (!regionIds.contains(parcel.regionId)) {
@@ -822,6 +828,7 @@ class WorldTransactionEngine {
       schemaVersion: working.schemaVersion,
     );
     working = _syncLand(working);
+    working = _syncConstructionDemand(working);
 
     if (advanceDay) {
       final eligibleTasks = <SocietyTask>[];
@@ -898,6 +905,37 @@ class WorldTransactionEngine {
     );
   }
 
+  IntegratedWorldState _syncConstructionDemand(IntegratedWorldState state) {
+    final regions = state.society.regions.map((region) {
+      final demand = state.projects.where((project) => project.regionId == region.id)
+          .fold<int>(0, (sum, project) =>
+              sum + (_construction.quote(project.type).minimumLabor + 4) ~/ 5);
+      return region.copyWith(constructionDemand: demand);
+    }).toList();
+    return IntegratedWorldState(
+      society: SocietyWorldState(
+        day: state.society.day,
+        people: state.society.people,
+        households: state.society.households,
+        regions: regions,
+        tasks: state.society.tasks,
+        completedTaskIds: state.society.completedTaskIds,
+        weatherSeed: state.society.weatherSeed,
+        taxCost: state.society.taxCost,
+        version: state.society.version,
+        couplingVersion: state.society.couplingVersion,
+      ),
+      land: state.land,
+      buildings: state.buildings,
+      projects: state.projects,
+      stocks: state.stocks,
+      health: state.health,
+      contractors: state.contractors,
+      events: state.events,
+      schemaVersion: state.schemaVersion,
+    );
+  }
+
   bool _trainingFacilitySupports(SocietyBuildingType building, SocietySkill skill) {
     switch (skill) {
       case SocietySkill.agriculture:
@@ -937,7 +975,10 @@ class WorldTransactionEngine {
   SocietyRegion _commissionEffect(SocietyBuildingType type, SocietyRegion region) {
     switch (type) {
       case SocietyBuildingType.granary:
-        return region.copyWith(capacity: region.capacity + 50);
+        return region.copyWith(
+          capacity: region.capacity + 50,
+          storageProtection: (region.storageProtection + 2).clamp(0, 100).toInt(),
+        );
       case SocietyBuildingType.workshop:
         return region.copyWith(demandBonus: region.demandBonus + 2);
       case SocietyBuildingType.academy:
@@ -1072,6 +1113,11 @@ class WorldTransactionEngine {
           if (updated != null) buildings[b] = updated;
         }
       }
+      final storageProtection = regionalBuildings.where((building) =>
+          building.type == SocietyBuildingType.granary)
+          .fold<int>(0, (sum, building) =>
+              sum + building.level * 2 * building.condition ~/ 100)
+          .clamp(0, 100).toInt();
       final defense = regionalBuildings.where((building) =>
           building.type == SocietyBuildingType.wall ||
           building.type == SocietyBuildingType.fortress ||
@@ -1086,6 +1132,7 @@ class WorldTransactionEngine {
         treasury: treasury,
         order: order,
         demandBonus: demandBonus,
+        storageProtection: storageProtection,
       );
     }
 
@@ -1122,11 +1169,15 @@ class WorldTransactionEngine {
         final health = state.health.where((item) => item.householdId == home.id).firstOrNull;
         return sum + (health == null ? 0 : home.adultCount * health.diseaseBurden ~/ 200);
       });
-      final demand = state.buildings.where((building) => building.regionId == region.id)
+      final buildingDemand = state.buildings.where((building) => building.regionId == region.id)
           .fold<int>(0, (sum, building) => sum + building.level * (
             building.type == SocietyBuildingType.workshop ? 2 :
             building.type == SocietyBuildingType.fortress ||
             building.type == SocietyBuildingType.castle ? 3 : 1));
+      final projectDemand = state.projects.where((project) => project.regionId == region.id)
+          .fold<int>(0, (sum, project) =>
+              sum + _construction.quote(project.type).minimumLabor);
+      final demand = buildingDemand + projectDemand;
       result.add(WorldLaborSnapshot(
         regionId: region.id,
         totalAdults: adults,
