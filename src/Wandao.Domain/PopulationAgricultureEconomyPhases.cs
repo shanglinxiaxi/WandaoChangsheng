@@ -29,8 +29,8 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
 
             if (yearEnd)
             {
-                var matured = children > 0 ? (children + 19) / 20 : 0;
-                var becameElder = adults > 0 ? (adults + 49) / 50 : 0;
+                var matured = children > 0 ? (int)(((long)children + 19) / 20) : 0;
+                var becameElder = adults > 0 ? (int)(((long)adults + 49) / 50) : 0;
                 children -= matured;
                 adults += matured - becameElder;
                 elders += becameElder;
@@ -38,21 +38,21 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
 
             if (shortage > 0)
             {
-                var deaths = Math.Clamp((shortage + 2) / 3, 0, population);
+                var deaths = (int)Math.Clamp(((long)shortage + 2) / 3, 0L, (long)population);
                 population -= deaths;
                 var removed = DistributeDeathsProportionally(deaths, children, adults, elders);
                 children = removed.Children;
                 adults = removed.Adults;
                 elders = removed.Elders;
             }
-            else if (home.Grain - eaten >= home.Population * 3 && context.Day.Value % 90 == 0)
+            else if ((long)home.Grain - eaten >= (long)home.Population * 3 && context.Day.Value % 90 == 0)
             {
                 var births = home.Population / 20;
                 population = checked(population + births);
                 children = checked(children + births);
             }
 
-            if (children + adults + elders != population)
+            if ((long)children + adults + elders != population)
                 throw new InvalidOperationException("家庭年龄结构与人口总数不一致：" + home.Id);
 
             households.Add(home with
@@ -110,7 +110,7 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
         if (deaths <= 0 || total <= 0) return (children, adults, elders);
         if (deaths > total) throw new InvalidOperationException("人口死亡数量超过现有人口");
 
-        var removed = counts.Select(count => deaths * count / total).ToArray();
+        var removed = counts.Select(count => (int)((long)deaths * count / total)).ToArray();
         var remaining = deaths - removed.Sum();
         for (var index = 0; index < counts.Length && remaining > 0; index++)
         {
