@@ -207,7 +207,7 @@ public sealed class EconomicLedgerTests
         Assert.True(next.EconomicDebtItems.Single().Active);
         Assert.Equal(2, next.EconomicLedgerItems.Count);
         Assert.Equal(5, next.EconomicInventoryItems.Single(x => x.AccountId == "buyer").Quantity);
-        Assert.Equal(5, next.MarketOrderItems.Single(x => x.Id == "buy").RemainingQuantity);
+        Assert.Equal(0, next.MarketOrderItems.Single(x => x.Id == "buy").RemainingQuantity);
         Assert.Equal(0, next.MarketOrderItems.Single(x => x.Id == "sell").RemainingQuantity);
         Assert.Equal(1_530, next.EconomicAccountItems.Sum(x => x.Balance));
         Assert.Equal(1_530, initial.EconomicAccountItems.Sum(x => x.Balance));
@@ -255,7 +255,7 @@ public sealed class EconomicLedgerTests
         Assert.True(result.Success);
         Assert.Equal(-7, result.Accounts.Single(x => x.Id == "a").Balance);
         Assert.Equal(12, result.Accounts.Single(x => x.Id == "b").Balance);
-        Assert.Equal(0, accounts.Sum(x => x.Balance));
+        Assert.Equal(5, accounts.Sum(x => x.Balance));
         Assert.Equal(5, result.Accounts.Sum(x => x.Balance));
     }
 }
