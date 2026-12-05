@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wandao_changsheng/main.dart';
 
 void main() {
-  setUp(() {});
   testWidgets('player can open battle challenge and run it repeatedly', (tester) async {
     tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 1;
