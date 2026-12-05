@@ -686,6 +686,7 @@ class WorldTransactionEngine {
               scheduledTask = task.copyWith(
                 routeDistance: route.travelCost,
                 routeToll: route.toll,
+                routeDanger: route.danger,
               );
             }
           }
@@ -1020,6 +1021,7 @@ class WorldTransactionEngine {
             eligibleTasks.add(task.copyWith(
               routeDistance: route.travelCost,
               routeToll: route.toll,
+              routeDanger: route.danger,
             ));
             continue;
           }
