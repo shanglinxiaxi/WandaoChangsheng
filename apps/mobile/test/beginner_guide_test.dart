@@ -15,15 +15,15 @@ void main() {
     expect(find.text('新手操作指引'), findsOneWidget);
     expect(find.text('一、认识主界面'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('七、离线与存档说明'), 300,
+      find.text('九、离线与存档说明'), 300,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.ensureVisible(find.text('七、离线与存档说明'));
     await tester.tap(find.text('七、离线与存档说明'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.textContaining('签到状态、统一物品库存'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.textContaining('人物成长、势力基础数据'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('签到状态、统一物品库存'), findsOneWidget);
-    await tester.scrollUntilVisible(find.textContaining('征战记录'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.textContaining('战斗记录'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('征战记录'), findsOneWidget);
   });
 }
