@@ -1165,8 +1165,13 @@ class WorldTransactionEngine {
           }
           addEvent(intent, 'building_commissioned', '建筑 ${commissioned.id} 已验收并投入使用');
           if (project.delegated) {
-            addEvent(intent, 'construction_contract_accepted',
-                '委托合同${project.id}质量验收通过，合同款已结清');
+            events.add(WorldEventRecord(
+              id: '$transactionId:${intent.id}:contract-accepted',
+              day: society.day,
+              type: 'construction_contract_accepted',
+              summary: '委托合同${project.id}质量验收通过，合同款已结清',
+              subjectId: project.id,
+            ));
           }
           break;
 
