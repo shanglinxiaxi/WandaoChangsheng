@@ -16,6 +16,31 @@ class ProgressionNames {
   String realmStage(int index) => _at(realmStageNames, index, '未定义阶段');
   String factionGrade(int index) => _at(factionGradeNames, index, '未定义势力等级');
   String factionRank(int index) => _at(factionRankNames, index, '未定义职位');
+  Map<String, Object?> toJson() => {
+    'realmNames': realmNames,
+    'realmStageNames': realmStageNames,
+    'factionGradeNames': factionGradeNames,
+    'factionRankNames': factionRankNames,
+  };
+
+  factory ProgressionNames.fromJson(Map<String, dynamic> json) {
+    List<String> read(String key, List<String> fallback) {
+      final raw = json[key];
+      if (raw is! List) return fallback;
+      final values = raw.map((item) => item.toString()).toList();
+      return values.length == fallback.length &&
+          values.every((item) => item.trim().isNotEmpty)
+          ? values : fallback;
+    }
+    const defaults = ProgressionNames();
+    return ProgressionNames(
+      realmNames: read('realmNames', defaults.realmNames),
+      realmStageNames: read('realmStageNames', defaults.realmStageNames),
+      factionGradeNames: read('factionGradeNames', defaults.factionGradeNames),
+      factionRankNames: read('factionRankNames', defaults.factionRankNames),
+    );
+  }
+
   ProgressionNames copyWith({List<String>? realmNames, List<String>? realmStageNames, List<String>? factionGradeNames, List<String>? factionRankNames}) =>
       ProgressionNames(realmNames: realmNames ?? this.realmNames, realmStageNames: realmStageNames ?? this.realmStageNames,
         factionGradeNames: factionGradeNames ?? this.factionGradeNames, factionRankNames: factionRankNames ?? this.factionRankNames);
