@@ -14,6 +14,7 @@ class ProgressionNames {
   final List<String> realmStageNames;
   final List<String> factionGradeNames;
   final List<String> factionRankNames;
+  int realmIndex(String name) => realmNames.indexOf(name).clamp(0, realmNames.length - 1);
   String realm(int index) => _at(realmNames, index, '未定义境界');
   int realmIndex(String name) {
     final custom = realmNames.indexOf(name);
