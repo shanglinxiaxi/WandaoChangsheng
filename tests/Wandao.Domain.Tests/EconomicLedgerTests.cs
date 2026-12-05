@@ -82,6 +82,61 @@ public sealed class EconomicLedgerTests
     }
 
     [Fact]
+    public void Loan_disbursement_and_maturity_repayment_preserve_cash_and_record_debt()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(10, [], [], [new Region("river", "河谷")], [], []),
+            EconomicAccounts:
+            [
+                new EconomicAccount("borrower", "home", EconomicAccountKind.Household, "CNY", 1_000),
+                new EconomicAccount("lender", "bank", EconomicAccountKind.Lender, "CNY", 2_000)
+            ]);
+        var kernel = new IntegratedWorldKernel(initial);
+
+        var issued = kernel.IssueLoan("loan-issue-tx", 0, new WorldDay(10),
+            "loan-1", "borrower", "lender", 1_000, 3_600, 370);
+
+        Assert.True(issued.Committed, issued.RejectionReason);
+        Assert.Equal(2_000, kernel.State.EconomicAccountItems.Single(x => x.Id == "borrower").Balance);
+        Assert.Equal(1_000, kernel.State.EconomicAccountItems.Single(x => x.Id == "lender").Balance);
+
+        var settlement = EconomicLedgerEngine.AccrueAndSettleDebts(
+            kernel.State.EconomicAccountItems,
+            kernel.State.EconomicLedgerItems,
+            kernel.State.EconomicDebtItems,
+            370);
+
+        Assert.Equal(640, settlement.Accounts.Single(x => x.Id == "borrower").Balance);
+        Assert.Equal(2_360, settlement.Accounts.Single(x => x.Id == "lender").Balance);
+        Assert.False(settlement.Debts.Single().Active);
+        Assert.Equal(2, settlement.Entries.Count);
+        Assert.Equal(3_000, settlement.Accounts.Sum(x => x.Balance));
+    }
+
+    [Fact]
+    public void Matured_debt_that_cannot_be_paid_remains_open_with_accrued_interest()
+    {
+        var accounts = new[]
+        {
+            new EconomicAccount("borrower", "home", EconomicAccountKind.Household, "CNY", 0),
+            new EconomicAccount("lender", "bank", EconomicAccountKind.Lender, "CNY", 500)
+        };
+        var debts = new[]
+        {
+            new EconomicDebtContract("debt-1", "borrower", "lender",
+                100, 3_600, 1, 361)
+        };
+
+        var result = EconomicLedgerEngine.AccrueAndSettleDebts(accounts, [], debts, 361);
+
+        Assert.True(result.Debts.Single().Active);
+        Assert.Equal(10, result.Debts.Single().AccruedInterest);
+        Assert.Equal(100, result.Debts.Single().PrincipalOutstanding);
+        Assert.Empty(result.Entries);
+        Assert.Equal(0, result.Accounts.Single(x => x.Id == "borrower").Balance);
+    }
+
+    [Fact]
     public void Market_clearing_matches_orders_by_price_and_time_and_moves_inventory_and_cash()
     {
         var accounts = new[]
