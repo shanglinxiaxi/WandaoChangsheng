@@ -393,7 +393,7 @@ class CoreGameRepository {
       if (societyRows.isNotEmpty &&
           society.couplingVersion < SocietyValleyCoupler.currentCouplingVersion) {
         society = coupler.migrateLegacyState(society, valley);
-        migrationSummary = '旧版河谷与社会经济数据已合并，原有库存、财政、人口与土地未静默丢弃';
+        migrationSummary = '旧版数据合并：仓廪+${valley.grain}石、市场+${valley.marketGrain}石、财政+${valley.treasury}两、仓容+${valley.granaryCapacity}；人口与耕地保留较大有效总量';
       } else {
         society = coupler.markCoupled(society);
       }
