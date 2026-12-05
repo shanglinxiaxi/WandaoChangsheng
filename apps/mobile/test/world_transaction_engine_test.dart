@@ -77,6 +77,9 @@ void main() {
   });
 
   test('self construction reserves land and commits material and treasury costs atomically', () {
+    final builder = const SocietyPerson(
+      id: 'builder', name: '工匠', role: SocietyRole.official,
+    ).allocateSkills({SocietySkill.construction.name: 3});
     final initial = IntegratedWorldState(
       society: SocietyWorldState(
         people: [
@@ -300,9 +303,6 @@ void main() {
   });
 
   test('active construction reserves local workforce and creates market demand', () {
-    final builder = const SocietyPerson(
-      id: 'builder', name: '工匠', role: SocietyRole.official,
-    ).allocateSkills({SocietySkill.construction.name: 3});
     const initial = IntegratedWorldState(
       society: SocietyWorldState(
         people: [
