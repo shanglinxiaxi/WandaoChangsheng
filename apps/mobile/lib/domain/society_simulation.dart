@@ -10,7 +10,7 @@ enum ValleyWeather { clear, rain, drought, storm }
 class SocietyPerson {
   const SocietyPerson({required this.id, required this.name, required this.role,
     this.skill = 1, this.energy = 10, this.experience = 0, this.level = 1,
-    this.regionId = 'river', this.active = true});
+    this.regionId = 'river', this.active = true, this.workload = 0});
   final String id, name, regionId;
   final SocietyRole role;
   final int skill, energy, experience, level, workload;
