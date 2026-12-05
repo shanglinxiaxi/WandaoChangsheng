@@ -254,7 +254,7 @@ public sealed class SocietyDynamicsDailyPhaseTests
         Assert.Equal(SocietySkill.Commerce, contract.PrimarySkill);
         Assert.Equal(SocietyRole.Merchant,
             next.Society.People.Single(person => person.Id == "artisan").Role);
-        Assert.Equal(2, next.LaborMarketItems.Single().MerchantVacancies);
+        Assert.Equal(1, next.LaborMarketItems.Single().MerchantVacancies);
         Assert.Equal(EmploymentStatus.Employed,
             next.PersonProfileItems.Single(profile => profile.PersonId == "artisan").Employment);
     }
