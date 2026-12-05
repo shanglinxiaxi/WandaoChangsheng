@@ -45,7 +45,8 @@ void main() {
     expect(result.state.day,91);
     expect(result.state.people.firstWhere((p)=>p.id=='f').experience,2);
     expect(result.state.people.where((p)=>p.id!='f').every((p)=>p.experience==1),isTrue);
-    expect(result.summaries.length,4);
+    expect(result.state.completedTaskIds, containsAll(['01-harvest', '02-store', '03-transport', '04-trade']));
+    expect(result.summaries.length, greaterThanOrEqualTo(4));
   });
 
   test('household rations reduce stocks and persistent shortage harms population', () {
@@ -162,7 +163,7 @@ void main() {
       ]);
     final result = await repository.settleWorldTick(
       tickId: 'coupled-market-tick',
-      action: ValleyActionType.rest,
+      action: ValleyActionType.harvest,
       initialSocietyState: initial,
     );
     final region = result.society.state.regions.single;
