@@ -30,7 +30,7 @@ public sealed class IntegratedWorldTransactionEngineTests
     {
         var engine = new WorldTransactionEngine();
         var result = engine.Execute(MakeState(), "transfer-1", [
-            new WorldIntent("intent-1", WorldIntentType.TransferLand, "river",
+            new DomainWorldIntent("intent-1", DomainWorldIntentType.TransferLand, "river",
                 RequesterId: "family-a", ParcelId: "field", TargetOwnerId: "family-b")
         ], advanceDay: false);
 
@@ -50,7 +50,7 @@ public sealed class IntegratedWorldTransactionEngineTests
         var engine = new WorldTransactionEngine();
 
         Assert.Throws<InvalidOperationException>(() => engine.Execute(initial, "land-use-1", [
-            new WorldIntent("intent-1", WorldIntentType.ChangeLandUse, "river",
+            new DomainWorldIntent("intent-1", DomainWorldIntentType.ChangeLandUse, "river",
                 RequesterId: "player", ParcelId: "bad", LandUse: LandUse.Farmland)
         ], advanceDay: false));
         Assert.Equal(LandUse.Wilderness, initial.LandItems.Single().Use);
@@ -61,7 +61,7 @@ public sealed class IntegratedWorldTransactionEngineTests
     {
         var engine = new WorldTransactionEngine();
         var result = engine.Execute(MakeState(), "skills-1", [
-            new WorldIntent("intent-1", WorldIntentType.AllocatePersonSkills, "river",
+            new DomainWorldIntent("intent-1", DomainWorldIntentType.AllocatePersonSkills, "river",
                 ActorIds: ["p1"], PersonId: "p1",
                 SkillAllocation: new Dictionary<SocietySkill, int>
                 {
@@ -81,9 +81,9 @@ public sealed class IntegratedWorldTransactionEngineTests
         var engine = new WorldTransactionEngine();
 
         Assert.Throws<InvalidOperationException>(() => engine.Execute(initial, "atomic-1", [
-            new WorldIntent("first", WorldIntentType.TransferLand, "river",
+            new DomainWorldIntent("first", DomainWorldIntentType.TransferLand, "river",
                 RequesterId: "family-a", ParcelId: "field", TargetOwnerId: "family-b"),
-            new WorldIntent("second", WorldIntentType.ChangeLandUse, "river",
+            new DomainWorldIntent("second", DomainWorldIntentType.ChangeLandUse, "river",
                 RequesterId: "player", ParcelId: "field", LandUse: LandUse.Farmland)
         ], advanceDay: false));
 
