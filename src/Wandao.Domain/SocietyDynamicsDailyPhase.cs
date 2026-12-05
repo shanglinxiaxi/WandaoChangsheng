@@ -132,11 +132,14 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 continue;
             var source = accounts.FirstOrDefault(account => account.Id == deceasedPerson.EconomicAccountId);
             if (source is null) continue;
-            var amount = source.Balance > 0 ? source.Balance :
-                source.Balance == long.MinValue ? long.MaxValue : Math.Abs(source.Balance);
-            var liability = source.Balance < 0;
+            var separateAccounts = source.Id != heirPerson.EconomicAccountId;
+            var amount = separateAccounts
+                ? source.Balance > 0 ? source.Balance :
+                    source.Balance == long.MinValue ? long.MaxValue : Math.Abs(source.Balance)
+                : 0;
+            var liability = separateAccounts && source.Balance < 0;
             var entryId = "inheritance:" + deceased.PersonId + ":" + heir.PersonId + ":" + day;
-            if (source.Balance != 0)
+            if (separateAccounts && source.Balance != 0)
             {
                 var transfer = liability
                     ? EconomicLedgerEngine.Transfer(accounts, ledger, entryId, day,
@@ -151,8 +154,9 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
             }
 
             var movedInventory = 0;
-            foreach (var item in inventories.Where(item => item.AccountId == source.Id &&
-                item.Quantity > 0).ToArray())
+            foreach (var item in (separateAccounts
+                ? inventories.Where(item => item.AccountId == source.Id && item.Quantity > 0).ToArray()
+                : Array.Empty<EconomicInventory>()))
             {
                 var sourceIndex = inventories.FindIndex(existing =>
                     existing.AccountId == source.Id && existing.CommodityId == item.CommodityId);
@@ -177,16 +181,14 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                     heirPerson.EconomicAccountId, day));
             }
 
+            if (deceasedPerson.HouseholdId is not null &&
+                households.TryGetValue(deceasedPerson.HouseholdId, out var ownerHome) &&
+                ownerHome.OwnerId == deceased.PersonId)
+                households[ownerHome.Id] = ownerHome with { OwnerId = heir.PersonId };
             if (amount > 0 || movedInventory > 0)
-            {
                 inheritances.Add(new InheritanceRecord(
                     entryId, deceased.PersonId, heir.PersonId, source.Id,
                     heirPerson.EconomicAccountId, amount, day, liability));
-                if (deceasedPerson.HouseholdId is not null &&
-                    households.TryGetValue(deceasedPerson.HouseholdId, out var ownerHome) &&
-                    ownerHome.OwnerId == deceased.PersonId)
-                    households[ownerHome.Id] = ownerHome with { OwnerId = heir.PersonId };
-            }
         }
 
         foreach (var union in unions.Where(item => item.Status == FamilyUnionStatus.Active &&
