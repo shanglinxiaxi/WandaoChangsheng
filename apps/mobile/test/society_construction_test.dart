@@ -88,12 +88,13 @@ void main() {
     final fortress = engine.start(
       projectId: 'fortress-1',
       type: SocietyBuildingType.fortress,
-      context: context(population: 25, buildings: prerequisites),
+      context: context(population: 25, labor: 15, buildings: prerequisites),
       delegated: false,
     );
     expect(fortress.project.type, SocietyBuildingType.fortress);
     final castleContext = context(
       population: 60,
+      labor: 30,
       buildings: [
         ...prerequisites,
         const SocietyBuilding(id: 'fortress', regionId: 'river', type: SocietyBuildingType.fortress),
