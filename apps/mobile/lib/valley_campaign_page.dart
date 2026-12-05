@@ -120,20 +120,68 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     ],
   );
 
-  Future<void> _scheduleSocietyTask(SocietyAction action, SocietyRole role, {String? householdId, String? targetRegionId, int amount = 5, int priority = 0, String regionId = 'river', List<String> dependsOn = const []}) async {
+  Future<void> _scheduleSocietyTask(
+    SocietyAction action,
+    SocietyRole role, {
+    String? householdId,
+    String? targetRegionId,
+    int amount = 5,
+    int priority = 0,
+    String regionId = 'river',
+    List<String> dependsOn = const [],
+  }) async {
     final state = _society;
     if (_busy || state == null) return;
-    final task = const SocietyTaskPlanner().assign(state: state, taskId: 'task-${state.day}-${action.name}-${state.tasks.length}', action: action, regionId: regionId, crew: {role: 1}, householdId: householdId, targetRegionId: targetRegionId, amount: amount);
-    if (task == null) { setState(() => _societyMessage = '没有符合岗位、精力要求的可用人物'); return; }
-    final queued = SocietyTask(id: task.id, action: task.action, actorIds: task.actorIds, regionId: task.regionId, householdId: task.householdId, targetRegionId: task.targetRegionId, amount: task.amount, priority: priority, dependsOn: dependsOn);
-    final updated = SocietyWorldState(day: state.day, people: state.people, households: state.households, regions: state.regions, tasks: [...state.tasks, queued], completedTaskIds: state.completedTaskIds, weatherSeed: state.weatherSeed, taxCost: state.taxCost, version: state.version);
+    setState(() => _busy = true);
     try {
+      final task = const SocietyTaskPlanner().assign(
+        state: state,
+        taskId: 'task-${state.day}-${action.name}-${state.tasks.length}',
+        action: action,
+        regionId: regionId,
+        crew: {role: 1},
+        householdId: householdId,
+        targetRegionId: targetRegionId,
+        amount: amount,
+      );
+      if (task == null) {
+        if (mounted) setState(() => _societyMessage = '没有符合岗位、精力要求的可用人物');
+        return;
+      }
+      final queued = SocietyTask(
+        id: task.id,
+        action: task.action,
+        actorIds: task.actorIds,
+        regionId: task.regionId,
+        householdId: task.householdId,
+        targetRegionId: task.targetRegionId,
+        amount: task.amount,
+        priority: priority,
+        dependsOn: dependsOn,
+      );
+      final updated = SocietyWorldState(
+        day: state.day,
+        people: state.people,
+        households: state.households,
+        regions: state.regions,
+        tasks: [...state.tasks, queued],
+        completedTaskIds: state.completedTaskIds,
+        weatherSeed: state.weatherSeed,
+        taxCost: state.taxCost,
+        version: state.version,
+      );
       await _repository.saveSocietyWorldState(updated);
+      if (mounted) {
+        setState(() {
+          _society = updated;
+          _societyMessage = '已排入任务：${queued.id}';
+        });
+      }
     } catch (error) {
       if (mounted) setState(() => _societyMessage = '任务保存失败：$error');
-      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
-    if (mounted) setState(() { _society = updated; _societyMessage = '已排入任务：${queued.id}'; });
   }
 
   Future<void> _advanceSocietyDay() async {
