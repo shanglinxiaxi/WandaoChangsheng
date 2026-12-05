@@ -96,9 +96,9 @@ class _RelationshipPageState extends State<RelationshipPage> {
         _message = next.history.isEmpty ? '关系已更新。' : next.history.last.summary;
       });
     } catch (error) {
-      if (mounted) setState(() => _message = '互动未能完成：$error');
+      if (mounted) { setState(() => _message = '互动未能完成：$error'); }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) { setState(() => _busy = false); }
     }
   }
 
