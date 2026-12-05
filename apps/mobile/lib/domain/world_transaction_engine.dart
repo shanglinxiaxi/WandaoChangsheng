@@ -633,7 +633,7 @@ class WorldTransactionEngine {
           break;
 
         case WorldIntentType.allocatePersonSkills:
-          if (intent.personId == null || intent.actorIds.length != 1 || intent.actorIds.single != intent.personId) {
+          if (intent.personId == null || intent.skillAllocation == null || intent.actorIds.length != 1 || intent.actorIds.single != intent.personId) {
             throw StateError('技能配置意图缺少唯一人物或技能分配');
           }
           final personIndex = people.indexWhere((person) => person.id == intent.personId);
