@@ -278,8 +278,8 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         skills: {
           'construction': 20,
           'fortification': 15,
-          'engineering': 12,
-          'governance': 10,
+          'engineering': 20,
+          'governance': 20,
           'craftsmanship': 10,
           'medicine': 10,
           'publicHealth': 8,
