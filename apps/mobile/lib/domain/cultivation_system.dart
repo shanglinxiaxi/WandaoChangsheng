@@ -80,7 +80,7 @@ class CultivationTechnique {
     principle: json['principle'] as String? ?? '循序吐纳',
   );
 
-  CultivationTechnique improve({int proficiencyGain = 0, int? tier}) =>
+  CultivationTechnique improve({int proficiencyGain = 0, int? tier, bool resolveDefect = false}) =>
       CultivationTechnique(
         id: id,
         name: name,
@@ -88,7 +88,8 @@ class CultivationTechnique {
         proficiency: (proficiency + proficiencyGain).clamp(0, 10000).toInt(),
         bonusPercent: bonusPercent,
         compatibility: compatibility,
-        defects: defects,
+        defects: resolveDefect && compatibility >= 70 && defects.isNotEmpty
+            ? defects.skip(1).toList() : defects,
         source: source,
         direction: direction,
         principle: principle,
