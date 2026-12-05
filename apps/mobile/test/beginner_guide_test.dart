@@ -19,7 +19,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.ensureVisible(find.text('九、离线与存档说明'));
-    await tester.tap(find.text('七、离线与存档说明'));
+    await tester.tap(find.text('九、离线与存档说明'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.textContaining('人物成长、势力基础数据'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('人物成长、势力基础数据'), findsOneWidget);
