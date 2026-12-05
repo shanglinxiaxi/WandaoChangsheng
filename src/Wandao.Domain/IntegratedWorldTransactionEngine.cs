@@ -355,7 +355,7 @@ public sealed class WorldTransactionEngine
                 ?? throw new InvalidOperationException($"人物不存在：{id}")).ToList();
             if (crew.Any(p => p.RegionId != intent.RegionId))
                 throw new InvalidOperationException("施工、验收或土地操作人员必须位于目标地区");
-            var skills = Enum.GetValues<SocietySkill>().ToDictionary(
+            var skills = EnumCompatibility.GetValues<SocietySkill>().ToDictionary(
                 skill => skill, skill => crew.Sum(person => person.SkillRank(skill)));
 
             switch (intent.Type)
@@ -364,7 +364,7 @@ public sealed class WorldTransactionEngine
                 {
                     var task = intent.SocietyTask ?? throw new InvalidOperationException("任务意图缺少有效任务");
                     if (task.RegionId != intent.RegionId || task.ActorIds.Count == 0 ||
-                        !task.ActorIds.Order().SequenceEqual(actorIds.Order()))
+                        !task.ActorIds.OrderBy(value => value, StringComparer.Ordinal).SequenceEqual(actorIds.OrderBy(value => value, StringComparer.Ordinal)))
                         throw new InvalidOperationException("任务意图缺少有效任务、地区或人员");
                     if (tasks.Any(x => x.Id == task.Id) || initial.Society.CompletedTaskIds.Contains(task.Id))
                         throw new InvalidOperationException($"任务编号已存在或已完成：{task.Id}");
@@ -530,7 +530,7 @@ public sealed class WorldTransactionEngine
         foreach (var person in state.Society.People)
             if (person.Energy is < 0 or > 100 || person.Experience < 0 ||
                 person.Level < 1 || person.Workload < 0 || person.Skill is < 0 or > 100 ||
-                person.Skills?.Any(skill => !Enum.IsDefined(skill.Key) || skill.Value is < 0 or > 100) == true ||
+                person.Skills?.Any(skill => !EnumCompatibility.IsDefined(skill.Key) || skill.Value is < 0 or > 100) == true ||
                 person.HouseholdId is not null &&
                     !state.Society.Households.Any(home => home.Id == person.HouseholdId) ||
                 person.EconomicAccountId is not null &&
@@ -544,7 +544,7 @@ public sealed class WorldTransactionEngine
         foreach (var profile in state.PersonProfileItems)
             if (string.IsNullOrWhiteSpace(profile.PersonId) || !ids.Add(profile.PersonId) ||
                 !state.Society.People.Any(person => person.Id == profile.PersonId) ||
-                !Enum.IsDefined(profile.Sex) || profile.BirthDay > state.Society.Day + 1 ||
+                !EnumCompatibility.IsDefined(profile.Sex) || profile.BirthDay > state.Society.Day + 1 ||
                 profile.DeathDay is not null && (profile.DeathDay < profile.BirthDay ||
                     profile.DeathDay > state.Society.Day + 1) ||
                 profile.DeathDay is null && profile.DeathCause is not null ||
@@ -557,7 +557,7 @@ public sealed class WorldTransactionEngine
                 profile.FatherId is not null && !state.Society.People.Any(person => person.Id == profile.FatherId) ||
                 profile.MotherId is not null && !state.Society.People.Any(person => person.Id == profile.MotherId) ||
                 profile.SpouseId is not null && !state.Society.People.Any(person => person.Id == profile.SpouseId) ||
-                !Enum.IsDefined(profile.Employment) || !Enum.IsDefined(profile.Stage))
+                !EnumCompatibility.IsDefined(profile.Employment) || !EnumCompatibility.IsDefined(profile.Stage))
                 throw new InvalidOperationException($"人物生命档案无效：{profile.PersonId}");
         ids.Clear();
         foreach (var union in state.FamilyUnionItems)
@@ -568,7 +568,7 @@ public sealed class WorldTransactionEngine
                 !state.Society.Households.Any(home => home.Id == union.HouseholdId) ||
                 union.StartDay < 1 || union.StartDay > state.Society.Day + 1 ||
                 union.EndDay is not null && (union.EndDay < union.StartDay || union.EndDay > state.Society.Day + 1) ||
-                !Enum.IsDefined(union.Status) ||
+                !EnumCompatibility.IsDefined(union.Status) ||
                 union.Status == FamilyUnionStatus.Active && union.EndDay is not null)
                 throw new InvalidOperationException($"家庭婚姻关系无效：{union.Id}");
         ids.Clear();
@@ -578,7 +578,7 @@ public sealed class WorldTransactionEngine
                 !regions.Contains(contract.RegionId) || contract.DailyWage < 0 ||
                 contract.StartDay < 1 || contract.StartDay > state.Society.Day + 1 ||
                 contract.EndDay is not null && contract.EndDay < contract.StartDay ||
-                !Enum.IsDefined(contract.PrimarySkill) ||
+                !EnumCompatibility.IsDefined(contract.PrimarySkill) ||
                 !state.EconomicAccountItems.Any(account => account.Id == contract.EmployerAccountId) ||
                 state.Society.People.FirstOrDefault(person => person.Id == contract.PersonId)?.EconomicAccountId is null ||
                 !state.EconomicAccountItems.Any(account =>
@@ -609,7 +609,7 @@ public sealed class WorldTransactionEngine
                 !regions.Contains(treatment.RegionId) || string.IsNullOrWhiteSpace(treatment.MedicineId) ||
                 treatment.Quantity <= 0 || treatment.DiseaseRelief < 0 ||
                 treatment.SanitationRelief < 0 || treatment.ScheduledDay < 1 ||
-                !Enum.IsDefined(treatment.Status))
+                !EnumCompatibility.IsDefined(treatment.Status))
                 throw new InvalidOperationException($"医疗治疗计划无效：{treatment.Id}");
         ids.Clear();
         foreach (var migration in state.MigrationRecordItems)
@@ -711,7 +711,7 @@ public sealed class WorldTransactionEngine
         ids.Clear();
         foreach (var task in state.Society.Tasks)
             if (string.IsNullOrWhiteSpace(task.Id) || !ids.Add(task.Id) ||
-                !Enum.IsDefined(task.Action) || !regions.Contains(task.RegionId) || task.Amount <= 0 ||
+                !EnumCompatibility.IsDefined(task.Action) || !regions.Contains(task.RegionId) || task.Amount <= 0 ||
                 task.ActorIds.Count == 0 ||
                 task.ActorIds.Distinct(StringComparer.Ordinal).Count() != task.ActorIds.Count ||
                 task.ActorIds.Any(actorId => !state.Society.People.Any(person => person.Id == actorId)) ||
@@ -767,7 +767,7 @@ public sealed class WorldTransactionEngine
                 string.IsNullOrWhiteSpace(item.Type) || item.Day < 1 || item.Day > state.Society.Day + 1)
                 throw new InvalidOperationException($"世界事件数据无效：{item.Id}");
         if (state.Environment is not null &&
-            (!Enum.IsDefined(state.Environment.Season) || !Enum.IsDefined(state.Environment.Weather) ||
+            (!EnumCompatibility.IsDefined(state.Environment.Season) || !EnumCompatibility.IsDefined(state.Environment.Weather) ||
              state.Environment.Day < 1 || state.Environment.Day < state.Society.Day ||
              state.Environment.Day > state.Society.Day + 1))
             throw new InvalidOperationException("世界环境日期或天气枚举无效");
@@ -790,7 +790,7 @@ public sealed class WorldTransactionEngine
             if (string.IsNullOrWhiteSpace(account.Id) || !ids.Add(account.Id) ||
                 string.IsNullOrWhiteSpace(account.OwnerId) || string.IsNullOrWhiteSpace(account.CurrencyCode) ||
                 account.CreditLimit < 0 || account.Balance < -account.CreditLimit ||
-                !Enum.IsDefined(account.Kind))
+                !EnumCompatibility.IsDefined(account.Kind))
                 throw new InvalidOperationException($"经济账户数据无效：{account.Id}");
         ids.Clear();
         foreach (var entry in state.EconomicLedgerItems)
@@ -814,7 +814,7 @@ public sealed class WorldTransactionEngine
         foreach (var order in state.MarketOrderItems)
             if (string.IsNullOrWhiteSpace(order.Id) || !ids.Add(order.Id) ||
                 !regions.Contains(order.RegionId) || !state.EconomicAccountItems.Any(x => x.Id == order.AccountId) ||
-                string.IsNullOrWhiteSpace(order.CommodityId) || !Enum.IsDefined(order.Side) ||
+                string.IsNullOrWhiteSpace(order.CommodityId) || !EnumCompatibility.IsDefined(order.Side) ||
                 order.Quantity < 0 || order.RemainingQuantity < 0 || order.RemainingQuantity > order.Quantity ||
                 order.LimitPrice <= 0 || order.CreatedDay < 1 || order.CreatedDay > state.Society.Day + 1)
                 throw new InvalidOperationException($"市场订单数据无效：{order.Id}");
@@ -854,7 +854,7 @@ public sealed class WorldTransactionEngine
                     !state.Society.CompletedTaskIds.Contains(assignment.TaskId, StringComparer.Ordinal) ||
                 assignment.Status is TaskAssignmentStatus.Assigned or TaskAssignmentStatus.InProgress or TaskAssignmentStatus.Deferred &&
                     state.Society.CompletedTaskIds.Contains(assignment.TaskId, StringComparer.Ordinal) ||
-                !Enum.IsDefined(assignment.Status))
+                !EnumCompatibility.IsDefined(assignment.Status))
                 throw new InvalidOperationException($"任务分派记录无效：{assignment.TaskId}");
         var taskReservedWorkers = state.TaskAssignmentItems
             .Where(item => item.Status is TaskAssignmentStatus.Assigned or TaskAssignmentStatus.InProgress)
@@ -875,7 +875,7 @@ public sealed class WorldTransactionEngine
                 !state.Society.People.Any(person => person.Id == profile.PersonId) ||
                 profile.Constitution is < 0 or > 100 || profile.Comprehension is < 0 or > 100 || profile.Experience < 0 ||
                 profile.Energy is < 0 or > 100 || profile.SpiritStones < 0 ||
-                !Enum.IsDefined(profile.Realm) || profile.RealmProgress < 0 ||
+                !EnumCompatibility.IsDefined(profile.Realm) || profile.RealmProgress < 0 ||
                 profile.RealmStage is < 0 or > 3 || profile.DailyExperience < 0 ||
                 profile.LastPracticeDay < -1 || profile.InsightCount < 0)
                 throw new InvalidOperationException($"修行档案数据无效：{profile.PersonId}");
