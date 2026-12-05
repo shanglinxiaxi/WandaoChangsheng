@@ -261,10 +261,15 @@ public sealed class IntegratedWorldKernel
                 if (workerIds.Count != workerIds.Distinct(StringComparer.Ordinal).Count() ||
                     workerIds.Count < blueprint.MinimumLabor)
                     throw new InvalidOperationException("自营建设人员数量不足或编号重复");
-                if (candidate.ProjectItems.Where(project => !project.Defaulted && project.Progress < 100)
-                    .SelectMany(project => project.WorkerIds ?? [])
-                    .Intersect(workerIds, StringComparer.Ordinal).Any())
-                    throw new InvalidOperationException("施工人员已经被其他未完工项目占用");
+                var projectWorkers = candidate.ProjectItems
+                    .Where(project => !project.Defaulted && project.Progress < 100)
+                    .SelectMany(project => project.WorkerIds ?? []);
+                var taskWorkers = candidate.TaskAssignmentItems
+                    .Where(assignment => assignment.Status is TaskAssignmentStatus.Assigned or
+                        TaskAssignmentStatus.InProgress or TaskAssignmentStatus.Deferred)
+                    .SelectMany(assignment => assignment.ActorIds);
+                if (projectWorkers.Concat(taskWorkers).Intersect(workerIds, StringComparer.Ordinal).Any())
+                    throw new InvalidOperationException("施工人员已经被其他未完工项目或待执行任务占用");
                 var workers = workerIds.Select(id => candidate.Society.People.FirstOrDefault(person =>
                     person.Id == id && person.Active && person.RegionId == regionId && person.Energy > 0)
                     ?? throw new InvalidOperationException("施工人员不存在、未在岗或不属于建设地区：" + id)).ToArray();
