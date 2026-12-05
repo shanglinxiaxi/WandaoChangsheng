@@ -6,7 +6,7 @@ import 'valley_world_engine.dart';
 
 enum SocietyRole { farmer, merchant, carrier, official }
 enum SocietyAction { harvest, store, transport, trade, assessTax, relief, rest, migrate, splitHousehold, transferLand, trainSkill }
-enum SocietySkill { agriculture, commerce, logistics, governance, medicine, construction, fortification, tactics, engineering, craftsmanship }
+enum SocietySkill { agriculture, commerce, logistics, governance, medicine, anatomy, physiology, herbalism, acupuncture, publicHealth, construction, fortification, tactics, engineering, craftsmanship }
 enum ValleySeason { spring, summer, autumn, winter }
 enum ValleyWeather { clear, rain, drought, storm }
 
