@@ -20,6 +20,16 @@ public sealed class TaskDailyPhaseTests
             completed ?? []));
 
     [Fact]
+    public void In_progress_assignment_status_preserves_existing_serialized_enum_values()
+    {
+        Assert.Equal(0, (int)TaskAssignmentStatus.Assigned);
+        Assert.Equal(1, (int)TaskAssignmentStatus.Completed);
+        Assert.Equal(2, (int)TaskAssignmentStatus.Deferred);
+        Assert.Equal(3, (int)TaskAssignmentStatus.Failed);
+        Assert.Equal(4, (int)TaskAssignmentStatus.InProgress);
+    }
+
+    [Fact]
     public void Task_dispatch_obeys_dependencies_roles_priority_and_actor_exclusivity()
     {
         var initial = State([
