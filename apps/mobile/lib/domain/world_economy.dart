@@ -541,21 +541,42 @@ class WorldEconomyEngine {
     }
     unique(state.accountEntries.map((x) => x.id), '账户流水');
     unique(state.fiscalEntries.map((x) => x.id), '财政流水');
+    final accountIds = state.accounts.map((item) => item.id).toSet();
     for (final account in state.accounts) {
       if (account.cash < 0 || account.creditLimit < 0 ||
           account.inventory.values.any((amount) => amount < 0)) {
         throw StateError('经济账户余额或库存不能为负：${account.id}');
       }
+      final latestEntry = state.accountEntries.where((entry) => entry.accountId == account.id).lastOrNull;
+      if (latestEntry != null && latestEntry.cashBalanceAfter != account.cash) {
+        throw StateError('经济账户流水与当前余额不一致：${account.id}');
+      }
     }
     for (final order in state.orders) {
+      if (!accountIds.contains(order.accountId)) throw StateError('市场订单关联账户不存在：${order.id}');
       if (order.quantity <= 0 || order.remaining < 0 || order.remaining > order.quantity ||
           order.unitPrice <= 0 || order.reservedCash < 0) {
         throw StateError('市场订单参数越界：${order.id}');
       }
     }
     for (final debt in state.debts) {
-      if (debt.principal <= 0 || debt.outstanding < 0 || debt.interestRateBps < 0) {
+      if (!accountIds.contains(debt.borrowerAccountId) || !accountIds.contains(debt.lenderAccountId)) {
+        throw StateError('债务关联账户不存在：${debt.id}');
+      }
+      if (debt.interestRemainder < 0 || debt.interestRemainder >= 3650000 || debt.principal <= 0 || debt.outstanding < 0 || debt.interestRateBps < 0) {
         throw StateError('债务参数越界：${debt.id}');
+      }
+    }
+    for (final lease in state.leases) {
+      if (!accountIds.contains(lease.ownerAccountId) || !accountIds.contains(lease.tenantAccountId)) {
+        throw StateError('土地租约关联账户不存在：${lease.id}');
+      }
+    }
+    for (final contract in state.employment) {
+      if ((contract.employerAccountId != null && !accountIds.contains(contract.employerAccountId)) ||
+          (contract.employeeAccountId != null && !accountIds.contains(contract.employeeAccountId)) ||
+          contract.wageArrears < 0) {
+        throw StateError('雇佣合同账户或欠薪数据无效：${contract.id}');
       }
     }
     for (final penalty in state.contractPenalties) {
