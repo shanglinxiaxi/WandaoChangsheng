@@ -9,6 +9,7 @@ enum ValleyActionType {
   buildGranary,
   relief,
   rest,
+  advanceDay,
 }
 
 class ValleyWorldState {
@@ -206,7 +207,7 @@ class ValleyWorldEngine {
     if (actionId.trim().isEmpty) throw ArgumentError('行动编号不能为空');
     final actingId = actorId ?? state.actorId;
     if (actingId != state.actorId) throw StateError('行动者不属于当前河谷州主事档案');
-    if (action != ValleyActionType.rest && state.actorEnergy < 1) {
+    if (action != ValleyActionType.rest && action != ValleyActionType.advanceDay && state.actorEnergy < 1) {
       throw StateError('行动精力不足，请先休整');
     }
     late ValleyWorldState next;
@@ -326,6 +327,10 @@ class ValleyWorldEngine {
           ..add(const ValleyResourceDelta('order', 10));
         summary = '拨款 15 两并发放粮食 $reliefGrain 石，地方秩序改善';
         break;
+      case ValleyActionType.advanceDay:
+        next = state;
+        summary = '世界时间推进一日，社会系统同步结算';
+        break;
       case ValleyActionType.rest:
         final restored = (state.actorEnergy + 5).clamp(0, 10).toInt();
         if (restored == state.actorEnergy) throw StateError('精力充沛，无需休整');
@@ -335,7 +340,9 @@ class ValleyWorldEngine {
     }
 
     next = next.copyWith(day: state.day + 1);
-    final step = state.tutorialStep < 6 ? state.tutorialStep + 1 : 6;
+    final step = action == ValleyActionType.advanceDay
+        ? state.tutorialStep
+        : (state.tutorialStep < 6 ? state.tutorialStep + 1 : 6);
     next = next.copyWith(tutorialStep: step);
     return ValleyActionResult(
       state: next,
