@@ -1118,8 +1118,8 @@ class WorldTransactionEngine {
                 );
               }
             }
-            addEvent(intent, 'construction_defaulted', '工程$project.id质量未达标，已登记整改要求与违约赔偿$penaltyAmount');
-            summaries.add('工程$project.id暂不验收：质量$project.qualityScore/100，违约赔偿$penaltyAmount已登记');
+            addEvent(intent, 'construction_defaulted', '工程${project.id}质量未达标，已登记整改要求与违约赔偿$penaltyAmount');
+            summaries.add('工程${project.id}暂不验收：质量${project.qualityScore}/100，违约赔偿$penaltyAmount已登记');
             break;
           }
           if (project.delegated && project.rectificationRequired) {
@@ -1199,7 +1199,7 @@ class WorldTransactionEngine {
             reputation: contractors[contractorIndex].reputation + 5,
           );
           addEvent(intent, 'construction_rectified',
-              '工程$project.id整改后质量达到$rectifiedQuality/70，整改${project.rectificationAttempts + 1}次');
+              '工程${project.id}整改后质量达到$rectifiedQuality/70，整改${project.rectificationAttempts + 1}次');
           break;
 
         case WorldIntentType.repairBuilding:
@@ -1610,7 +1610,7 @@ class WorldTransactionEngine {
             );
           }
         }
-        final summary = '工程$project.id超过合同期限，已登记违约赔偿$penaltyAmount并更新承包方信誉';
+        final summary = '工程${project.id}超过合同期限，已登记违约赔偿$penaltyAmount并更新承包方信誉';
         summaries.add(summary);
         dailyEvents.add(WorldEventRecord(
           id: '$transactionId:contract-default:${project.id}',
