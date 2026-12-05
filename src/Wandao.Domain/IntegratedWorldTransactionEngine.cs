@@ -86,7 +86,13 @@ public sealed record IntegratedWorldState(
     IReadOnlyList<WorldEventRecord>? Events = null,
     int SchemaVersion = 3,
     WorldMapState? Map = null,
-    WorldEnvironmentState? Environment = null) : IWorldState<IntegratedWorldState>
+    WorldEnvironmentState? Environment = null,
+    IReadOnlyList<EconomicAccount>? EconomicAccounts = null,
+    IReadOnlyList<EconomicLedgerEntry>? EconomicLedger = null,
+    IReadOnlyList<EconomicInventory>? EconomicInventories = null,
+    IReadOnlyList<MarketOrder>? MarketOrders = null,
+    IReadOnlyList<LandLeaseContract>? LandLeases = null,
+    IReadOnlyList<EconomicDebtContract>? EconomicDebts = null) : IWorldState<IntegratedWorldState>
 {
     public IntegratedWorldState DeepClone() => this with
     {
@@ -126,6 +132,12 @@ public sealed record IntegratedWorldState(
             Skills = new ReadOnlyDictionary<string, int>(contractor.Skills.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal))
         }).ToArray(),
         Events = EventItems.ToArray(),
+        EconomicAccounts = EconomicAccountItems.ToArray(),
+        EconomicLedger = EconomicLedgerItems.ToArray(),
+        EconomicInventories = EconomicInventoryItems.ToArray(),
+        MarketOrders = MarketOrderItems.ToArray(),
+        LandLeases = LandLeaseItems.ToArray(),
+        EconomicDebts = EconomicDebtItems.ToArray(),
         Map = Map is null ? null : Map with
         {
             Nodes = Map.NodeItems.Select(node => node with { ResourceTags = node.ResourceTags?.ToArray() }).ToArray(),
@@ -153,6 +165,12 @@ public sealed record IntegratedWorldState(
     public IReadOnlyList<HealthRecord> HealthItems => Health ?? [];
     public IReadOnlyList<Contractor> ContractorItems => Contractors ?? [];
     public IReadOnlyList<WorldEventRecord> EventItems => Events ?? [];
+    public IReadOnlyList<EconomicAccount> EconomicAccountItems => EconomicAccounts ?? [];
+    public IReadOnlyList<EconomicLedgerEntry> EconomicLedgerItems => EconomicLedger ?? [];
+    public IReadOnlyList<EconomicInventory> EconomicInventoryItems => EconomicInventories ?? [];
+    public IReadOnlyList<MarketOrder> MarketOrderItems => MarketOrders ?? [];
+    public IReadOnlyList<LandLeaseContract> LandLeaseItems => LandLeases ?? [];
+    public IReadOnlyList<EconomicDebtContract> EconomicDebtItems => EconomicDebts ?? [];
 }
 
 public sealed record DomainWorldIntent(
@@ -339,7 +357,9 @@ public sealed class WorldTransactionEngine
         var state = new IntegratedWorldState(
             initial.Society with { People = people.AsReadOnly(), Regions = regions.AsReadOnly(), Tasks = tasks.AsReadOnly() },
             land.AsReadOnly(), buildings.AsReadOnly(), projects.AsReadOnly(), stocks.AsReadOnly(),
-            initial.HealthItems, contractors.AsReadOnly(), events.AsReadOnly(), initial.SchemaVersion, initial.Map, initial.Environment);
+            initial.HealthItems, contractors.AsReadOnly(), events.AsReadOnly(), initial.SchemaVersion, initial.Map, initial.Environment,
+            initial.EconomicAccountItems, initial.EconomicLedgerItems, initial.EconomicInventoryItems,
+            initial.MarketOrderItems, initial.LandLeaseItems, initial.EconomicDebtItems);
         state = SyncLand(state);
         Validate(state);
         return new WorldTransactionResult(state, summaries.AsReadOnly());
@@ -411,5 +431,53 @@ public sealed class WorldTransactionEngine
              state.Environment.Day < 1 || state.Environment.Day < state.Society.Day ||
              state.Environment.Day > state.Society.Day + 1))
             throw new InvalidOperationException("世界环境日期或天气枚举无效");
+        ids.Clear();
+        foreach (var account in state.EconomicAccountItems)
+            if (string.IsNullOrWhiteSpace(account.Id) || !ids.Add(account.Id) ||
+                string.IsNullOrWhiteSpace(account.OwnerId) || string.IsNullOrWhiteSpace(account.CurrencyCode) ||
+                account.CreditLimit < 0 || !Enum.IsDefined(account.Kind))
+                throw new InvalidOperationException($"经济账户数据无效：{account.Id}");
+        ids.Clear();
+        foreach (var entry in state.EconomicLedgerItems)
+            if (string.IsNullOrWhiteSpace(entry.Id) || !ids.Add(entry.Id) ||
+                entry.Day < 1 || entry.Day > state.Society.Day + 1 || entry.Amount <= 0 ||
+                !state.EconomicAccountItems.Any(x => x.Id == entry.DebitAccountId) ||
+                !state.EconomicAccountItems.Any(x => x.Id == entry.CreditAccountId) ||
+                entry.DebitAccountId == entry.CreditAccountId ||
+                string.IsNullOrWhiteSpace(entry.EntryType) || string.IsNullOrWhiteSpace(entry.ReferenceId))
+                throw new InvalidOperationException($"经济账目数据无效：{entry.Id}");
+        var inventoryKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var inventory in state.EconomicInventoryItems)
+            if (!state.EconomicAccountItems.Any(x => x.Id == inventory.AccountId) ||
+                string.IsNullOrWhiteSpace(inventory.CommodityId) || inventory.Quantity < 0 ||
+                !inventoryKeys.Add(inventory.AccountId + "|" + inventory.CommodityId))
+                throw new InvalidOperationException($"经济库存数据无效：{inventory.AccountId}/{inventory.CommodityId}");
+        ids.Clear();
+        foreach (var order in state.MarketOrderItems)
+            if (string.IsNullOrWhiteSpace(order.Id) || !ids.Add(order.Id) ||
+                !regions.Contains(order.RegionId) || !state.EconomicAccountItems.Any(x => x.Id == order.AccountId) ||
+                string.IsNullOrWhiteSpace(order.CommodityId) || !Enum.IsDefined(order.Side) ||
+                order.Quantity < 0 || order.RemainingQuantity < 0 || order.RemainingQuantity > order.Quantity ||
+                order.LimitPrice <= 0 || order.CreatedDay < 1 || order.CreatedDay > state.Society.Day + 1)
+                throw new InvalidOperationException($"市场订单数据无效：{order.Id}");
+        ids.Clear();
+        foreach (var lease in state.LandLeaseItems)
+            if (string.IsNullOrWhiteSpace(lease.Id) || !ids.Add(lease.Id) ||
+                !state.LandItems.Any(x => x.Id == lease.ParcelId) ||
+                !state.EconomicAccountItems.Any(x => x.Id == lease.LessorAccountId) ||
+                !state.EconomicAccountItems.Any(x => x.Id == lease.LesseeAccountId) ||
+                lease.LessorAccountId == lease.LesseeAccountId || lease.RentPerPeriod < 0 ||
+                lease.PeriodDays < 1 || lease.NextDueDay < 1 || lease.Arrears < 0)
+                throw new InvalidOperationException($"土地租赁合同数据无效：{lease.Id}");
+        ids.Clear();
+        foreach (var debt in state.EconomicDebtItems)
+            if (string.IsNullOrWhiteSpace(debt.Id) || !ids.Add(debt.Id) ||
+                !state.EconomicAccountItems.Any(x => x.Id == debt.BorrowerAccountId) ||
+                !state.EconomicAccountItems.Any(x => x.Id == debt.LenderAccountId) ||
+                debt.BorrowerAccountId == debt.LenderAccountId || debt.PrincipalOutstanding < 0 ||
+                debt.AnnualInterestBasisPoints < 0 || debt.LastAccruedDay < 1 ||
+                debt.DueDay < debt.LastAccruedDay || debt.AccruedInterest < 0 ||
+                debt.InterestRemainder < 0)
+                throw new InvalidOperationException($"经济债务数据无效：{debt.Id}");
     }
 }
