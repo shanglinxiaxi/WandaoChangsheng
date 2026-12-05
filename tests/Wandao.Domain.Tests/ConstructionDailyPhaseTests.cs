@@ -100,6 +100,57 @@ public sealed class ConstructionDailyPhaseTests
     }
 
     [Fact]
+    public void Commissioning_requires_inspection_and_pays_final_contract_milestone_atomically()
+    {
+        var initial = State(progress: 100, delegated: true, dueDay: 30, contractPaid: 14) with
+        {
+            Society = State(progress: 100, delegated: true, dueDay: 30, contractPaid: 14).Society with
+            {
+                People =
+                [
+                    new Person("inspector", "验收官", SocietyRole.Official, "river",
+                        Skills: new Dictionary<SocietySkill, int>
+                        {
+                            [SocietySkill.Engineering] = 3,
+                            [SocietySkill.Governance] = 2
+                        })
+                ]
+            }
+        };
+        var kernel = new IntegratedWorldKernel(initial);
+
+        var result = kernel.CommissionConstruction("commission-1", 0, new WorldDay(10),
+            "project-1", ["inspector"]);
+
+        Assert.True(result.Committed, result.RejectionReason);
+        Assert.Equal(BuildingType.Granary, kernel.State.BuildingItems.Single().Type);
+        Assert.Equal(100, kernel.State.BuildingItems.Single().Condition);
+        Assert.True(kernel.State.ProjectItems.Single().QualityAccepted);
+        Assert.Equal(20, kernel.State.ProjectItems.Single().ContractPaid);
+        Assert.Equal(94, kernel.State.EconomicAccountItems.Single(x => x.Id == "treasury").Balance);
+        Assert.Equal(6, kernel.State.EconomicAccountItems.Single(x => x.Id == "contractor-cash").Balance);
+        Assert.Equal("construction_final_payment", Assert.Single(kernel.State.EconomicLedgerItems).EntryType);
+        Assert.Single(kernel.EventLog);
+        Assert.Single(kernel.State.EventItems);
+    }
+
+    [Fact]
+    public void Commissioning_with_unqualified_inspectors_is_rejected_without_partial_building()
+    {
+        var initial = State(progress: 100);
+        var kernel = new IntegratedWorldKernel(initial);
+
+        var result = kernel.CommissionConstruction("commission-rejected", 0, new WorldDay(10),
+            "project-1", ["worker-1"]);
+
+        Assert.False(result.Committed);
+        Assert.Empty(kernel.State.BuildingItems);
+        Assert.False(kernel.State.ProjectItems.Single().QualityAccepted);
+        Assert.Equal(0, kernel.Revision);
+        Assert.Empty(kernel.EventLog);
+    }
+
+    [Fact]
     public void Construction_blueprints_preserve_prerequisite_and_material_requirements()
     {
         var castle = ConstructionBlueprints.Get(BuildingType.Castle);
