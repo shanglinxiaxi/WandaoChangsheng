@@ -470,6 +470,8 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     );
   }
 
+  Future<void> _advanceSocietyDay() => _act(ValleyActionType.advanceDay);
+
   Widget _buildIntegratedWorldPanel() {
     final world = _integratedWorld;
     if (world == null) return const SizedBox.shrink();
