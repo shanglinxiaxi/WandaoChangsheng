@@ -141,7 +141,7 @@ class SocietyConstructionEngine {
   SocietyConstructionQuote quote(SocietyBuildingType type) {
     switch (type) {
       case SocietyBuildingType.granary:
-        return const SocietyConstructionQuote(
+        return SocietyConstructionQuote(
           type: type,
           materialCost: {'timber': 20, 'stone': 10},
           treasuryCost: 10,
@@ -150,7 +150,7 @@ class SocietyConstructionEngine {
           prerequisites: {},
         );
       case SocietyBuildingType.workshop:
-        return const SocietyConstructionQuote(
+        return SocietyConstructionQuote(
           type: type,
           materialCost: {'timber': 30, 'stone': 15, 'iron': 5},
           treasuryCost: 20,
@@ -159,7 +159,7 @@ class SocietyConstructionEngine {
           prerequisites: {SocietyBuildingType.granary},
         );
       case SocietyBuildingType.academy:
-        return const SocietyConstructionQuote(
+        return SocietyConstructionQuote(
           type: type,
           materialCost: {'timber': 40, 'stone': 30},
           treasuryCost: 40,
@@ -168,7 +168,7 @@ class SocietyConstructionEngine {
           prerequisites: {SocietyBuildingType.workshop},
         );
       case SocietyBuildingType.infirmary:
-        return const SocietyConstructionQuote(
+        return SocietyConstructionQuote(
           type: type,
           materialCost: {'timber': 25, 'stone': 25, 'herbs': 10},
           treasuryCost: 35,
@@ -177,7 +177,7 @@ class SocietyConstructionEngine {
           prerequisites: {SocietyBuildingType.academy},
         );
       case SocietyBuildingType.wall:
-        return const SocietyConstructionQuote(
+        return SocietyConstructionQuote(
           type: type,
           materialCost: {'stone': 60, 'timber': 15, 'iron': 5},
           treasuryCost: 45,
@@ -186,7 +186,7 @@ class SocietyConstructionEngine {
           prerequisites: {SocietyBuildingType.workshop},
         );
       case SocietyBuildingType.fortress:
-        return const SocietyConstructionQuote(
+        return SocietyConstructionQuote(
           type: type,
           materialCost: {'stone': 100, 'timber': 40, 'iron': 20},
           treasuryCost: 100,
@@ -199,7 +199,7 @@ class SocietyConstructionEngine {
           prerequisites: {SocietyBuildingType.wall, SocietyBuildingType.academy},
         );
       case SocietyBuildingType.castle:
-        return const SocietyConstructionQuote(
+        return SocietyConstructionQuote(
           type: type,
           materialCost: {'stone': 180, 'timber': 100, 'iron': 50},
           treasuryCost: 250,
@@ -308,9 +308,9 @@ class SocietyConstructionEngine {
     final skill = project.delegated ? project.contractorSkill : constructionSkill + engineeringSkill;
     final minimum = blueprint.minimumSkills.values.fold<int>(0, (sum, value) => sum + value);
     if (skill < minimum) throw StateError('施工技能不足，工程不能推进');
-    final laborFactor = (availableLabor ~/ blueprint.minimumLabor).clamp(1, 3);
+    final laborFactor = (availableLabor ~/ blueprint.minimumLabor).clamp(1, 3).toInt();
     final progress = project.progress + (10 + skill ~/ 3) * laborFactor;
-    return project.copyWith(progress: progress.clamp(0, 100));
+    return project.copyWith(progress: progress.clamp(0, 100).toInt());
   }
 
   List<SocietyBuildingType> suggest({
