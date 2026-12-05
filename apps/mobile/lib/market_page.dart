@@ -119,6 +119,7 @@ class _MarketPageState extends State<MarketPage> {
       ('wood', 60, 7),
       ('herbs', 30, 12),
       ('stone', 80, 6),
+      ('spirit_stone', 20, 18),
     ];
     for (final offer in offers) {
       final id = 'seed-river-${offer.$1}';
@@ -144,6 +145,7 @@ class _MarketPageState extends State<MarketPage> {
       ('wood', 40, 5),
       ('herbs', 20, 9),
       ('stone', 50, 4),
+      ('spirit_stone', 10, 15),
     ];
     for (final bid in bids) {
       final id = 'seed-bid-river-${bid.$1}';
@@ -301,6 +303,7 @@ class _MarketPageState extends State<MarketPage> {
     'wood' => '木材',
     'herbs' => '灵草',
     'stone' => '石材',
+    'spirit_stone' => '灵石',
     'iron' => '铁料',
     'salt' => '食盐',
     _ => good,
@@ -343,7 +346,7 @@ class _MarketPageState extends State<MarketPage> {
                         DropdownButtonFormField<String>(
                           value: _good,
                           decoration: const InputDecoration(labelText: '交易品类'),
-                          items: const ['grain', 'wood', 'herbs', 'stone'].map((good) =>
+                          items: const ['grain', 'wood', 'herbs', 'stone', 'spirit_stone'].map((good) =>
                             DropdownMenuItem(value: good, child: Text(_goodName(good)))).toList(),
                           onChanged: _busy ? null : (value) => setState(() { if (value != null) _good = value; }),
                         ),
