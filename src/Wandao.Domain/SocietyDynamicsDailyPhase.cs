@@ -143,6 +143,10 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 ? union.FirstPersonId : union.SecondPersonId;
             if (profiles.TryGetValue(survivorId, out var survivor))
                 profiles[survivorId] = survivor with { SpouseId = null };
+            var deceasedId = survivorId == union.FirstPersonId
+                ? union.SecondPersonId : union.FirstPersonId;
+            if (profiles.TryGetValue(deceasedId, out var deceasedProfile))
+                profiles[deceasedId] = deceasedProfile with { SpouseId = null };
             newEvents.Add(Event(context, "union-dissolved:" + union.Id, "family_union_dissolved",
                 union.Id, "家庭关系 " + union.Id + " 因成员去世而解除"));
         }
