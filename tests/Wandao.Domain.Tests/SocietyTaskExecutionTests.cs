@@ -99,6 +99,62 @@ public sealed class SocietyTaskExecutionTests
     }
 
     [Fact]
+    public void Migration_runs_inside_default_kernel_commit_and_publishes_task_event()
+    {
+        var initial = MigrationState() with
+        {
+            TaskAssignments =
+            [
+                new SocietyTaskAssignment("migrate-family", 11, ["p1"])
+            ]
+        };
+        var kernel = new IntegratedWorldKernel(initial);
+
+        var result = kernel.RunWorldTick("migration-world-tick", 0, new WorldDay(12));
+
+        Assert.True(result.Committed, result.RejectionReason);
+        Assert.Equal("coast", kernel.State.Society.Households.Single().RegionId);
+        Assert.All(kernel.State.Society.People, person => Assert.Equal("coast", person.RegionId));
+        Assert.Contains(kernel.EventLog, item => item.EventType == "society_task_completed");
+        Assert.Equal(1, kernel.Revision);
+        Assert.Equal(12, kernel.State.Society.Day);
+    }
+
+    [Fact]
+    public void Trade_task_moves_inventory_and_cash_through_double_entry_ledger()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(11,
+                [new Person("merchant", "商人", SocietyRole.Merchant, "river")],
+                [], [new Region("river", "河谷")],
+                [
+                    new SocietyTask("trade-task", SocietyAction.Trade, ["merchant"], "river",
+                        Amount: 2, CommodityId: "灵米", BuyerAccountId: "buyer",
+                        SellerAccountId: "seller", UnitPrice: 10)
+                ], []),
+            EconomicAccounts:
+            [
+                new EconomicAccount("buyer", "买方", EconomicAccountKind.Household, "CNY", 100),
+                new EconomicAccount("seller", "卖方", EconomicAccountKind.Merchant, "CNY", 0)
+            ],
+            EconomicInventories: [new EconomicInventory("seller", "灵米", 5)],
+            TaskAssignments:
+            [
+                new SocietyTaskAssignment("trade-task", 11, ["merchant"])
+            ]);
+        var result = new TaskDailyPhase().ExecuteWithEvents(initial,
+            new WorldTickContext("trade-task-execution", new WorldDay(12), 0));
+        var next = result.State;
+
+        Assert.Equal(80, next.EconomicAccountItems.Single(item => item.Id == "buyer").Balance);
+        Assert.Equal(20, next.EconomicAccountItems.Single(item => item.Id == "seller").Balance);
+        Assert.Equal(3, next.EconomicInventoryItems.Single(item => item.AccountId == "seller").Quantity);
+        Assert.Equal(2, next.EconomicInventoryItems.Single(item => item.AccountId == "buyer").Quantity);
+        Assert.Equal(20, next.EconomicLedgerItems.Single().Amount);
+        Assert.Contains("trade-task", next.Society.CompletedTaskIds);
+    }
+
+    [Fact]
     public void Multi_day_migration_reserves_travel_days_before_changing_region()
     {
         var initial = MigrationState() with
