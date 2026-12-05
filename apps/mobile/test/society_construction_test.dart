@@ -150,6 +150,54 @@ void main() {
     );
   });
 
+  test('city construction requires fortress castle academy population and advanced skills', () {
+    final prerequisites = [
+      const SocietyBuilding(id: 'academy', regionId: 'river', type: SocietyBuildingType.academy),
+      const SocietyBuilding(id: 'fortress', regionId: 'river', type: SocietyBuildingType.fortress),
+      const SocietyBuilding(id: 'castle', regionId: 'river', type: SocietyBuildingType.castle),
+    ];
+    final result = engine.start(
+      projectId: 'city-1',
+      type: SocietyBuildingType.city,
+      context: context(
+        population: 120,
+        order: 80,
+        labor: 60,
+        treasury: 2000,
+        buildings: prerequisites,
+        skills: const {
+          SocietySkill.construction: 20,
+          SocietySkill.fortification: 15,
+          SocietySkill.engineering: 15,
+          SocietySkill.governance: 15,
+        },
+      ),
+      delegated: false,
+    );
+    expect(result.project.type, SocietyBuildingType.city);
+    expect(
+      () => engine.start(
+        projectId: 'city-too-small',
+        type: SocietyBuildingType.city,
+        context(
+          population: 80,
+          order: 80,
+          labor: 60,
+          treasury: 2000,
+          buildings: prerequisites,
+          skills: const {
+            SocietySkill.construction: 20,
+            SocietySkill.fortification: 15,
+            SocietySkill.engineering: 15,
+            SocietySkill.governance: 15,
+          },
+        ),
+        delegated: false,
+      ),
+      throwsA(isA<StateError>()),
+    );
+  });
+
   test('delegated construction requires authority, qualified contractor and contract funds', () {
     expect(
       () => engine.start(
