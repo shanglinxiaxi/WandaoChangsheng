@@ -827,10 +827,13 @@ class WorldTransactionEngine {
           if (action.action == WorldEconomyAction.registerEmployment) {
             final person = people.where((item) => item.id == action.personId).firstOrNull;
             final employer = economy.accounts.where((item) => item.id == action.accountId).firstOrNull;
+            final employeeAccount = economy.accounts.where((item) => item.id == action.counterpartyAccountId).firstOrNull;
             if (person == null || !person.active || person.regionId != intent.regionId ||
                 employer == null || employer.regionId != intent.regionId ||
-                action.employerId == null || action.employerId!.isEmpty) {
-              throw StateError('雇佣登记要求人物与雇主账户位于同一地区且均有效');
+                employeeAccount == null || employeeAccount.regionId != intent.regionId ||
+                (employeeAccount.ownerId != person.id && employeeAccount.ownerId != person.householdId) ||
+                action.employerId == null || action.employerId != employer.ownerId) {
+              throw StateError('雇佣登记要求人物、雇主和工资账户位于同一地区且权属一致');
             }
           }
           if (action.action == WorldEconomyAction.endEmployment) {
