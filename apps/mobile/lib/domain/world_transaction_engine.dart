@@ -896,6 +896,34 @@ class WorldTransactionEngine {
           replaceParcel(parcel.copyWith(use: intent.landUse));
           addEvent(intent, 'land_use_changed', '地块 ${parcel.id} 用途变更为 ${intent.landUse!.name}');
           break;
+        case WorldIntentType.scheduleSocietyTask:
+          final task = intent.societyTask;
+          if (task == null || task.id.trim().isEmpty) {
+            throw StateError('社会任务意图缺少有效任务');
+          }
+          if (task.regionId != intent.regionId ||
+              task.actorIds.isEmpty ||
+              task.actorIds.any((id) => !people.any((person) =>
+                  person.id == id && person.active && person.regionId == intent.regionId))) {
+            throw StateError('任务人员或地区不匹配');
+          }
+          if (tasks.any((item) => item.id == task.id) ||
+              society.completedTaskIds.contains(task.id)) {
+            throw StateError('任务编号已存在：${task.id}');
+          }
+          tasks.add(task);
+          addEvent(intent, 'task_scheduled', '任务 ${task.id} 已加入统一世界队列');
+          break;
+
+        case WorldIntentType.allocatePersonSkills:
+          if (intent.personId == null) throw StateError('技能配置缺少人物编号');
+          final index = people.indexWhere((person) =>
+              person.id == intent.personId && person.regionId == intent.regionId);
+          if (index < 0) throw StateError('技能配置人物不存在或不在本地区');
+          final updated = people[index].allocateSkills(intent.skillAllocation);
+          people[index] = updated;
+          addEvent(intent, 'skills_allocated', '${updated.name} 的专项技能配置已保存');
+          break;
       }
     }
 
