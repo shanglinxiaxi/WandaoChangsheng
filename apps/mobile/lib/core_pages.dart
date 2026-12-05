@@ -85,6 +85,35 @@ class _CharacterPageState extends State<CharacterPage> {
       if (mounted) setState(() => busy = false);
     }
   }
+  Future<void> _renameCharacter() async {
+    final current = player;
+    if (current == null || busy) return;
+    final controller = TextEditingController(text: current.name);
+    try {
+      final name = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('修改人物姓名'),
+          content: TextField(controller: controller, maxLength: 12, autofocus: true,
+            decoration: const InputDecoration(labelText: '中文姓名或自定义名称')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('取消')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('保存')),
+          ],
+        ),
+      );
+      if (name == null || name.isEmpty || name == current.name) return;
+      setState(() => busy = true);
+      final updated = current.copyWith(name: name);
+      await repo.saveCharacter(updated);
+      if (mounted) setState(() { player = updated; message = '人物姓名已更新。'; });
+    } catch (error) {
+      if (mounted) setState(() => message = '姓名修改失败：$error');
+    } finally {
+      controller.dispose();
+      if (mounted) setState(() => busy = false);
+    }
+  }
   Future<void> _openCultivation() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const CultivationPage()),
@@ -119,7 +148,7 @@ class _CharacterPageState extends State<CharacterPage> {
       if (p == null) ...[const Text('天地初开，你尚未留下姓名。创建角色，开始修行。'), const SizedBox(height: 12), FilledButton(onPressed: busy ? null : _create, child: const Text('创建角色'))]
       else ...[
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(p.name, style: Theme.of(context).textTheme.headlineSmall), Text(names.realm(names.realmIndex(p.realm)) + ' · ' + p.title + ' · ' + p.ageAtWorldDay(worldDay).toString() + '岁'),
+          Row(children: [Expanded(child: Text(p.name, style: Theme.of(context).textTheme.headlineSmall)), IconButton(tooltip: '修改姓名', onPressed: busy ? null : _renameCharacter, icon: const Icon(Icons.edit_outlined))]), Text(names.realm(names.realmIndex(p.realm)) + ' · ' + p.title + ' · ' + p.ageAtWorldDay(worldDay).toString() + '岁'),
           Text('等级 ' + p.level.toString() + '   修为 ' + p.experience.toString() + '/' + p.experienceToNextLevel.toString()),
           const SizedBox(height: 8), LinearProgressIndicator(value: p.experience / p.experienceToNextLevel),
           Text('可分配属性点：' + p.unspentAttributePoints.toString())
