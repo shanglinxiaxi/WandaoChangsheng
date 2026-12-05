@@ -39,7 +39,8 @@ class DungeonForge {
       seed: seed,
       ecology: '${first.ecology}与${second.ecology}共生',
       resources: combined,
-      danger: ((a.danger + b.danger + 1) / 2).ceil().clamp(1, 10).toInt(),
+      danger: ((a.danger + b.danger + 1) ~/ 2).clamp(1, 10),
+      disposition: DungeonDisposition.preserved,
       parentIds: parents,
     );
   }
