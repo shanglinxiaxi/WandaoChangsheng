@@ -145,6 +145,7 @@ class SocietyTaskPlanner {
           .where((person) => person.active &&
               person.energy > 0 &&
               person.role == requirement.key &&
+              person.regionId == regionId &&
               !selected.contains(person.id))
           .toList()
         ..sort((a, b) {
