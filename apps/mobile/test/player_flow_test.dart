@@ -22,7 +22,6 @@ void main() {
     await tester.tap(find.text('探索随机秘境'));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(find.textContaining('危险度：'), 250, scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('危险度：'), findsOneWidget);
     expect(find.text('保留秘境'), findsOneWidget);
 
