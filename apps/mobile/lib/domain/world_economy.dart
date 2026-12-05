@@ -609,7 +609,7 @@ class WorldEconomyEngine {
         cashEntry(borrowerAfter, -repayment, 'debt_repayment', debt.id);
         cashEntry(lenderAfter, repayment, 'debt_repayment_received', debt.id);
         debts[index] = debt.copyWith(outstanding: debt.outstanding - repayment);
-        summaries.add('债务${debt.id}偿还${repayment}，剩余${debt.outstanding - repayment}');
+        summaries.add('债务$debt.id偿还$repayment，剩余${debt.outstanding - repayment}');
         break;
       case WorldEconomyAction.createLease:
         if (intent.parcelId == null || intent.leaseId == null ||
@@ -720,7 +720,7 @@ class WorldEconomyEngine {
         ask = ask.copyWith(remaining: ask.remaining - quantity);
         orders[orders.indexWhere((x) => x.id == buy.id)] = buy;
         orders[orders.indexWhere((x) => x.id == ask.id)] = ask;
-        summaries.add('市场成交：${buy.good} ${quantity}单位，成交价${tradePrice}');
+        summaries.add('市场成交：${buy.good} $quantity单位，成交价$tradePrice');
       }
     }
 
@@ -763,11 +763,11 @@ class WorldEconomyEngine {
         outstanding: debt.outstanding + interest,
         lastAccruedDay: day,
       );
-      if (interest > 0) summaries.add('债务${debt.id}计提利息${interest}');
+      if (interest > 0) summaries.add('债务${debt.id}计提利息$interest');
     }
 
     for (var i = 0; i < leases.length; i++) {
-      var lease = leases[i];
+      final lease = leases[i];
       if (!lease.active || day < lease.nextDueDay) continue;
       final tenant = getAccount(lease.tenantAccountId);
       final owner = getAccount(lease.ownerAccountId);
@@ -782,12 +782,12 @@ class WorldEconomyEngine {
         leases[i] = lease.copyWith(
           arrears: 0, nextDueDay: day + lease.periodDays,
         );
-        summaries.add('租约${lease.id}结清地租${due}');
+        summaries.add('租约${lease.id}结清地租$due');
       } else {
         leases[i] = lease.copyWith(
           arrears: due, nextDueDay: day + lease.periodDays,
         );
-        summaries.add('租约${lease.id}地租逾期，累计欠租${due}');
+        summaries.add('租约${lease.id}地租逾期，累计欠租$due');
       }
     }
 
