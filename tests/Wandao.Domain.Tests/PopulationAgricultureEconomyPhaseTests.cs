@@ -15,7 +15,7 @@ public sealed class PopulationAgricultureEconomyPhaseTests
             [new Household("home", "river", population, grain, farmland,
                 ChildCount: 2, AdultCount: population - 2, ElderCount: 0,
                 LandQuality: 80, CultivatedArea: farmland)],
-            [new Region("river", "河谷", Warehouse: warehouse, Capacity: 500,
+            [new Region("river", "河谷", Warehouse: warehouse, Capacity: Math.Max(500, warehouse),
                 Market: market, BasePrice: 10, Price: price, StorageProtection: 0)],
             [], [], WeatherSeed: 17),
         Land: [new LandParcel("field", "river", Math.Max(1, farmland), 80, "home")]);
