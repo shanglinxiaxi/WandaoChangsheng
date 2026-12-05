@@ -165,7 +165,7 @@ void main() {
       () => engine.apply(
         initial,
         actionId: 'bad-relief',
-        action: ValleyActionType.relief,
+        action: ValleyActionType.store,
       ),
       throwsStateError,
     );
@@ -211,7 +211,7 @@ void main() {
     await expectLater(
       repository.settleValleyAction(
         actionId: 'bad-relief',
-        action: ValleyActionType.relief,
+        action: ValleyActionType.store,
       ),
       throwsStateError,
     );
