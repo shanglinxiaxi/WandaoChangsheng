@@ -362,6 +362,33 @@ class SocietyTaskGraph {
 
 class SocietySimulationEngine {
   const SocietySimulationEngine();
+
+  List<int> _cohortsAfterDeaths({
+    required int deaths,
+    required int children,
+    required int adults,
+    required int elders,
+  }) {
+    final counts = [children, adults, elders];
+    final total = counts.fold<int>(0, (sum, count) => sum + count);
+    if (deaths <= 0 || total <= 0) return counts;
+    if (deaths > total) throw StateError('人口死亡数量超过现有人口');
+    final removed = counts.map((count) => deaths * count ~/ total).toList();
+    var remaining = deaths - removed.fold<int>(0, (sum, count) => sum + count);
+    for (var index = 0; index < counts.length && remaining > 0; index++) {
+      final available = counts[index] - removed[index];
+      final extra = remaining < available ? remaining : available;
+      removed[index] += extra;
+      remaining -= extra;
+    }
+    if (remaining != 0) throw StateError('年龄组死亡分配不守恒');
+    return [
+      children - removed[0],
+      adults - removed[1],
+      elders - removed[2],
+    ];
+  }
+
   SocietySettlement settleDay(SocietyWorldState state) {
     const SocietyTaskGraph().validate(state);
     final people={for(final p in state.people)p.id:p};
@@ -480,24 +507,46 @@ class SocietySimulationEngine {
       if(!ok) deferred.add(task);
       notes.add(task.id+':'+note);
     }
-    // Households consume daily rations; persistent shortage reduces population.
+    // Households consume daily rations; births, deaths and cohort aging
+    // must preserve the invariant: children + adults + elders == population.
     for(final h in homes.values.toList()) {
       final eaten=h.grain<h.population?h.grain:h.population;
       final shortage=h.population-eaten;
       var pop=h.population;
-      if(shortage>0) {
-        pop=(pop-(shortage+2)~/3).clamp(0,pop).toInt();
-      } else if(h.grain-eaten>=h.population*3&&state.day%90==0) {
-        pop+=h.population~/20;
-      }
+      var children=h.childCount;
+      var adults=h.adultCount;
+      var elders=h.elderCount;
       final yearEnd = state.day % 360 == 0;
-      final matured = yearEnd && h.childCount > 0 ? (h.childCount + 19) ~/ 20 : 0;
-      final becameElder = yearEnd && h.adultCount > 0 ? (h.adultCount + 49) ~/ 50 : 0;
+      if (yearEnd) {
+        final matured = children > 0 ? (children + 19) ~/ 20 : 0;
+        final becameElder = adults > 0 ? (adults + 49) ~/ 50 : 0;
+        children -= matured;
+        adults += matured - becameElder;
+        elders += becameElder;
+      }
+      if(shortage>0) {
+        final deaths=((shortage+2)~/3).clamp(0,pop).toInt();
+        pop -= deaths;
+        final remainingCohorts = _cohortsAfterDeaths(
+          deaths: deaths,
+          children: children,
+          adults: adults,
+          elders: elders,
+        );
+        children = remainingCohorts[0];
+        adults = remainingCohorts[1];
+        elders = remainingCohorts[2];
+      } else if(h.grain-eaten>=h.population*3&&state.day%90==0) {
+        final births=h.population~/20;
+        pop += births;
+        children += births;
+      }
       final aged=h.ageYears+(yearEnd?1:0);
+      if (children + adults + elders != pop) {
+        throw StateError('家庭年龄结构与人口总数不一致：' + h.id);
+      }
       homes[h.id]=h.copyWith(grain:h.grain-eaten,population:pop,ageYears:aged,
-        childCount:h.childCount-matured,
-        adultCount:h.adultCount+matured-becameElder,
-        elderCount:h.elderCount+becameElder);
+        childCount:children,adultCount:adults,elderCount:elders);
       if(shortage>0) {
         final local = regions[h.regionId];
         if (local != null) {
