@@ -43,7 +43,8 @@ void main() {
     expect(downstream.market,10);
     expect(downstream.treasury,greaterThan(100));
     expect(result.state.day,91);
-    expect(result.state.people.every((p)=>p.experience==1),isTrue);
+    expect(result.state.people.firstWhere((p)=>p.id=='f').experience,2);
+    expect(result.state.people.where((p)=>p.id!='f').every((p)=>p.experience==1),isTrue);
     expect(result.summaries.length,4);
   });
 
@@ -288,6 +289,21 @@ void main() {
     expect(second.tasks, isEmpty);
   });
 
+  test('task dependency graph rejects direct and indirect cycles before settlement', () {
+    const cyclic = SocietyWorldState(
+      tasks: [
+        SocietyTask(id: 'a', action: SocietyAction.rest, actorIds: ['p'],
+          regionId: 'r', dependsOn: ['b']),
+        SocietyTask(id: 'b', action: SocietyAction.rest, actorIds: ['p'],
+          regionId: 'r', dependsOn: ['a']),
+      ],
+    );
+    expect(
+      () => const SocietySimulationEngine().settleDay(cyclic),
+      throwsA(isA<StateError>()),
+    );
+  });
+
   test('migration, household division and land transfer alter ownership and population distribution', () {
     const state = SocietyWorldState(
       people: [SocietyPerson(id: 'o', name: '官吏', role: SocietyRole.official)],
@@ -337,8 +353,8 @@ void main() {
   test('annual aging moves cohorts and migration preserves household land title', () {
     const state = SocietyWorldState(day: 360,
       households: [
-        SocietyHousehold(id: 'h', regionId: 'river', population: 10, grain: 100,
-          farmland: 4, ownerId: 'clan-x', childCount: 4, adultCount: 4, elderCount: 2),
+        SocietyHousehold(id: 'h', regionId: 'river', population: 100, grain: 1000,
+          farmland: 4, ownerId: 'clan-x', childCount: 40, adultCount: 50, elderCount: 10),
       ],
       regions: [
         SocietyRegion(id: 'river', name: '河谷'),
@@ -354,8 +370,8 @@ void main() {
     expect(home.regionId, 'harbor');
     expect(home.ownerId, 'clan-x');
     expect(home.ageYears, 31);
-    expect(home.childCount, lessThan(4));
-    expect(home.elderCount, greaterThan(2));
+    expect(home.childCount, lessThan(40));
+    expect(home.elderCount, greaterThan(10));
   });
 
   test('relief requires both public grain and treasury, preventing fiscal overdraw', () {
