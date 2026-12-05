@@ -42,6 +42,53 @@ public sealed class IntegratedWorldKernelTests
             .Select((id, index) => (IWorldTickPhase<IntegratedWorldState>)new TickPhase(id, index, id == failing))
             .ToArray();
 
+    private sealed class SnapshotPatchPhase(
+        string id, int order, IReadOnlyList<string> dependencies,
+        Func<IntegratedWorldState, IntegratedWorldState> proposal)
+        : IWorldSnapshotTickPhase<IntegratedWorldState>
+    {
+        public string PhaseId => id;
+        public int Order => order;
+        public IReadOnlyList<string> DependsOn => dependencies;
+        public IWorldTickProposal<IntegratedWorldState> Propose(
+            IntegratedWorldState snapshot, WorldTickContext context)
+        {
+            var proposed = proposal(snapshot);
+            return new WorldTickProposal<IntegratedWorldState>(_ => proposed);
+        }
+        public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
+            Propose(candidate, context).Apply(candidate);
+        public IReadOnlyList<WorldEvent> Events(WorldTickContext context) => [];
+    }
+
+    [Fact]
+    public void Snapshot_phases_read_the_same_baseline_and_merge_only_their_local_changes()
+    {
+        var initial = MakeState();
+        var phases = AllPhases().ToArray();
+        phases[0] = new SnapshotPatchPhase("environment", 0, [],
+            snapshot => snapshot with { Society = snapshot.Society with { Version = 50 } });
+        phases[1] = new SnapshotPatchPhase("population", 1, ["environment"],
+            snapshot => snapshot with
+            {
+                Society = snapshot.Society with
+                {
+                    Regions = [snapshot.Society.Regions[0] with
+                    {
+                        Order = snapshot.Society.Households[0].Grain
+                    }]
+                }
+            });
+
+        var kernel = new IntegratedWorldKernel(initial, phases);
+        var result = kernel.RunWorldTick("snapshot-baseline", 0, new WorldDay(91));
+
+        Assert.True(result.Committed, result.RejectionReason);
+        Assert.Equal(50, kernel.State.Society.Version);
+        Assert.Equal(20, kernel.State.Society.Regions.Single().Order);
+        Assert.Equal(10, kernel.State.Society.Households[0].Population);
+    }
+
     [Fact]
     public void Integrated_command_commits_only_through_kernel_and_is_idempotent()
     {
