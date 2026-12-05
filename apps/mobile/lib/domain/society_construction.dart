@@ -135,6 +135,18 @@ class SocietyConstructionResult {
   final String message;
 }
 
+class SocietyConstructionUpgradeResult {
+  const SocietyConstructionUpgradeResult({
+    required this.building,
+    required this.materialsAfter,
+    required this.treasuryAfter,
+  });
+
+  final SocietyBuilding building;
+  final Map<String, int> materialsAfter;
+  final int treasuryAfter;
+}
+
 class SocietyConstructionRepairResult {
   const SocietyConstructionRepairResult({
     required this.building,
@@ -352,7 +364,7 @@ class SocietyConstructionEngine {
     );
   }
 
-  SocietyConstructionResult upgrade(
+  SocietyConstructionUpgradeResult upgrade(
     SocietyBuilding building, {
     required int availableLabor,
     required int constructionSkill,
@@ -384,17 +396,10 @@ class SocietyConstructionEngine {
       level: building.level + 1,
       condition: building.condition,
     );
-    return SocietyConstructionResult(
-      project: SocietyConstructionProject(
-        id: '${building.id}-upgrade-${building.level + 1}',
-        regionId: building.regionId,
-        type: building.type,
-        progress: 100,
-        materialsCommitted: true,
-      ),
+    return SocietyConstructionUpgradeResult(
+      building: upgraded,
       materialsAfter: Map.unmodifiable(nextMaterials),
       treasuryAfter: treasury - treasuryCost,
-      message: '建筑已升级至${upgraded.level}级；请完成验收后替换原建筑记录',
     );
   }
 
