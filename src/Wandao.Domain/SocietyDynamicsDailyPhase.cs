@@ -337,17 +337,17 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
             var landDemand = (int)Math.Clamp((long)inflow + market.Vacancies - outflow, 0L, 100000L);
             var wageTarget = (int)Math.Clamp(100L +
                 (market.Vacancies - market.Unemployment) * 5L - (long)netMigration * 2L, 25L, 500L);
-            var wagePressure = Math.Clamp((wageTarget - region.WageIndex) / 5, -5, 5);
+            var wagePressure = ConvergenceStep(region.WageIndex, wageTarget, 5);
             var housingTarget = (int)Math.Clamp(100L + (long)inflow * 2 +
                 market.Vacancies - outflow, 10L, 10000L);
             var housingPrice = Math.Clamp(region.HousingPrice +
-                Math.Clamp((housingTarget - region.HousingPrice) / 5, -5, 5), 10, 10000);
+                ConvergenceStep(region.HousingPrice, housingTarget, 5), 10, 10000);
             var landTarget = (int)Math.Clamp(100L + (long)landDemand * 2 - outflow, 25L, 500L);
             var landPriceIndex = Math.Clamp(region.LandPriceIndex +
-                Math.Clamp((landTarget - region.LandPriceIndex) / 5, -5, 5), 25, 500);
+                ConvergenceStep(region.LandPriceIndex, landTarget, 5), 25, 500);
             var orderTarget = (int)Math.Clamp(60L + market.Vacancies / 2L -
                 inflow - market.Unemployment / 2L, 0L, 100L);
-            var orderDelta = Math.Clamp((orderTarget - region.Order) / 5, -3, 3);
+            var orderDelta = ConvergenceStep(region.Order, orderTarget, 3);
             return region with
             {
                 HousingDemand = market.HousingDemand,
@@ -568,6 +568,14 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
         Event(context, "settled", "society_dynamics_settled", "society",
             "人口档案、家庭关系、就业市场、医疗资源与迁徙反馈结算完成")
     ];
+
+    private static int ConvergenceStep(int current, int target, int maximumStep)
+    {
+        var difference = target - current;
+        if (difference == 0) return 0;
+        var magnitude = Math.Min(maximumStep, Math.Max(1, Math.Abs(difference) / 5));
+        return Math.Sign(difference) * magnitude;
+    }
 
     private static int BestSkill(Person person) =>
         Enum.GetValues<SocietySkill>().Select(person.SkillRank).DefaultIfEmpty(0).Max();
