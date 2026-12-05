@@ -734,7 +734,8 @@ class WorldTransactionEngine {
                   .fold<int>(0, (sum, building) =>
                       sum + building.level *
                           (building.type == SocietyBuildingType.wall ? 3 :
-                              building.type == SocietyBuildingType.fortress ? 6 : 8) *
+                              building.type == SocietyBuildingType.fortress ? 6 :
+                            building.type == SocietyBuildingType.castle ? 8 : 12) *
                           building.condition ~/ 100);
               scheduledTask = task.copyWith(
                 routeCost: route.travelCost,
@@ -1094,7 +1095,8 @@ class WorldTransactionEngine {
                 .fold<int>(0, (sum, building) =>
                     sum + building.level *
                         (building.type == SocietyBuildingType.wall ? 3 :
-                            building.type == SocietyBuildingType.fortress ? 6 : 8) *
+                            building.type == SocietyBuildingType.fortress ? 6 :
+                        building.type == SocietyBuildingType.castle ? 8 : 12) *
                         building.condition ~/ 100);
             final requiredTravelDays = ((route.travelCost + 1) ~/ 2)
                 .clamp(1, 999).toInt();
@@ -1266,6 +1268,7 @@ class WorldTransactionEngine {
       case SocietyBuildingType.wall:
       case SocietyBuildingType.fortress:
       case SocietyBuildingType.castle:
+      case SocietyBuildingType.city:
         return WorldLandUse.defense;
     }
   }
@@ -1288,6 +1291,12 @@ class WorldTransactionEngine {
         return region.copyWith(order: (region.order + 5).clamp(0, 100).toInt());
       case SocietyBuildingType.castle:
         return region.copyWith(order: (region.order + 8).clamp(0, 100).toInt());
+      case SocietyBuildingType.city:
+        return region.copyWith(
+          capacity: region.capacity + 100,
+          order: (region.order + 15).clamp(0, 100).toInt(),
+          demandBonus: region.demandBonus + 5,
+        );
     }
   }
 
@@ -1482,7 +1491,8 @@ class WorldTransactionEngine {
           .fold<int>(0, (sum, building) => sum + building.level * (
             building.type == SocietyBuildingType.workshop ? 2 :
             building.type == SocietyBuildingType.fortress ||
-            building.type == SocietyBuildingType.castle ? 3 : 1));
+            building.type == SocietyBuildingType.castle ? 3 :
+            building.type == SocietyBuildingType.city ? 6 : 1));
       final projectDemand = state.projects.where((project) => project.regionId == region.id)
           .fold<int>(0, (sum, project) =>
               sum + _construction.quote(project.type).minimumLabor);
@@ -1566,6 +1576,13 @@ class WorldAutoPlanner {
           regionalBuildings.any((building) => building.type == SocietyBuildingType.academy)) {
         suggested = SocietyBuildingType.castle;
         rationale = '人口、治理和既有防御体系达到城堡建设条件';
+      } else if (population >= 100 && region.order >= 70 &&
+          !regionalBuildings.any((building) => building.type == SocietyBuildingType.city) &&
+          regionalBuildings.any((building) => building.type == SocietyBuildingType.fortress) &&
+          regionalBuildings.any((building) => building.type == SocietyBuildingType.castle) &&
+          regionalBuildings.any((building) => building.type == SocietyBuildingType.academy)) {
+        suggested = SocietyBuildingType.city;
+        rationale = '人口、财政、治理与城防体系达到城池建设门槛';
       }
       if (suggested == null || state.projects.any((project) =>
           project.regionId == region.id && project.type == suggested)) {
