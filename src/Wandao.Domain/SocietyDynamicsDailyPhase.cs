@@ -370,12 +370,10 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
             var vacancies = farmerVacancies + merchantVacancies + carrierVacancies + officialVacancies;
             var employed = activeContracts.Select(contract => contract.PersonId)
                 .Distinct(StringComparer.Ordinal).Count();
-            var recentIn = migration.Where(item => item.DestinationRegionId == region.Id &&
-                item.Day > day - 30).Sum(item => item.Population);
-            var recentOut = migration.Where(item => item.OriginRegionId == region.Id &&
-                item.Day > day - 30).Sum(item => item.Population);
-            var housingDemand = Math.Max(0, recentIn + vacancies);
-            var pressure = (int)Math.Clamp(recentIn - recentOut, -100L, 100L);
+            var recentIn = recentPopulation(migration, region.Id, day, true);
+            var recentOut = recentPopulation(migration, region.Id, day, false);
+            var housingDemand = (int)Math.Clamp((long)recentIn + vacancies, 0L, int.MaxValue);
+            var pressure = (int)Math.Clamp((long)recentIn - recentOut, -100L, 100L);
             var averageWage = activeContracts.Length == 0 ? Math.Max(1, region.WageIndex / 10) :
                 (long)activeContracts.Average(contract => contract.DailyWage);
             markets.Add(new RegionalLaborMarket(
