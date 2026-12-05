@@ -120,13 +120,13 @@ namespace Wandao.UnityRuntime
             };
             _heading = new GUIStyle(GUI.skin.label)
             {
-                fontSize = Mathf.Clamp(Screen.width /  thirty, 17, 23),
+                fontSize = Mathf.Clamp(Screen.width / 30, 17, 23),
                 fontStyle = FontStyle.Bold,
                 wordWrap = true
             };
             _body = new GUIStyle(GUI.skin.label)
             {
-                fontSize = Mathf.Clamp(Screen.width /  forty, 14, 19),
+                fontSize = Mathf.Clamp(Screen.width / 40, 14, 19),
                 wordWrap = true
             };
             _button = new GUIStyle(GUI.skin.button)
