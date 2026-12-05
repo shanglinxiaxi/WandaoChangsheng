@@ -100,7 +100,6 @@ class _CultivationPageState extends State<CultivationPage> {
     if (player == null || state == null || _busy) return;
     setState(() => _busy = true);
     try {
-      final required = const CultivationEngine().requiredBreakthroughProgress(state);
       final roll = (_worldDay * 37 + state.realmProgress * 13 +
           state.realmStage * 19 + player.effectiveAttributes.comprehension * 7) % 100;
       final result = const CultivationEngine().attemptBreakthrough(
