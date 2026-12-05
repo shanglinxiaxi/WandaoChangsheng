@@ -85,6 +85,37 @@ void main() {
     expect(relief.state.order, 69);
   });
 
+  test('production and tax cannot be repeated within one 30-day cycle', () {
+    const engine = ValleyWorldEngine();
+    final harvested = engine.apply(
+      const ValleyWorldState(),
+      actionId: 'cycle-harvest-1',
+      action: ValleyActionType.harvest,
+    );
+    expect(
+      () => engine.apply(
+        harvested.state,
+        actionId: 'cycle-harvest-2',
+        action: ValleyActionType.harvest,
+      ),
+      throwsStateError,
+    );
+
+    final taxed = engine.apply(
+      const ValleyWorldState(),
+      actionId: 'cycle-tax-1',
+      action: ValleyActionType.collectTax,
+    );
+    expect(
+      () => engine.apply(
+        taxed.state,
+        actionId: 'cycle-tax-2',
+        action: ValleyActionType.collectTax,
+      ),
+      throwsStateError,
+    );
+  });
+
   test('person identity and skill influence action output', () {
     const engine = ValleyWorldEngine();
     final result = engine.apply(
