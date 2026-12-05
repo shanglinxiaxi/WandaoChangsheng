@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'domain/core_game_repository.dart';
 import 'domain/valley_world_engine.dart';
 import 'domain/society_simulation.dart';
+import 'domain/society_construction.dart';
+import 'domain/world_transaction_engine.dart';
 
 class ValleyCampaignPage extends StatefulWidget {
   const ValleyCampaignPage({super.key, this.repository});
@@ -20,6 +22,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
   bool _loading = true;
   bool _busy = false;
   SocietyWorldState? _society;
+  IntegratedWorldState? _integratedWorld;
   String _societyMessage = '社会模拟尚未载入';
   String _message = '河谷州等待主事人物作出第一项决策。';
 
@@ -45,12 +48,20 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       } catch (_) {
         society = _initialSociety(state);
       }
+      var integrated = await _repository.loadIntegratedWorldState();
+      if (integrated.land.isEmpty && integrated.stocks.isEmpty) {
+        integrated = _initialIntegratedWorld(state, society);
+        await _repository.saveIntegratedWorldState(integrated);
+      } else {
+        society = integrated.society;
+      }
       if (!mounted) return;
       setState(() {
         _state = state;
         _ledger = ledger;
         _events = events;
         _society = society;
+        _integratedWorld = integrated;
         _loading = false;
       });
     } catch (error) {
@@ -75,6 +86,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         action: action,
         actorId: state.actorId,
         initialSocietyState: society,
+        initialIntegratedState: _integratedWorld,
       );
       final ledger = result.ledger;
       final events = result.events;
@@ -82,6 +94,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       setState(() {
         _state = result.valley.state;
         _society = result.society.state;
+        _integratedWorld = result.integrated ?? _integratedWorld;
         _ledger = ledger;
         _events = events;
         _message = result.valley.summary;
@@ -108,7 +121,10 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       SocietyPerson(id: 'merchant_2', name: '行商·陆', role: SocietyRole.merchant, skill: 3, regionId: 'harbor'),
       SocietyPerson(id: 'merchant_3', name: '行商·许', role: SocietyRole.merchant, skill: 1, regionId: 'harbor'),
       SocietyPerson(id: 'carrier_1', name: '运夫·赵', role: SocietyRole.carrier),
-      SocietyPerson(id: 'official_1', name: '书吏·顾', role: SocietyRole.official),
+      SocietyPerson(id: 'official_1', name: '书吏·顾', role: SocietyRole.official)
+          .allocateSkills({SocietySkill.construction.name: 3, SocietySkill.governance.name: 2}),
+      SocietyPerson(id: 'engineer_1', name: '工程吏·韩', role: SocietyRole.official)
+          .allocateSkills({SocietySkill.engineering.name: 3, SocietySkill.governance.name: 2}),
     ],
     households: [
       SocietyHousehold(id: 'house_a', regionId: 'river', population: 60, grain: 240, farmland: 3, taxRate: 10, lastHarvestDay: valley.lastHarvestDay, lastTaxDay: valley.lastTaxDay, ownerId: 'house_a', childCount: 18, adultCount: 36, elderCount: 6),
@@ -117,6 +133,68 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     regions: [
       SocietyRegion(id: 'river', name: '河谷州', warehouse: valley.grain, capacity: valley.granaryCapacity, market: valley.marketGrain, fieldGrain: valley.fieldGrain, basePrice: valley.grainPrice, price: valley.grainPrice, treasury: valley.treasury, order: valley.order, demandBonus: 8),
       SocietyRegion(id: 'harbor', name: '东港', warehouse: 20, capacity: 160, market: 5, basePrice: 14, price: 14, transportCost: 3, demandBonus: 16),
+    ],
+  );
+
+  IntegratedWorldState _initialIntegratedWorld(
+    ValleyWorldState valley,
+    SocietyWorldState society,
+  ) => IntegratedWorldState(
+    society: society,
+    land: [
+      const WorldLandParcel(
+        id: 'field-house-a', regionId: 'river', area: 3, quality: 68,
+        ownerId: 'house_a', use: WorldLandUse.farmland,
+      ),
+      const WorldLandParcel(
+        id: 'field-house-b', regionId: 'river', area: 2, quality: 52,
+        ownerId: 'house_b', use: WorldLandUse.farmland,
+      ),
+      for (var index = 1; index <= 8; index++)
+        WorldLandParcel(
+          id: 'crown-site-$index',
+          regionId: 'river',
+          area: 40,
+          quality: 35,
+          ownerId: 'player',
+          use: WorldLandUse.wilderness,
+          title: WorldLandTitle.crown,
+        ),
+    ],
+    stocks: const [
+      WorldResourceStock(
+        regionId: 'river',
+        items: {'timber': 400, 'stone': 600, 'iron': 300, 'herbs': 120},
+      ),
+      WorldResourceStock(
+        regionId: 'harbor',
+        items: {'timber': 100, 'stone': 100, 'iron': 60, 'herbs': 40},
+      ),
+    ],
+    health: const [
+      WorldHealthRecord(householdId: 'house_a', sanitation: 55, nutrition: 70),
+      WorldHealthRecord(householdId: 'house_b', sanitation: 45, nutrition: 65),
+    ],
+    contractors: const [
+      WorldContractor(
+        id: 'builders-guild',
+        regionId: 'river',
+        name: '河谷营造行会',
+        skills: {
+          'construction': 20,
+          'fortification': 15,
+          'engineering': 12,
+          'governance': 10,
+          'craftsmanship': 10,
+          'medicine': 5,
+          'agriculture': 5,
+          'commerce': 5,
+          'logistics': 5,
+          'tactics': 8,
+        },
+        availableLabor: 60,
+        reputation: 75,
+      ),
     ],
   );
 
