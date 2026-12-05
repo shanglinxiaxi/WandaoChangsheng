@@ -1,5 +1,6 @@
 import 'society_construction.dart';
 import 'society_simulation.dart';
+import 'world_map.dart';
 
 enum WorldLandUse {
   farmland,
@@ -228,6 +229,7 @@ class IntegratedWorldState {
     this.contractors = const [],
     this.events = const [],
     this.schemaVersion = 1,
+    this.map = const WorldMapState(),
   });
 
   final SocietyWorldState society;
@@ -239,9 +241,11 @@ class IntegratedWorldState {
   final List<WorldContractor> contractors;
   final List<WorldEventRecord> events;
   final int schemaVersion;
+  final WorldMapState map;
 
   Map<String, Object?> toJson() => {
     'schemaVersion': schemaVersion,
+    'map': map.toJson(),
     'society': society.toJson(),
     'land': land.map((item) => item.toJson()).toList(),
     'buildings': buildings.map((item) => item.toJson()).toList(),
@@ -255,6 +259,9 @@ class IntegratedWorldState {
   factory IntegratedWorldState.fromJson(Map<String, dynamic> json) =>
       IntegratedWorldState(
         schemaVersion: json['schemaVersion'] as int? ?? 1,
+        map: json['map'] is Map<String, dynamic>
+            ? WorldMapState.fromJson(json['map'] as Map<String, dynamic>)
+            : const WorldMapState(),
         society: SocietyWorldState.fromJson(
           json['society'] as Map<String, dynamic>? ?? const <String, dynamic>{},
         ),
@@ -529,6 +536,7 @@ class WorldTransactionEngine {
       contractors: state.contractors,
       events: state.events,
       schemaVersion: state.schemaVersion,
+      map: state.map,
     );
   }
 
@@ -923,6 +931,7 @@ class WorldTransactionEngine {
       contractors: working.contractors,
       events: events,
       schemaVersion: working.schemaVersion,
+      map: working.map,
     );
     working = _syncLand(working);
     working = _syncConstructionDemand(working);
@@ -990,6 +999,7 @@ class WorldTransactionEngine {
         contractors: working.contractors,
         events: [...working.events, ...dailyEvents],
         schemaVersion: working.schemaVersion,
+        map: working.map,
       );
       working = _applyHealthAndBuildingEffects(working);
       working = _syncLand(working);
@@ -1039,6 +1049,7 @@ class WorldTransactionEngine {
       contractors: state.contractors,
       events: state.events,
       schemaVersion: state.schemaVersion,
+      map: state.map,
     );
   }
 
@@ -1260,6 +1271,7 @@ class WorldTransactionEngine {
       contractors: state.contractors,
       events: [...state.events, ...notes],
       schemaVersion: state.schemaVersion,
+      map: state.map,
     );
   }
 
