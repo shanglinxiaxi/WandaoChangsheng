@@ -256,7 +256,7 @@ void main() {
       transactionId: 'training-blocked',
       intents: const [],
     ).state;
-    expect(blocked.society.people.last.skillRank(SocietySkill.agriculture), 0);
+    expect(blocked.society.people.firstWhere((person) => person.id == 'learner').skillRank(SocietySkill.agriculture), 0);
     expect(blocked.society.tasks.map((task) => task.id), contains('agri-training'));
 
     final trained = engine.execute(
@@ -269,7 +269,7 @@ void main() {
       transactionId: 'training-enabled',
       intents: const [],
     ).state;
-    expect(trained.society.people.last.skillRank(SocietySkill.agriculture), 1);
+    expect(trained.society.people.firstWhere((person) => person.id == 'learner').skillRank(SocietySkill.agriculture), 1);
     expect(trained.society.completedTaskIds, contains('agri-training'));
   });
 
