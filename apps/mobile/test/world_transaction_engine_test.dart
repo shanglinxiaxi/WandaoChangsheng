@@ -579,7 +579,7 @@ void main() {
       initial: initial,
       transactionId: 'reserved-workforce',
       advanceDay: false,
-      intents: const [
+      intents: [
         WorldIntent(
           id: 'start', type: WorldIntentType.startConstruction,
           regionId: 'river', requesterId: 'player',
