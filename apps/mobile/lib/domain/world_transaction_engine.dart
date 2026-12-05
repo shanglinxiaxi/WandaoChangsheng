@@ -295,8 +295,6 @@ class WorldIntent {
     this.landUse,
     this.delegated = false,
     this.contractorId,
-    this.contractorSkills = const {},
-    this.contractorLabor = 0,
     this.authorized = false,
     this.amount = 1,
   });
@@ -314,8 +312,6 @@ class WorldIntent {
   final WorldLandUse? landUse;
   final bool delegated;
   final String? contractorId;
-  final Map<String, int> contractorSkills;
-  final int contractorLabor;
   final bool authorized;
   final int amount;
 }
@@ -1378,8 +1374,6 @@ class WorldAutoPlanner {
           buildingType: suggested,
           delegated: delegated,
           contractorId: delegated ? contractor.id : null,
-          contractorSkills: delegated ? contractor.skills : const {},
-          contractorLabor: delegated ? contractor.availableLabor : 0,
           authorized: true,
           actorIds: selectedCrew.map((person) => person.id).toList(),
         ),
