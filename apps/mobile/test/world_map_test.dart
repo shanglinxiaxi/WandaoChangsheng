@@ -37,6 +37,7 @@ void main() {
     expect(quote.distance, 6);
     expect(quote.travelCost, 4);
     expect(quote.toll, 2);
+    expect(quote.danger, 10);
   });
 
   test('disabled roads disconnect regions without inventing a path', () {
@@ -63,8 +64,8 @@ void main() {
           SocietyPerson(id: 'carrier', name: '运夫', role: SocietyRole.carrier),
         ],
         regions: [
-          SocietyRegion(id: 'river', name: '河谷', warehouse: 10, treasury: 100),
-          SocietyRegion(id: 'harbor', name: '东港', capacity: 30),
+          SocietyRegion(id: 'river', name: '河谷', warehouse: 30, treasury: 200),
+          SocietyRegion(id: 'harbor', name: '东港', capacity: 100),
         ],
       ),
       map: map,
@@ -80,21 +81,22 @@ void main() {
           societyTask: SocietyTask(
             id: 'transport-task', action: SocietyAction.transport,
             actorIds: ['carrier'], regionId: 'river', targetRegionId: 'harbor',
-            amount: 2,
+            amount: 10,
           ),
         ),
       ],
     ).state;
     expect(scheduled.society.tasks.single.routeDistance, 4);
+    expect(scheduled.society.tasks.single.routeDanger, 10);
     final settled = const WorldTransactionEngine().execute(
       initial: scheduled,
       transactionId: 'settle-road-transport',
       intents: const [],
       advanceDay: true,
     ).state;
-    expect(settled.society.regions.firstWhere((item) => item.id == 'river').warehouse, 8);
-    expect(settled.society.regions.firstWhere((item) => item.id == 'river').treasury, 82);
-    expect(settled.society.regions.firstWhere((item) => item.id == 'harbor').market, 2);
+    expect(settled.society.regions.firstWhere((item) => item.id == 'river').warehouse, 20);
+    expect(settled.society.regions.firstWhere((item) => item.id == 'river').treasury, 118);
+    expect(settled.society.regions.firstWhere((item) => item.id == 'harbor').market, 9);
   });
 
   test('cross-region tasks cannot be scheduled without a connected road', () {
