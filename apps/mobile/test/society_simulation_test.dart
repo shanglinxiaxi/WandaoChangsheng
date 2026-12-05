@@ -118,6 +118,34 @@ void main() {
     expect(tables.map((r)=>r['name']),containsAll(['society_world_state','society_day_receipts']));
   });
 
+
+  test('task planner assigns required roles and balances toward available energy', () {
+    const state=SocietyWorldState(people:[
+      SocietyPerson(id:'f1',name:'农户甲',role:SocietyRole.farmer,energy:2),
+      SocietyPerson(id:'f2',name:'农户乙',role:SocietyRole.farmer,energy:9,skill:3),
+      SocietyPerson(id:'c',name:'运输队',role:SocietyRole.carrier),
+    ]);
+    final task=const SocietyTaskPlanner().assign(state:state,taskId:'team',
+      action:SocietyAction.transport,regionId:'river',
+      crew:{SocietyRole.farmer:1,SocietyRole.carrier:1});
+    expect(task?.actorIds,['f2','c']);
+    final impossible=const SocietyTaskPlanner().assign(state:state,taskId:'x',
+      action:SocietyAction.harvest,regionId:'river',
+      crew:{SocietyRole.official:1});
+    expect(impossible,isNull);
+  });
+
+  test('tasks blocked by missing stock remain queued for a later day', () {
+    const state=SocietyWorldState(
+      people:[SocietyPerson(id:'c',name:'运输队',role:SocietyRole.carrier)],
+      regions:[SocietyRegion(id:'r',name:'河谷',warehouse:0)],
+      tasks:[SocietyTask(id:'later',action:SocietyAction.transport,
+        actorIds:['c'],regionId:'r',targetRegionId:'b',amount:5)]);
+    final next=const SocietySimulationEngine().settleDay(state).state;
+    expect(next.tasks,hasLength(1));
+    expect(next.tasks.single.id,'later');
+  });
+
   test('state JSON round trip preserves actors, land books, regions and tasks', () {
     const state=SocietyWorldState(
       people:[SocietyPerson(id:'m',name:'商人',role:SocietyRole.merchant)],
