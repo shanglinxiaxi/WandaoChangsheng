@@ -634,7 +634,7 @@ void main() {
 
   test('migration, household division and land transfer alter ownership and population distribution', () {
     const state = SocietyWorldState(
-      people: [SocietyPerson(id: 'o', name: '官吏', role: SocietyRole.official)],
+      people: [SocietyPerson(id: 'o', name: '官吏', role: SocietyRole.official, householdId: 'h')],
       households: [
         SocietyHousehold(id: 'a', regionId: 'river', population: 10, grain: 40, farmland: 8, ownerId: 'clan-a'),
         SocietyHousehold(id: 'b', regionId: 'harbor', population: 3, grain: 10, farmland: 1, ownerId: 'clan-b'),
@@ -701,6 +701,8 @@ void main() {
     expect(home.ageYears, 31);
     expect(home.childCount, lessThan(40));
     expect(home.elderCount, greaterThan(10));
+    expect(home.grain, 100);
+    expect(next.people.single.regionId, 'harbor');
   });
 
   test('relief requires both public grain and treasury, preventing fiscal overdraw', () {
