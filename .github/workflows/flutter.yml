@@ -17,7 +17,9 @@ jobs:
           cache: true
       - name: Create Android platform files
         working-directory: apps/mobile
-        run: flutter create --platforms=android --project-name wandao_changsheng .
+        run: |
+          flutter create --platforms=android --project-name wandao_changsheng .
+          rm -f test/widget_test.dart
       - name: Get dependencies
         working-directory: apps/mobile
         run: flutter pub get
