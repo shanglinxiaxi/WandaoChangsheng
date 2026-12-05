@@ -46,7 +46,7 @@ void main() {
         SocietyTask(id:'02-store',action:SocietyAction.store,actorIds:['f'],
           regionId:'a',householdId:'h'),
         SocietyTask(id:'03-transport',action:SocietyAction.transport,actorIds:['c'],
-          regionId:'a',targetRegionId:'b',amount:20,routeDistance:1),
+          regionId:'a',targetRegionId:'b',amount:20,routeCost:1),
         SocietyTask(id:'04-trade',action:SocietyAction.trade,actorIds:['m'],
           regionId:'b',amount:10),
       ]);
