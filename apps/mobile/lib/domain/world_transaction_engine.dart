@@ -1211,7 +1211,7 @@ class WorldTransactionEngine {
           building.regionId == region.id && building.condition > 0).toList();
       var treasury = region.treasury;
       var order = region.order;
-      var demandBonus = region.demandBonus;
+      final demandBonus = region.demandBonus;
       if (day % 30 == 0) {
         for (var b = 0; b < regionalBuildings.length; b++) {
           final building = regionalBuildings[b];
