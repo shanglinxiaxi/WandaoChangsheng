@@ -436,8 +436,10 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     final nodeIds = <String>{};
     for (final node in current.map.nodes) {
       if (regionIds.contains(node.regionId) &&
-          mappedRegions.add(node.regionId) &&
-          nodeIds.add(node.id)) {
+          !mappedRegions.contains(node.regionId) &&
+          !nodeIds.contains(node.id)) {
+        mappedRegions.add(node.regionId);
+        nodeIds.add(node.id);
         mapNodes.add(node);
       }
     }
