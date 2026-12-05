@@ -224,7 +224,7 @@ class CoreGameRepository {
 
   Future<List<Dungeon>> loadDungeons() async {
     final db = await _database.database;
-    final rows = await db.query('world_archives', orderBy: 'updated_at DESC');
+    final rows = await db.query('world_archives', orderBy: 'updated_at ASC');
     return rows.map((row) {
       final decoded = jsonDecode(row['payload'] as String);
       if (decoded is! Map<String, dynamic>) {
