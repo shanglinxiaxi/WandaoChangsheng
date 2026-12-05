@@ -763,10 +763,11 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
               ),
             ),
             const SizedBox(height: 8),
+            const Text('道路粗细表示等级，颜色表示基础危险度；实际风险还会受沿线战略价值与城防设施影响。'),
             ...world.map.routes.map((route) {
               final from = world.map.nodeForRegion(route.fromRegionId)?.name ?? route.fromRegionId;
               final to = world.map.nodeForRegion(route.toRegionId)?.name ?? route.toRegionId;
-              return Text('$from — $to · 距离 ${route.distance} · 通行成本 ${route.travelCost} · 危险度 ${route.danger} · ${route.enabled ? '通行' : '中断'}');
+              return Text('$from — $to · 距离 ${route.distance} · 通行成本 ${route.travelCost} · 基础危险度 ${route.danger} · ${route.enabled ? '通行' : '中断'}');
             }),
             const Divider(),
             const Text('地区劳动力', style: TextStyle(fontWeight: FontWeight.bold)),
