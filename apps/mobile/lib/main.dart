@@ -317,7 +317,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
                         Text(
                           _player == null
                               ? '创建角色后，这里会显示真实成长数据。世界档案 ${_archives.length}'
-                              : '等级 ${_player!.level} · 修为 ${_player!.experience}/${_player!.experienceToNextLevel} · 属性点 ${_player!.unspentAttributePoints} · 世界档案 ${_archives.length}',
+                              : '年龄 ${_player!.ageAtWorldDay(_worldDay)}岁 · 等级 ${_player!.level} · 修为 ${_player!.experience}/${_player!.experienceToNextLevel} · 属性点 ${_player!.unspentAttributePoints} · 秘境档案 ${_archives.length}',
                           style: const TextStyle(color: Colors.white70),
                         ),
                       ],
