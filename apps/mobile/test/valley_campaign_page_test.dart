@@ -56,6 +56,7 @@ class _FakeValleyRepository extends CoreGameRepository {
       health: integrated!.health,
       contractors: integrated!.contractors,
       events: integrated!.events,
+      map: integrated!.map,
     );
     final integratedResult = const WorldTransactionEngine().execute(
       initial: integratedBefore,
@@ -116,6 +117,7 @@ class _FakeValleyRepository extends CoreGameRepository {
         society: state, land: current.land, buildings: current.buildings,
         projects: current.projects, stocks: current.stocks, health: current.health,
         contractors: current.contractors, events: current.events,
+        map: current.map,
       );
     }
   }
