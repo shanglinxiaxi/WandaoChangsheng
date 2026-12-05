@@ -822,6 +822,13 @@ class WorldTransactionEngine {
         couplingVersion: settlement.state.couplingVersion,
       );
       summaries.addAll(settlement.summaries);
+      final dailyEvents = settlement.summaries.asMap().entries.map((entry) =>
+        WorldEventRecord(
+          id: '$transactionId:day:${working.society.day}:${entry.key}',
+          day: working.society.day,
+          type: 'daily_simulation',
+          summary: entry.value,
+        )).toList();
       working = IntegratedWorldState(
         society: societyAfter,
         land: working.land,
@@ -830,7 +837,7 @@ class WorldTransactionEngine {
         stocks: working.stocks,
         health: working.health,
         contractors: working.contractors,
-        events: working.events,
+        events: [...working.events, ...dailyEvents],
         schemaVersion: working.schemaVersion,
       );
       working = _applyHealthAndBuildingEffects(working);
