@@ -12,6 +12,8 @@ import 'beginner_guide_page.dart';
 import 'core_pages.dart';
 import 'domain/core_game_repository.dart';
 import 'domain/character.dart';
+import 'domain/world_transaction_engine.dart';
+import 'domain/world_calendar.dart';
 import 'beginner_journey_page.dart';
 import 'valley_campaign_page.dart';
 
@@ -468,8 +470,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.account_balance_outlined,
               color: Color(0xFFD7BD88)),
-          title: const Text('史海长河 · 万朝纪元'),
-          subtitle: const Text('常驻篇章试玩：河谷州·丰年与仓廪'),
+          title: const Text('世界 · 河谷州'),
+          subtitle: const Text('地区、人口、土地、市场、财政与建设的共同演化'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
