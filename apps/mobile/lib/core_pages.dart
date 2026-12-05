@@ -321,10 +321,11 @@ class _FactionPageState extends State<FactionPage> {
       };
     }
     return switch (rank) {
-      FactionRank.member => '弟子',
-      FactionRank.elite => '精英',
-      FactionRank.elder => '长老',
-      FactionRank.leader => '首领',
+      FactionRank.member => names.factionRank(0),
+      FactionRank.elite => names.factionRank(1),
+      FactionRank.elder => names.factionRank(2),
+      FactionRank.deputyLeader => names.factionRank(3),
+      FactionRank.leader => names.factionRank(4),
     };
   }
 
