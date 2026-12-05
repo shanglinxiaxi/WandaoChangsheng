@@ -10,7 +10,10 @@ class Dungeon {
     required this.danger,
     this.disposition = DungeonDisposition.unexplored,
     this.parentIds = const [],
-  });
+  })  : assert(id != ''),
+        assert(name != ''),
+        assert(ecology != ''),
+        assert(danger >= 1 && danger <= 10);
 
   final String id;
   final String name;
