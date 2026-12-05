@@ -1293,7 +1293,7 @@ class WorldAutoPlanner {
           if (selectedCrew.length >= quote.minimumLabor && remaining.values.every((value) => value == 0)) break;
           selectedCrew.add(candidate);
           for (final skill in remaining.keys.toList()) {
-            remaining[skill] = ((remaining[skill] ?? 0) - candidate.skillRank(skill)).clamp(0, 100);
+            remaining[skill] = ((remaining[skill] ?? 0) - candidate.skillRank(skill)).clamp(0, 100).toInt();
           }
         }
         final skillsSatisfied = remaining.values.every((value) => value == 0);
