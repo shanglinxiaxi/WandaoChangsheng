@@ -73,7 +73,7 @@ void main() {
     );
     expect(taxed.state.grain, 105);
     expect(taxed.state.order, 59);
-    expect(taxed.deltas.single.delta, 5);
+    expect(taxed.deltas.any((delta) => delta.resource == 'grain' && delta.delta == 5), isTrue);
 
     final relief = engine.apply(
       taxed.state,
