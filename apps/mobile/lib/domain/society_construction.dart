@@ -60,6 +60,13 @@ class SocietyConstructionProject {
     this.contractPaid = 0,
     this.qualityScore = 100,
     this.defaulted = false,
+    this.contractStartDay = 0,
+    this.contractDueDay = 0,
+    this.defaultedDay,
+    this.penaltyAmount = 0,
+    this.rectificationAttempts = 0,
+    this.rectificationRequired = false,
+    this.qualityAccepted = false,
   });
 
   final String id;
@@ -76,6 +83,13 @@ class SocietyConstructionProject {
   final int contractPaid;
   final int qualityScore;
   final bool defaulted;
+  final int contractStartDay;
+  final int contractDueDay;
+  final int? defaultedDay;
+  final int penaltyAmount;
+  final int rectificationAttempts;
+  final bool rectificationRequired;
+  final bool qualityAccepted;
 
   SocietyConstructionProject copyWith({
     int? progress,
@@ -86,6 +100,13 @@ class SocietyConstructionProject {
     int? contractPaid,
     int? qualityScore,
     bool? defaulted,
+    int? contractStartDay,
+    int? contractDueDay,
+    int? defaultedDay,
+    int? penaltyAmount,
+    int? rectificationAttempts,
+    bool? rectificationRequired,
+    bool? qualityAccepted,
   }) =>
       SocietyConstructionProject(
         id: id,
@@ -102,6 +123,13 @@ class SocietyConstructionProject {
         contractPaid: contractPaid ?? this.contractPaid,
         qualityScore: qualityScore ?? this.qualityScore,
         defaulted: defaulted ?? this.defaulted,
+        contractStartDay: contractStartDay ?? this.contractStartDay,
+        contractDueDay: contractDueDay ?? this.contractDueDay,
+        defaultedDay: defaultedDay ?? this.defaultedDay,
+        penaltyAmount: penaltyAmount ?? this.penaltyAmount,
+        rectificationAttempts: rectificationAttempts ?? this.rectificationAttempts,
+        rectificationRequired: rectificationRequired ?? this.rectificationRequired,
+        qualityAccepted: qualityAccepted ?? this.qualityAccepted,
       );
 
   Map<String, Object?> toJson() => {
@@ -119,6 +147,13 @@ class SocietyConstructionProject {
         'contractPaid': contractPaid,
         'qualityScore': qualityScore,
         'defaulted': defaulted,
+        'contractStartDay': contractStartDay,
+        'contractDueDay': contractDueDay,
+        'defaultedDay': defaultedDay,
+        'penaltyAmount': penaltyAmount,
+        'rectificationAttempts': rectificationAttempts,
+        'rectificationRequired': rectificationRequired,
+        'qualityAccepted': qualityAccepted,
       };
 
   factory SocietyConstructionProject.fromJson(Map<String, dynamic> json) =>
@@ -139,6 +174,13 @@ class SocietyConstructionProject {
         contractPaid: json['contractPaid'] as int? ?? 0,
         qualityScore: json['qualityScore'] as int? ?? 100,
         defaulted: json['defaulted'] as bool? ?? false,
+        contractStartDay: json['contractStartDay'] as int? ?? 0,
+        contractDueDay: json['contractDueDay'] as int? ?? 0,
+        defaultedDay: json['defaultedDay'] as int?,
+        penaltyAmount: json['penaltyAmount'] as int? ?? 0,
+        rectificationAttempts: json['rectificationAttempts'] as int? ?? 0,
+        rectificationRequired: json['rectificationRequired'] as bool? ?? false,
+        qualityAccepted: json['qualityAccepted'] as bool? ?? false,
       );
 }
 
