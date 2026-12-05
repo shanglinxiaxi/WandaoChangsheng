@@ -452,11 +452,8 @@ class WorldTransactionEngine {
         throw StateError('世界地图必须为每个已登记地区提供且仅提供一个节点');
       }
       final routeIds = <String>{};
-      final routePairs = <String>{};
       for (final route in state.map.routes) {
-        final pair = [route.fromRegionId, route.toRegionId]..sort();
         if (!routeIds.add(route.id) ||
-            !routePairs.add(pair.join(':')) ||
             route.fromRegionId == route.toRegionId ||
             !mapRegionIds.contains(route.fromRegionId) ||
             !mapRegionIds.contains(route.toRegionId) ||
@@ -720,10 +717,7 @@ class WorldTransactionEngine {
               (parcel.title != WorldLandTitle.private && intent.authorized);
           if (!landRight) throw StateError('土地权属或授权不足');
           if (parcel.reservedByProjectId != null ||
-              parcel.use == WorldLandUse.constructionSite ||
-              parcel.use == WorldLandUse.defense ||
-              parcel.use == WorldLandUse.education ||
-              parcel.use == WorldLandUse.healthcare) {
+              parcel.use != WorldLandUse.wilderness) {
             throw StateError('地块用途或占用状态不允许开工');
           }
           final contractor = intent.delegated
@@ -734,7 +728,7 @@ class WorldTransactionEngine {
             throw StateError('承包方不在目标地区，尚无跨地区施工合同');
           }
           final requiredLabor = _construction.quote(intent.buildingType!).minimumLabor;
-          if (!intent.delegated && crew.any((person) => person.energy < 2)) {
+          if (!intent.delegated && crew.any((person) => !person.active || person.energy < 2)) {
             throw StateError('自建工程人员精力不足');
           }
           if (intent.delegated) {
@@ -811,6 +805,7 @@ class WorldTransactionEngine {
         case WorldIntentType.advanceConstruction:
           final project = projects.where((item) => item.id == intent.projectId).firstOrNull;
           if (project == null) throw StateError('建设项目不存在：${intent.projectId}');
+          if (project.regionId != intent.regionId) throw StateError('工程不属于当前施工地区');
           final contractor = project.delegated
               ? working.contractors.where((item) => item.id == project.contractorId && item.active).firstOrNull
               : null;
@@ -853,7 +848,8 @@ class WorldTransactionEngine {
         case WorldIntentType.commissionConstruction:
           final project = projects.where((item) => item.id == intent.projectId).firstOrNull;
           if (project == null) throw StateError('待验收工程不存在');
-          if (crew.isEmpty || crew.any((person) => person.energy < 1)) {
+          if (project.regionId != intent.regionId) throw StateError('验收人员不在工程所属地区');
+          if (crew.isEmpty || crew.any((person) => !person.active || person.energy < 1)) {
             throw StateError('竣工验收需要精力充足的现场验收人员');
           }
           final commissioned = _construction.commission(project, inspectorSkills: crewSkills);
@@ -883,7 +879,8 @@ class WorldTransactionEngine {
         case WorldIntentType.repairBuilding:
           final building = buildings.where((item) => item.id == intent.buildingId).firstOrNull;
           if (building == null) throw StateError('待修缮建筑不存在');
-          if (crew.isEmpty || crew.any((person) => person.energy < 2)) {
+          if (building.regionId != intent.regionId) throw StateError('建筑不属于当前修缮地区');
+          if (crew.isEmpty || crew.any((person) => !person.active || person.energy < 2)) {
             throw StateError('修缮需要精力充足的营造人员');
           }
           final stock = stockByRegion(intent.regionId);
@@ -910,6 +907,7 @@ class WorldTransactionEngine {
         case WorldIntentType.upgradeBuilding:
           final building = buildings.where((item) => item.id == intent.buildingId).firstOrNull;
           if (building == null) throw StateError('待升级建筑不存在');
+          if (building.regionId != intent.regionId) throw StateError('建筑不属于当前升级地区');
           final stock = stockByRegion(intent.regionId);
           final result = _construction.upgrade(
             building,
@@ -938,6 +936,10 @@ class WorldTransactionEngine {
             throw StateError('土地转让缺少地块或受让人');
           }
           final parcel = parcelById(intent.parcelId);
+          if (parcel.regionId != intent.regionId) throw StateError('地块不属于当前转让地区');
+          if (!society.households.any((home) => home.id == intent.targetOwnerId)) {
+            throw StateError('土地受让人必须是已登记家庭');
+          }
           if (parcel.ownerId != intent.requesterId || parcel.title != WorldLandTitle.private) {
             throw StateError('只有登记权利人可以转让私人土地');
           }
@@ -949,6 +951,7 @@ class WorldTransactionEngine {
         case WorldIntentType.changeLandUse:
           if (intent.parcelId == null || intent.landUse == null) throw StateError('土地用途变更参数不足');
           final parcel = parcelById(intent.parcelId);
+          if (parcel.regionId != intent.regionId) throw StateError('地块不属于当前用途变更地区');
           final canUse = parcel.ownerId == intent.requesterId ||
               (parcel.title != WorldLandTitle.private && intent.authorized);
           if (!canUse) throw StateError('土地用途变更缺少权属或审批');
