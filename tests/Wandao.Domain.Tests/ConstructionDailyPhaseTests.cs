@@ -39,6 +39,9 @@ public sealed class ConstructionDailyPhaseTests
             new ConstructionProject("project-1", "river", BuildingType.Granary,
                 Progress: progress, Delegated: delegated, MaterialsCommitted: true,
                 LandParcelId: "site", ContractorId: delegated ? "contractor" : null,
+                ContractorSkills: delegated
+                    ? new Dictionary<SocietySkill, int> { [SocietySkill.Construction] = 3 }
+                    : null,
                 WorkerIds: delegated ? [] : ["worker-1", "worker-2", "worker-3"],
                 ContractTotal: delegated ? 20 : 0, ContractPaid: contractPaid,
                 ContractDueDay: dueDay, QualityAccepted: qualityAccepted)
