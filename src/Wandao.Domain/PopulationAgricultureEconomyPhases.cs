@@ -121,9 +121,9 @@ public sealed class AgricultureDailyPhase : IWorldSnapshotTickPhase<IntegratedWo
         if (day % 90 != 0)
             return new WorldTickProposal<IntegratedWorldState>(current => current);
 
-        var weatherRoll = (candidate.Society.WeatherSeed + day * 17) % 20;
-        var weatherFactor = weatherRoll < 2 ? 1 : weatherRoll < 5 ? 2 : weatherRoll < 10 ? 4 : 5;
-        var seasonFactor = ((day - 1) / 90) % 4 == 3 ? 1 : 2;
+        var environment = WorldEnvironmentRules.ForDay(candidate.Society.WeatherSeed, day);
+        var weatherFactor = WorldEnvironmentRules.AgriculturalWeatherFactor(environment.Weather);
+        var seasonFactor = WorldEnvironmentRules.AgriculturalSeasonFactor(environment.Season);
         var households = candidate.Society.Households.Select(home =>
         {
             var farms = candidate.LandItems.Where(parcel =>
@@ -178,10 +178,8 @@ public sealed class EconomyDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldS
         IntegratedWorldState candidate, WorldTickContext context)
     {
         var day = context.Day.Value;
-        var weatherRoll = (candidate.Society.WeatherSeed + day * 17) % 20;
-        var rainy = weatherRoll >= 5 && weatherRoll < 10;
-        var summer = ((day - 1) / 90) % 4 == 1;
-        var baseLossRate = summer || rainy ? 3 : 1;
+        var environment = WorldEnvironmentRules.ForDay(candidate.Society.WeatherSeed, day);
+        var baseLossRate = WorldEnvironmentRules.StorageLossRate(environment);
         var households = candidate.Society.Households;
         var regions = candidate.Society.Regions.Select(region =>
         {
