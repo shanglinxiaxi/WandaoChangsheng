@@ -105,14 +105,15 @@ class _ChroniclePageState extends State<ChroniclePage> {
     setState(() => _savingWorldAction = true);
     try {
       final preserved = _forge.preserve(dungeon);
-      final repository = CoreGameRepository();
-      await repository.saveDungeon(preserved);
+      final updatedCharacter =
+          await CoreGameRepository().preserveDungeonAndReward(
+        preserved,
+        characterId: _player?.id,
+        experienceReward: 30,
+      );
       var rewardMessage = '秘境已纳入本地世界档案。';
-      final characters = await repository.loadCharacters();
-      if (characters.isNotEmpty) {
-        final updated = characters.first.gainExperience(30);
-        await repository.saveCharacter(updated);
-        _player = updated;
+      if (updatedCharacter != null) {
+        _player = updatedCharacter;
         rewardMessage += ' 主角获得 30 修为。';
       } else {
         rewardMessage += ' 当前没有主角存档，因此未发放人物修为。';
