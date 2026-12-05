@@ -31,14 +31,16 @@ void main() {
 
     await tester.ensureVisible(find.text('探索随机秘境'));
     await tester.tap(find.text('探索随机秘境'));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     expect(find.textContaining('危险度：'), findsOneWidget);
     expect(find.text('保留秘境'), findsOneWidget);
 
     await tester.ensureVisible(find.text('保留秘境'));
     await tester.tap(find.text('保留秘境'));
-    await tester.pumpAndSettle();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
     await tester.scrollUntilVisible(
       find.text('世界档案（1）'), 400,
@@ -62,7 +64,7 @@ void main() {
     );
     await tester.ensureVisible(find.text('融合最近两处已保存秘境'));
     await tester.tap(find.text('融合最近两处已保存秘境'));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     await tester.scrollUntilVisible(find.textContaining('融合需要至少两处已保存的秘境'), 250, scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('融合需要至少两处已保存的秘境'), findsOneWidget);
