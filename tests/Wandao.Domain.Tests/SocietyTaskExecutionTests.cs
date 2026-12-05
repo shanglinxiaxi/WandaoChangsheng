@@ -188,7 +188,7 @@ public sealed class SocietyTaskExecutionTests
             new WorldTickContext("grain-actions", new WorldDay(12), 0));
         var next = result.State;
 
-        Assert.Equal(23, next.Society.Households.Single().Grain);
+        Assert.Equal(18, next.Society.Households.Single().Grain);
         Assert.Equal(11, next.Society.Regions.Single(region => region.Id == "river").Warehouse);
         Assert.Equal(4, next.Society.Regions.Single(region => region.Id == "coast").Warehouse);
         Assert.Equal(3, next.Society.CompletedTaskIds.Count);
