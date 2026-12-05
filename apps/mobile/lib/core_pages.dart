@@ -111,10 +111,10 @@ class _CharacterPageState extends State<CharacterPage> {
       await repo.saveCharacter(updated);
       if (mounted) setState(() { player = updated; message = '人物姓名已更新。'; });
     } catch (error) {
-      if (mounted) setState(() => message = '姓名修改失败：$error');
+      if (mounted) { setState(() => message = '姓名修改失败：$error'); }
     } finally {
       controller.dispose();
-      if (mounted) setState(() => busy = false);
+      if (mounted) { setState(() => busy = false); }
     }
   }
   Future<void> _openCultivation() async {
@@ -141,7 +141,7 @@ class _CharacterPageState extends State<CharacterPage> {
         setState(() => message = '属性分配未能保存，原属性保持不变：$error');
       }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) { setState(() => busy = false); }
     }
   }
   @override
@@ -286,10 +286,10 @@ class _FactionPageState extends State<FactionPage> {
         });
       }
     } catch (error) {
-      if (mounted) setState(() => message = '势力未建立，人物归属未改变：$error');
+      if (mounted) { setState(() => message = '势力未建立，人物归属未改变：$error'); }
     } finally {
       controller.dispose();
-      if (mounted) setState(() => busy = false);
+      if (mounted) { setState(() => busy = false); }
     }
   }
 
@@ -318,10 +318,10 @@ class _FactionPageState extends State<FactionPage> {
       await repo.saveFaction(updated);
       if (mounted) setState(() { faction = updated; message = '势力名称已更新。'; });
     } catch (error) {
-      if (mounted) setState(() => message = '名称修改失败：$error');
+      if (mounted) { setState(() => message = '名称修改失败：$error'); }
     } finally {
       controller.dispose();
-      if (mounted) setState(() => busy = false);
+      if (mounted) { setState(() => busy = false); }
     }
   }
 
@@ -356,9 +356,9 @@ class _FactionPageState extends State<FactionPage> {
         message = '捐献成功：库房增加 1 枚灵石，个人贡献与势力声望各增加 1。';
       });
     } catch (error) {
-      if (mounted) setState(() => message = '捐献未能完成：$error');
+      if (mounted) { setState(() => message = '捐献未能完成：$error'); }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) { setState(() => busy = false); }
     }
   }
 
