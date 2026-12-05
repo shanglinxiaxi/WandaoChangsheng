@@ -586,6 +586,10 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
         IReadOnlyDictionary<string, PersonLifeProfile> profiles,
         int day)
     {
+        if (deceased.SpouseId is not null &&
+            profiles.TryGetValue(deceased.SpouseId, out var spouse) &&
+            spouse.DeathDay is null)
+            return spouse;
         var children = profiles.Values.Where(profile =>
                 profile.FatherId == deceased.PersonId || profile.MotherId == deceased.PersonId)
             .Where(profile => profile.DeathDay is null && (day - profile.BirthDay) / 360 >= 18)
