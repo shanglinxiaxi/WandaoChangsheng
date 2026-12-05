@@ -209,13 +209,37 @@ void main() {
           id: 'family-field', regionId: 'river', area: 1, quality: 65,
           ownerId: 'family', use: WorldLandUse.farmland,
         ),
-      ],
-      economy: WorldEconomyState(employment: [
-        WorldEmploymentContract(
-          id: 'worker-job', personId: 'worker', employerId: 'farm',
-          regionId: 'river', wagePerDay: 2,
+        WorldLandParcel(
+          id: 'leased-field', regionId: 'river', area: 1, quality: 60,
+          ownerId: 'landlord', use: WorldLandUse.farmland,
         ),
-      ]),
+      ],
+      economy: WorldEconomyState(
+        accounts: [
+          WorldEconomicAccount(
+            id: 'family-account', ownerId: 'family', regionId: 'river', cash: 100,
+          ),
+          WorldEconomicAccount(
+            id: 'worker-account', ownerId: 'worker', regionId: 'river', cash: 20,
+          ),
+          WorldEconomicAccount(
+            id: 'landlord-account', ownerId: 'landlord', regionId: 'river',
+          ),
+        ],
+        leases: [
+          WorldLandLease(
+            id: 'family-lease', parcelId: 'leased-field',
+            ownerAccountId: 'landlord-account', tenantAccountId: 'family-account',
+            rentPerPeriod: 10, periodDays: 30, nextDueDay: 31, arrears: 5,
+          ),
+        ],
+        employment: [
+          WorldEmploymentContract(
+            id: 'worker-job', personId: 'worker', employerId: 'farm',
+            regionId: 'river', wagePerDay: 2,
+          ),
+        ],
+      ),
       map: WorldMapState(
         nodes: [
           WorldMapNode(id: 'river-node', regionId: 'river', name: '河谷', x: 10, y: 50),
@@ -253,8 +277,14 @@ void main() {
 
     expect(result.state.society.households.single.regionId, 'harbor');
     expect(result.state.society.people.single.regionId, 'harbor');
-    expect(result.state.land.single.ownerId, 'family');
-    expect(result.state.economy.landCustody.single.status, 'unmanaged');
+    expect(result.state.land.firstWhere((item) => item.id == 'family-field').ownerId, 'family');
+    expect(result.state.economy.landCustody.firstWhere((item) => item.parcelId == 'family-field').status, 'unmanaged');
+    expect(result.state.economy.landCustody.firstWhere((item) => item.parcelId == 'leased-field').status, 'available');
+    expect(result.state.economy.leases.single.active, isFalse);
+    expect(result.state.economy.debts.single.outstanding, 5);
+    expect(result.state.economy.accounts.firstWhere((item) => item.id == 'family-account').regionId, 'harbor');
+    expect(result.state.economy.accounts.firstWhere((item) => item.id == 'worker-account').regionId, 'harbor');
+    expect(result.state.economy.accounts.firstWhere((item) => item.id == 'landlord-account').regionId, 'river');
     expect(result.state.economy.employment.single.active, isFalse);
     expect(result.summaries.any((item) => item.contains('待托管')), isTrue);
   });
