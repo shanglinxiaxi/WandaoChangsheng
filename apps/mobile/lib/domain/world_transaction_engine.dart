@@ -435,7 +435,7 @@ class WorldTransactionEngine {
       final farmArea = farm.fold<int>(0, (sum, parcel) => sum + parcel.area);
       final weightedQuality = farmArea == 0
           ? 50
-          : farm.fold<int>(0, (sum, parcel) => sum + parcel.area * parcel.quality) ~/ farmArea;
+          : farm.fold<int>(0, (sum, parcel) => sum + parcel.area * (parcel.quality + parcel.irrigation ~/ 4).clamp(0, 100)) ~/ farmArea;
       return home.copyWith(
         farmland: farmArea,
         cultivatedArea: farmArea,
@@ -877,6 +877,19 @@ class WorldTransactionEngine {
     final notes = <WorldEventRecord>[];
     final day = state.society.day;
 
+    final regionalDisease = <String, List<int>>{};
+    for (final home in households) {
+      final record = healthById[home.id];
+      if (record != null) {
+        final list = regionalDisease.putIfAbsent(home.regionId, () => <int>[]);
+        list.add(record.diseaseBurden);
+      }
+    }
+    final regionalDiseaseMean = <String, int>{
+      for (final entry in regionalDisease.entries)
+        entry.key: entry.value.reduce((a, b) => a + b) ~/ entry.value.length,
+    };
+
     for (var index = 0; index < households.length; index++) {
       final home = households[index];
       final old = healthById[home.id] ?? WorldHealthRecord(householdId: home.id);
@@ -892,9 +905,11 @@ class WorldTransactionEngine {
           : (home.grain * 100 ~/ (home.population * 5)).clamp(0, 100).toInt();
       final sanitation = (old.sanitation + (hasClinic ? 1 : 0) -
           (nutrition < 25 ? 1 : 0)).clamp(0, 100).toInt();
+      final regionalExposure = (regionalDiseaseMean[home.regionId] ?? 0) >= 70 && sanitation < 60 ? 1 : 0;
       var disease = old.diseaseBurden +
           (sanitation < 40 ? 2 : 0) +
-          (nutrition < 35 ? 2 : 0) -
+          (nutrition < 35 ? 2 : 0) +
+          regionalExposure -
           (hasClinic ? 2 + medicineSkill ~/ 10 : 1);
       disease = disease.clamp(0, 100).toInt();
       if (disease >= 80 && home.population > 0) {
@@ -1099,6 +1114,18 @@ class WorldAutoPlanner {
           regionalBuildings.any((building) => building.type == SocietyBuildingType.workshop)) {
         suggested = SocietyBuildingType.wall;
         rationale = '地区秩序偏低，需要基础防御设施';
+      } else if (population >= 20 && region.order >= 40 &&
+          !regionalBuildings.any((building) => building.type == SocietyBuildingType.fortress) &&
+          regionalBuildings.any((building) => building.type == SocietyBuildingType.wall) &&
+          regionalBuildings.any((building) => building.type == SocietyBuildingType.academy)) {
+        suggested = SocietyBuildingType.fortress;
+        rationale = '人口和秩序达到要求，可升级为区域堡垒';
+      } else if (population >= 50 && region.order >= 60 &&
+          !regionalBuildings.any((building) => building.type == SocietyBuildingType.castle) &&
+          regionalBuildings.any((building) => building.type == SocietyBuildingType.fortress) &&
+          regionalBuildings.any((building) => building.type == SocietyBuildingType.academy)) {
+        suggested = SocietyBuildingType.castle;
+        rationale = '人口、治理和既有防御体系达到城堡建设条件';
       }
       if (suggested == null) continue;
       final quote = const SocietyConstructionEngine().quote(suggested);
@@ -1121,7 +1148,7 @@ class WorldAutoPlanner {
           for (final entry in quote.minimumSkills.entries) entry.key: entry.value,
         };
         for (final candidate in candidates) {
-          if (selectedCrew.length >= quote.minimumLabor) break;
+          if (selectedCrew.length >= quote.minimumLabor && remaining.values.every((value) => value == 0)) break;
           selectedCrew.add(candidate);
           for (final skill in remaining.keys.toList()) {
             remaining[skill] = (remaining[skill]! - candidate.skillRank(skill)).clamp(0, 100);
