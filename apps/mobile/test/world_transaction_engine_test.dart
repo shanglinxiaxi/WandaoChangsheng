@@ -627,7 +627,7 @@ void main() {
         initial: initial,
         transactionId: '$id-schedule',
         advanceDay: false,
-        intents: const [
+        intents: [
           WorldIntent(
             id: 'schedule-$id',
             type: WorldIntentType.scheduleSocietyTask,
