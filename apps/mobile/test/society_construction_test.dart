@@ -175,23 +175,24 @@ void main() {
       delegated: false,
     );
     expect(result.project.type, SocietyBuildingType.city);
+    final tooSmallContext = context(
+      population: 80,
+      order: 80,
+      labor: 60,
+      treasury: 2000,
+      buildings: prerequisites,
+      skills: const {
+        SocietySkill.construction: 20,
+        SocietySkill.fortification: 15,
+        SocietySkill.engineering: 15,
+        SocietySkill.governance: 15,
+      },
+    );
     expect(
       () => engine.start(
         projectId: 'city-too-small',
         type: SocietyBuildingType.city,
-        context: context(
-          population: 80,
-          order: 80,
-          labor: 60,
-          treasury: 2000,
-          buildings: prerequisites,
-          skills: const {
-            SocietySkill.construction: 20,
-            SocietySkill.fortification: 15,
-            SocietySkill.engineering: 15,
-            SocietySkill.governance: 15,
-          },
-        ),
+        context: tooSmallContext,
         delegated: false,
       ),
       throwsA(isA<StateError>()),
