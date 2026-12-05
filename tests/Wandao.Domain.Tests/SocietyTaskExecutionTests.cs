@@ -284,6 +284,8 @@ public sealed class SocietyTaskExecutionTests
         Assert.True(coast.HousingPrice > 100);
         Assert.True(coast.LandPriceIndex > 100);
         Assert.True(coast.LandDemand > 0);
+        Assert.True(coast.WageIndex < 100);
+        Assert.True(coast.Order < 60);
         Assert.True(coast.DemandBonus > 0);
     }
 
