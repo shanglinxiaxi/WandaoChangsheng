@@ -186,6 +186,7 @@ class CoreGameRepository {
   Future<ValleyActionResult> settleValleyAction({
     required String actionId,
     required ValleyActionType action,
+    String? actorId,
     String worldId = 'hegu_zhou',
   }) async {
     if (actionId.trim().isEmpty) throw ArgumentError('行动编号不能为空');
@@ -198,14 +199,13 @@ class CoreGameRepository {
         limit: 1,
       );
       if (receiptRows.isNotEmpty) {
-        final stored = jsonDecode(
-          receiptRows.single['result_payload'] as String,
-        );
+        final stored = jsonDecode(receiptRows.single['result_payload'] as String);
         if (stored is! Map<String, dynamic>) {
           throw StateError('行动回执损坏，拒绝重复结算');
         }
         final replay = _decodeValleyResult(stored);
-        if (replay.action != action || replay.state.worldId != worldId ||
+        if (replay.action != action ||
+            replay.state.worldId != worldId ||
             (actorId != null && replay.actorId != actorId)) {
           throw StateError('行动编号已被其他行动使用，拒绝错误重放');
         }
@@ -228,6 +228,7 @@ class CoreGameRepository {
         current,
         actionId: actionId,
         action: action,
+        actorId: actorId,
       );
       final now = DateTime.now().toUtc().toIso8601String();
       await txn.insert(
@@ -243,6 +244,7 @@ class CoreGameRepository {
         await txn.insert('world_resource_ledger', {
           'world_id': worldId,
           'action_id': actionId,
+          'actor_id': result.actorId,
           'resource': delta.resource,
           'delta': delta.delta,
           'day': result.state.day,
@@ -253,10 +255,13 @@ class CoreGameRepository {
         'id': result.eventId,
         'world_id': worldId,
         'action_id': actionId,
+        'actor_id': result.actorId,
         'day': result.state.day,
         'event_type': action.name,
         'payload': jsonEncode({
           'summary': result.summary,
+          'actorId': result.actorId,
+          'actorName': result.state.actorName,
           'deltas': result.deltas
               .map((delta) => {
                     'resource': delta.resource,
