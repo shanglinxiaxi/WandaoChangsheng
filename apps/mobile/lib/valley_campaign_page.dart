@@ -767,7 +767,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
             ...world.map.routes.map((route) {
               final from = world.map.nodeForRegion(route.fromRegionId)?.name ?? route.fromRegionId;
               final to = world.map.nodeForRegion(route.toRegionId)?.name ?? route.toRegionId;
-              return Text('$from — $to · 距离 ${route.distance} · 通行成本 ${route.travelCost} · 基础危险度 ${route.danger} · ${route.enabled ? '通行' : '中断'}');
+              return Text('$from — $to · 距离 ${route.distance} · 通行成本 ${route.travelCost} · 关费 ${route.toll} · 基础危险度 ${route.danger} · ${route.enabled ? '通行' : '中断'}');
             }),
             const Divider(),
             const Text('地区劳动力', style: TextStyle(fontWeight: FontWeight.bold)),
