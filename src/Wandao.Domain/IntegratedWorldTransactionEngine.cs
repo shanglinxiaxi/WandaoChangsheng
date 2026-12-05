@@ -48,7 +48,8 @@ public sealed record Region(
     int Market = 0, int FieldGrain = 0, int BasePrice = 10, int Price = 10,
     int TransportCost = 2, int Treasury = 100, int Order = 60,
     int DemandBonus = 0, int Competition = 1, int StorageProtection = 0,
-    int ConstructionDemand = 0);
+    int ConstructionDemand = 0, string? TreasuryAccountId = null,
+    string? FiscalExpenseAccountId = null);
 
 public sealed record SocietyTask(
     string Id, SocietyAction Action, IReadOnlyList<string> ActorIds,
@@ -431,6 +432,20 @@ public sealed class WorldTransactionEngine
              state.Environment.Day < 1 || state.Environment.Day < state.Society.Day ||
              state.Environment.Day > state.Society.Day + 1))
             throw new InvalidOperationException("世界环境日期或天气枚举无效");
+        foreach (var region in state.Society.Regions)
+        {
+            if ((region.TreasuryAccountId is null) != (region.FiscalExpenseAccountId is null))
+                throw new InvalidOperationException($"地区财政账户必须成对配置：{region.Id}");
+            if (region.TreasuryAccountId is not null)
+            {
+                var treasury = state.EconomicAccountItems.FirstOrDefault(x => x.Id == region.TreasuryAccountId);
+                var expense = state.EconomicAccountItems.FirstOrDefault(x => x.Id == region.FiscalExpenseAccountId);
+                if (treasury is null || expense is null || treasury.Id == expense.Id ||
+                    treasury.Kind != EconomicAccountKind.Government ||
+                    !StringComparer.Ordinal.Equals(treasury.CurrencyCode, expense.CurrencyCode))
+                    throw new InvalidOperationException($"地区财政账户无效：{region.Id}");
+            }
+        }
         ids.Clear();
         foreach (var account in state.EconomicAccountItems)
             if (string.IsNullOrWhiteSpace(account.Id) || !ids.Add(account.Id) ||
