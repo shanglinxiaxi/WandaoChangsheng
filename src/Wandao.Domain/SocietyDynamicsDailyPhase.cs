@@ -50,7 +50,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 ? record : null;
             if (!profiles.TryGetValue(person.Id, out var profile))
             {
-                var age = home?.AgeYears ?? 25;
+                var age = home is { AgeYears: > 0 } ? home.AgeYears : 25;
                 profile = new PersonLifeProfile(
                     person.Id, BirthDay: Math.Max(1, day - age * 360),
                     Employment: EmploymentStatus.Unemployed,
