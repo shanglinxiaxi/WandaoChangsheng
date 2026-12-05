@@ -18,7 +18,7 @@ Domain 程序集不得引用 UnityEngine。Unity 的 MonoBehaviour 负责生命�
 - `WorldTransactionCoordinator<TState>` 是唯一正式状态写入者；命令事务与 WorldTick 共用同一个提交点，提交前准备快照、事件和幂等收据，成功后一次性交换引用。
 - `IntegratedWorldKernel` 是集成世界的应用写入入口，提供一致的状态/版本快照、普通命令提交和每日结算。
 - `WorldTransactionEngine` 只在私有候选快照上计算领域命令，不直接替换正式世界状态；未迁移意图必须显式拒绝，不得静默跳过。
-- `IWorldTickPhase<TState>` 定义日结阶段、顺序、依赖和局部计算；八个必需阶段全部注册后才允许推进日期。
+- `IWorldTickPhase<TState>` 定义日结阶段、顺序、依赖和局部计算；默认 Kernel 自动注册八个真实阶段；只有八阶段全部注册且全部采用快照提案接口才允许推进日期。
 
 ## 事务与模块边界
 
