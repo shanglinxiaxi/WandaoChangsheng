@@ -239,11 +239,11 @@ class BattleArena {
       final moraleFactor = 75 + attacker.morale ~/ 4;
       final raw = attacker.attack + random.nextInt(5) - target.defense ~/ 2;
       final damage = ((raw < 1 ? 1 : raw) * modifier * moraleFactor ~/ 10000)
-          .clamp(1, 9999);
-      final remaining = (target.health - damage).clamp(0, target.health);
+          .clamp(1, 9999).toInt();
+      final remaining = (target.health - damage).clamp(0, target.health).toInt();
       updated[targetIndex] = target.copyWith(
         health: remaining,
-        morale: (target.morale - 5).clamp(0, 100),
+        morale: (target.morale - 5).clamp(0, 100).toInt(),
       );
       totalDamage += target.health - remaining;
       if (remaining == 0) break;
@@ -256,7 +256,7 @@ class BattleArena {
     final survival = total == 0 ? 0 : remaining * 100 ~/ total;
     final base = 10 + stage * 5;
     final multiplier = 50 + survival ~/ 2;
-    return (base * multiplier ~/ 100).clamp(1, 1000);
+    return (base * multiplier ~/ 100).clamp(1, 1000).toInt();
   }
 
   bool _living(List<BattleUnit> units) => units.any((unit) => unit.health > 0);
