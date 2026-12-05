@@ -177,7 +177,7 @@ void main() {
     ));
     final caughtUpValley = await repository.settleWorldTick(
       tickId: 'date-drift-valley-behind',
-      action: ValleyActionType.rest,
+      action: ValleyActionType.advanceDay,
       initialSocietyState: const SocietyWorldState(),
     );
     expect(caughtUpValley.valley.state.day, 9);
