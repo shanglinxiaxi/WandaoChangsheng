@@ -16,7 +16,7 @@ class GameInventoryRepository {
       batch.insert('items', {
         'id': item.id, 'name': item.name, 'category': item.category.name,
         'stack_limit': item.stackLimit, 'description': item.description,
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
     await batch.commit(noResult: true);
   }
