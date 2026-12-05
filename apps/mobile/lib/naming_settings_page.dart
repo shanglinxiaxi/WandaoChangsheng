@@ -77,11 +77,11 @@ class _NamingSettingsPageState extends State<NamingSettingsPage> {
         factionRankNames: _ranks.map((item) => item.text.trim()).toList(),
       );
       await _repository.save(names);
-      if (mounted) setState(() => _message = '名称设定已保存。重新打开人物、修行与势力页面即可显示新名称。');
+      if (mounted) { setState(() => _message = '名称设定已保存。重新打开人物、修行与势力页面即可显示新名称。'); }
     } catch (error) {
-      if (mounted) setState(() => _message = '保存失败：$error');
+      if (mounted) { setState(() => _message = '保存失败：$error'); }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) { setState(() => _saving = false); }
     }
   }
 
