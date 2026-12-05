@@ -1,6 +1,6 @@
 namespace Wandao.Domain;
 
-public enum TaskAssignmentStatus { Assigned, InProgress, Completed, Deferred, Failed }
+public enum TaskAssignmentStatus { Assigned, Completed, Deferred, Failed, InProgress }
 
 public sealed record SocietyTaskAssignment(
     string TaskId,
