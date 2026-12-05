@@ -578,7 +578,9 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                 .Take(actorCount).ToArray();
             if (selected.Length != actorCount || !RolesSatisfy(task.Action, selected))
                 continue;
-            var assignedTask = task with { ActorIds = selected.Select(person => person.Id).ToArray() };
+            var selectedIds = selected.Select(person => person.Id).ToArray();
+            var assignedTask = task.ActorIds.SequenceEqual(selectedIds, StringComparer.Ordinal)
+                ? task : task with { ActorIds = selectedIds };
             tasks[task.Id] = assignedTask;
             var assignment = new SocietyTaskAssignment(
                 assignedTask.Id, context.Day.Value, assignedTask.ActorIds.ToArray(),
