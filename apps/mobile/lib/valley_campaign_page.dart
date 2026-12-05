@@ -43,7 +43,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
           await _repository.saveSocietyWorldState(society);
         }
       } catch (_) {
-        society = _initialSociety(state.day);
+        society = _initialSociety(state);
       }
       if (!mounted) return;
       setState(() {
