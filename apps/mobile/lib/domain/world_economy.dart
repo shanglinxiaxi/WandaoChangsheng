@@ -574,7 +574,7 @@ class WorldEconomyEngine {
         final lender = account(intent.counterpartyAccountId);
         final existingDebt = debts.where((item) => item.borrowerAccountId == borrower.id)
             .fold<int>(0, (sum, item) => sum + item.outstanding);
-        if (borrower.cash + existingDebt + intent.principal > borrower.creditLimit) {
+        if (existingDebt + intent.principal > borrower.creditLimit) {
           throw StateError('借款将超过账户信用额度');
         }
         if (lender.cash < intent.principal) throw StateError('贷款方现金不足');
@@ -621,8 +621,8 @@ class WorldEconomyEngine {
         }
         final owner = account(intent.accountId);
         final tenant = account(intent.counterpartyAccountId);
-        if (owner.id == tenant.id || owner.regionId != tenant.regionId) {
-          throw StateError('出租人与承租人必须是同地区的不同账户');
+        if (owner.id == tenant.id) {
+          throw StateError('出租人与承租人必须是不同账户');
         }
         leases.add(WorldLandLease(
           id: intent.leaseId!, parcelId: intent.parcelId!,
