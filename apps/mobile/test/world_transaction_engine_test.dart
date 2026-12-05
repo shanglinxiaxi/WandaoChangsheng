@@ -394,6 +394,15 @@ void main() {
     expect(proposals, hasLength(2));
     expect(proposals.map((proposal) => proposal.intent.delegated).toSet(),
         containsAll([true, false]));
+    expect(
+      () => const WorldAutoPlanner().executeApproved(
+        state: state,
+        transactionId: 'conflicting-plans',
+        proposals: proposals,
+        approvedPlanIds: proposals.map((proposal) => proposal.id).toSet(),
+      ),
+      throwsA(isA<StateError>()),
+    );
   });
 
   test('active construction reserves local workforce and creates market demand', () {
