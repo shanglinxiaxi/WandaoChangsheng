@@ -761,22 +761,10 @@ class WorldTransactionEngine {
               if (route == null || route.distance <= 0) {
                 throw StateError('当前地图没有连接这两个地区的可用道路');
               }
-              final routeDefense = working.buildings.where((building) =>
-                  route.regionIds.contains(building.regionId) &&
-                  (building.type == SocietyBuildingType.wall ||
-                      building.type == SocietyBuildingType.fortress ||
-                      building.type == SocietyBuildingType.castle ||
-                      building.type == SocietyBuildingType.city))
-                  .fold<int>(0, (sum, building) =>
-                      sum + building.level *
-                          (building.type == SocietyBuildingType.wall ? 3 :
-                              building.type == SocietyBuildingType.fortress ? 6 :
-                            building.type == SocietyBuildingType.castle ? 8 : 12) *
-                          building.condition ~/ 100);
-              scheduledTask = task.copyWith(
+                            scheduledTask = task.copyWith(
                 routeCost: route.travelCost,
                 routeToll: route.toll,
-                routeDanger: (route.danger - routeDefense).clamp(0, 100).toInt(),
+                routeDanger: _routeDanger(working, route),
                 travelDays: ((route.travelCost + 1) ~/ 2).clamp(1, 999).toInt(),
               );
             }
@@ -1152,19 +1140,7 @@ class WorldTransactionEngine {
               summaries.add('${task.id}:道路中断或目的地区不可达，任务延期');
               continue;
             }
-            final routeDefense = working.buildings.where((building) =>
-                route.regionIds.contains(building.regionId) &&
-                (building.type == SocietyBuildingType.wall ||
-                    building.type == SocietyBuildingType.fortress ||
-                    building.type == SocietyBuildingType.castle ||
-                    building.type == SocietyBuildingType.city))
-                .fold<int>(0, (sum, building) =>
-                    sum + building.level *
-                        (building.type == SocietyBuildingType.wall ? 3 :
-                            building.type == SocietyBuildingType.fortress ? 6 :
-                        building.type == SocietyBuildingType.castle ? 8 : 12) *
-                        building.condition ~/ 100);
-            final requiredTravelDays = ((route.travelCost + 1) ~/ 2)
+                        final requiredTravelDays = ((route.travelCost + 1) ~/ 2)
                 .clamp(1, 999).toInt();
             final previousRequiredDays = task.routeCost <= 0
                 ? 0
@@ -1298,6 +1274,32 @@ class WorldTransactionEngine {
       schemaVersion: state.schemaVersion,
       map: state.map,
     );
+  }
+
+  int _routeDanger(IntegratedWorldState state, WorldRouteQuote route) {
+    final routeRegions = route.regionIds.toSet();
+    final fortification = state.buildings.where((building) =>
+        routeRegions.contains(building.regionId) &&
+        (building.type == SocietyBuildingType.wall ||
+            building.type == SocietyBuildingType.fortress ||
+            building.type == SocietyBuildingType.castle ||
+            building.type == SocietyBuildingType.city))
+        .fold<int>(0, (sum, building) {
+          final protection = building.type == SocietyBuildingType.wall
+              ? 3
+              : building.type == SocietyBuildingType.fortress
+                  ? 6
+                  : building.type == SocietyBuildingType.castle
+                      ? 8
+                      : 12;
+          return sum + building.level * protection * building.condition ~/ 100;
+        });
+    final strategicPressure = route.regionIds.fold<int>(0, (sum, regionId) {
+      final value = state.map.nodeForRegion(regionId)?.strategicValue ?? 0;
+      return sum + (value >= 85 ? 5 : value >= 65 ? 2 : 0);
+    });
+    return (route.danger + strategicPressure - fortification)
+        .clamp(0, 100).toInt();
   }
 
   bool _trainingFacilitySupports(SocietyBuildingType building, SocietySkill skill) {
