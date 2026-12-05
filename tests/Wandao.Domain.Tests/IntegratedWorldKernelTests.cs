@@ -41,9 +41,28 @@ public sealed class IntegratedWorldKernelTests
         ];
     }
 
+    private sealed class SequentialTaskTestPhase(bool fail = false)
+        : IWorldSequentialTickPhase<IntegratedWorldState>
+    {
+        public string PhaseId => "tasks";
+        public int Order => 7;
+        public IReadOnlyList<string> DependsOn => ["cultivation"];
+        public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
+            ExecuteWithEvents(candidate, context).State;
+        public (IntegratedWorldState State, IReadOnlyList<WorldEvent> Events) ExecuteWithEvents(
+            IntegratedWorldState candidate, WorldTickContext context)
+        {
+            if (fail) throw new InvalidOperationException("阶段模拟失败");
+            return (candidate, []);
+        }
+        public IReadOnlyList<WorldEvent> Events(WorldTickContext context) => [];
+    }
+
     private static IReadOnlyList<IWorldTickPhase<IntegratedWorldState>> AllPhases(string? failing = null) =>
         IntegratedWorldKernel.RequiredTickPhaseIds
-            .Select((id, index) => (IWorldTickPhase<IntegratedWorldState>)new TickPhase(id, index, id == failing))
+            .Select((id, index) => (IWorldTickPhase<IntegratedWorldState>)(id == "tasks"
+                ? new SequentialTaskTestPhase(id == failing)
+                : new TickPhase(id, index, id == failing)))
             .ToArray();
 
     private sealed class SnapshotPatchPhase(
