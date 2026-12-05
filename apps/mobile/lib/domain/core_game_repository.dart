@@ -458,7 +458,7 @@ class CoreGameRepository {
           'world_id': worldId,
           'action_id': tickId,
           'actor_id': 'society-engine',
-          'resource': 'society:' + resource,
+          'resource': 'society:$resource',
           'delta': delta,
           'day': valleyResult.state.day,
           'created_at': now,
@@ -474,17 +474,17 @@ class CoreGameRepository {
       for (final id in {...beforeHouseholds.keys, ...afterHouseholds.keys}) {
         final before = beforeHouseholds[id];
         final after = afterHouseholds[id];
-        await recordSocietyDelta('household:' + id + ':grain',
+        await recordSocietyDelta('household:$id:grain',
             (after?.grain ?? 0) - (before?.grain ?? 0));
-        await recordSocietyDelta('household:' + id + ':population',
+        await recordSocietyDelta('household:$id:population',
             (after?.population ?? 0) - (before?.population ?? 0));
-        await recordSocietyDelta('household:' + id + ':farmland',
+        await recordSocietyDelta('household:$id:farmland',
             (after?.farmland ?? 0) - (before?.farmland ?? 0));
-        await recordSocietyDelta('household:' + id + ':children',
+        await recordSocietyDelta('household:$id:children',
             (after?.childCount ?? 0) - (before?.childCount ?? 0));
-        await recordSocietyDelta('household:' + id + ':adults',
+        await recordSocietyDelta('household:$id:adults',
             (after?.adultCount ?? 0) - (before?.adultCount ?? 0));
-        await recordSocietyDelta('household:' + id + ':elders',
+        await recordSocietyDelta('household:$id:elders',
             (after?.elderCount ?? 0) - (before?.elderCount ?? 0));
       }
 
@@ -497,17 +497,17 @@ class CoreGameRepository {
       for (final id in {...beforeRegions.keys, ...afterRegions.keys}) {
         final before = beforeRegions[id];
         final after = afterRegions[id];
-        await recordSocietyDelta('region:' + id + ':warehouse',
+        await recordSocietyDelta('region:$id:warehouse',
             (after?.warehouse ?? 0) - (before?.warehouse ?? 0));
-        await recordSocietyDelta('region:' + id + ':field-grain',
+        await recordSocietyDelta('region:$id:field-grain',
             (after?.fieldGrain ?? 0) - (before?.fieldGrain ?? 0));
-        await recordSocietyDelta('region:' + id + ':market',
+        await recordSocietyDelta('region:$id:market',
             (after?.market ?? 0) - (before?.market ?? 0));
-        await recordSocietyDelta('region:' + id + ':treasury',
+        await recordSocietyDelta('region:$id:treasury',
             (after?.treasury ?? 0) - (before?.treasury ?? 0));
-        await recordSocietyDelta('region:' + id + ':price',
+        await recordSocietyDelta('region:$id:price',
             (after?.price ?? 0) - (before?.price ?? 0));
-        await recordSocietyDelta('region:' + id + ':order',
+        await recordSocietyDelta('region:$id:order',
             (after?.order ?? 0) - (before?.order ?? 0));
       }
 
@@ -520,13 +520,13 @@ class CoreGameRepository {
       for (final id in {...beforePeople.keys, ...afterPeople.keys}) {
         final before = beforePeople[id];
         final after = afterPeople[id];
-        await recordSocietyDelta('person:' + id + ':energy',
+        await recordSocietyDelta('person:$id:energy',
             (after?.energy ?? 0) - (before?.energy ?? 0));
-        await recordSocietyDelta('person:' + id + ':experience',
+        await recordSocietyDelta('person:$id:experience',
             (after?.experience ?? 0) - (before?.experience ?? 0));
-        await recordSocietyDelta('person:' + id + ':workload',
+        await recordSocietyDelta('person:$id:workload',
             (after?.workload ?? 0) - (before?.workload ?? 0));
-        await recordSocietyDelta('person:' + id + ':skill',
+        await recordSocietyDelta('person:$id:skill',
             (after?.skill ?? 0) - (before?.skill ?? 0));
       }
 
