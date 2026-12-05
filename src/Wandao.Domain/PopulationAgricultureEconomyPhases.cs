@@ -4,13 +4,17 @@ namespace Wandao.Domain;
 /// Deterministic daily population and household-cohort settlement.
 /// Reads only the supplied candidate snapshot and returns a new candidate.
 /// </summary>
-public sealed class PopulationDailyPhase : IWorldTickPhase<IntegratedWorldState>
+public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldState>
 {
     public string PhaseId => "population";
     public int Order => 1;
     public IReadOnlyList<string> DependsOn => ["environment"];
 
-    public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context)
+    public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
+        Propose(candidate, context).Apply(candidate);
+
+    public IWorldTickProposal<IntegratedWorldState> Propose(
+        IntegratedWorldState candidate, WorldTickContext context)
     {
         var households = new List<Household>(candidate.Society.Households.Count);
         foreach (var home in candidate.Society.Households.OrderBy(x => x.Id, StringComparer.Ordinal))
@@ -36,7 +40,7 @@ public sealed class PopulationDailyPhase : IWorldTickPhase<IntegratedWorldState>
             {
                 var deaths = Math.Clamp((shortage + 2) / 3, 0, population);
                 population -= deaths;
-                var removed = DistributeDeaths(deaths, children, adults, elders);
+                var removed = DistributeDeathsProportionally(deaths, children, adults, elders);
                 children = removed.Children;
                 adults = removed.Adults;
                 elders = removed.Elders;
@@ -62,10 +66,11 @@ public sealed class PopulationDailyPhase : IWorldTickPhase<IntegratedWorldState>
             });
         }
 
-        return candidate with
+        var proposedHouseholds = households.AsReadOnly();
+        return new WorldTickProposal<IntegratedWorldState>(current => current with
         {
-            Society = candidate.Society with { Households = households.AsReadOnly() }
-        };
+            Society = current.Society with { Households = proposedHouseholds }
+        });
     }
 
     public IReadOnlyList<WorldEvent> Events(WorldTickContext context) =>
@@ -74,18 +79,25 @@ public sealed class PopulationDailyPhase : IWorldTickPhase<IntegratedWorldState>
             "population_settled", "population", "家庭口粮、年龄结构、出生与饥荒死亡结算完成")
     ];
 
-    private static (int Children, int Adults, int Elders) DistributeDeaths(
+    private static (int Children, int Adults, int Elders) DistributeDeathsProportionally(
         int deaths, int children, int adults, int elders)
     {
-        var remaining = deaths;
-        var removedChildren = Math.Min(children, remaining);
-        remaining -= removedChildren;
-        var removedAdults = Math.Min(adults, remaining);
-        remaining -= removedAdults;
-        var removedElders = Math.Min(elders, remaining);
-        remaining -= removedElders;
+        var counts = new[] { children, adults, elders };
+        var total = checked(children + adults + elders);
+        if (deaths <= 0 || total <= 0) return (children, adults, elders);
+        if (deaths > total) throw new InvalidOperationException("人口死亡数量超过现有人口");
+
+        var removed = counts.Select(count => deaths * count / total).ToArray();
+        var remaining = deaths - removed.Sum();
+        for (var index = 0; index < counts.Length && remaining > 0; index++)
+        {
+            var available = counts[index] - removed[index];
+            var extra = Math.Min(available, remaining);
+            removed[index] += extra;
+            remaining -= extra;
+        }
         if (remaining != 0) throw new InvalidOperationException("年龄组死亡分配不守恒");
-        return (children - removedChildren, adults - removedAdults, elders - removedElders);
+        return (children - removed[0], adults - removed[1], elders - removed[2]);
     }
 }
 
@@ -93,16 +105,21 @@ public sealed class PopulationDailyPhase : IWorldTickPhase<IntegratedWorldState>
 /// Seasonal agricultural production from registered household farmland.
 /// The deterministic weather function matches the legacy valley simulation.
 /// </summary>
-public sealed class AgricultureDailyPhase : IWorldTickPhase<IntegratedWorldState>
+public sealed class AgricultureDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldState>
 {
     public string PhaseId => "agriculture";
     public int Order => 2;
     public IReadOnlyList<string> DependsOn => ["population"];
 
-    public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context)
+    public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
+        Propose(candidate, context).Apply(candidate);
+
+    public IWorldTickProposal<IntegratedWorldState> Propose(
+        IntegratedWorldState candidate, WorldTickContext context)
     {
         var day = context.Day.Value;
-        if (day % 90 != 0) return candidate;
+        if (day % 90 != 0)
+            return new WorldTickProposal<IntegratedWorldState>(current => current);
 
         var weatherRoll = (candidate.Society.WeatherSeed + day * 17) % 20;
         var weatherFactor = weatherRoll < 2 ? 1 : weatherRoll < 5 ? 2 : weatherRoll < 10 ? 4 : 5;
@@ -125,7 +142,11 @@ public sealed class AgricultureDailyPhase : IWorldTickPhase<IntegratedWorldState
             };
         }).ToArray();
 
-        return candidate with { Society = candidate.Society with { Households = households } };
+        var proposedHouseholds = households;
+        return new WorldTickProposal<IntegratedWorldState>(current => current with
+        {
+            Society = current.Society with { Households = proposedHouseholds }
+        });
     }
 
     public IReadOnlyList<WorldEvent> Events(WorldTickContext context) =>
@@ -139,13 +160,17 @@ public sealed class AgricultureDailyPhase : IWorldTickPhase<IntegratedWorldState
 /// Regional grain spoilage and supply/demand price convergence.
 /// Cash, credit, rent, payroll and fiscal ledgers remain a separate migration slice.
 /// </summary>
-public sealed class EconomyDailyPhase : IWorldTickPhase<IntegratedWorldState>
+public sealed class EconomyDailyPhase : IWorldSnapshotTickPhase<IntegratedWorldState>
 {
     public string PhaseId => "economy";
     public int Order => 3;
     public IReadOnlyList<string> DependsOn => ["agriculture"];
 
-    public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context)
+    public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
+        Propose(candidate, context).Apply(candidate);
+
+    public IWorldTickProposal<IntegratedWorldState> Propose(
+        IntegratedWorldState candidate, WorldTickContext context)
     {
         var day = context.Day.Value;
         var weatherRoll = (candidate.Society.WeatherSeed + day * 17) % 20;
@@ -169,7 +194,11 @@ public sealed class EconomyDailyPhase : IWorldTickPhase<IntegratedWorldState>
             };
         }).ToArray();
 
-        return candidate with { Society = candidate.Society with { Regions = regions } };
+        var proposedRegions = regions;
+        return new WorldTickProposal<IntegratedWorldState>(current => current with
+        {
+            Society = current.Society with { Regions = proposedRegions }
+        });
     }
 
     public IReadOnlyList<WorldEvent> Events(WorldTickContext context) =>
