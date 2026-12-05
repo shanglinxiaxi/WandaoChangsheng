@@ -601,12 +601,15 @@ void main() {
         intents: const [],
         advanceDay: true,
       ).state;
-      return engine.execute(
+      expect(dayOne.society.tasks.single.travelDays, 1);
+      final dayTwo = engine.execute(
         initial: dayOne,
         transactionId: '$id-day-two',
         intents: const [],
         advanceDay: true,
-      ).state.society.regions.firstWhere((region) => region.id == 'harbor').market;
+      ).state;
+      expect(dayTwo.society.completedTaskIds, contains('transport-$id'));
+      return dayTwo.society.regions.firstWhere((region) => region.id == 'harbor').market;
     }
     final exposed = deliveredAfterArrival(make(const []), 'exposed-route');
     final fortified = deliveredAfterArrival(make(const [
