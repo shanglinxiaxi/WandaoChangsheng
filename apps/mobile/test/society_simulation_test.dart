@@ -689,7 +689,7 @@ void main() {
         SocietyRegion(id: 'river', name: '河谷'),
         SocietyRegion(id: 'harbor', name: '东港'),
       ],
-      people: [SocietyPerson(id: 'o', name: '官吏', role: SocietyRole.official)],
+      people: [SocietyPerson(id: 'o', name: '官吏', role: SocietyRole.official, householdId: 'h')],
       tasks: [
         SocietyTask(id: 'move', action: SocietyAction.migrate, actorIds: ['o'],
           regionId: 'river', householdId: 'h', targetRegionId: 'harbor', routeCost: 1),
