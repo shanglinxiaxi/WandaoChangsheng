@@ -16,7 +16,7 @@ public sealed record LandParcel(
     int Irrigation = 0, string? ReservedByProjectId = null);
 
 public sealed record ResourceStock(string RegionId, IReadOnlyDictionary<string, int> Items);
-public sealed record HealthRecord(string HouseholdId, int DiseaseBurden = 10, int Sanitation = 50, int Nutrition = 60, int LastOutbreakDay = 0);
+public sealed record HealthRecord(string HouseholdId, int DiseaseBurden = 10, int Sanitation = 50, int Nutrition = 60, int LastOutbreakDay = 0, int LastUpdatedDay = 0);
 public sealed record Contractor(string Id, string RegionId, string Name, IReadOnlyDictionary<string, int> Skills, int AvailableLabor, int Reputation = 50, bool Active = true, string? AccountId = null);
 public sealed record WorldEventRecord(string Id, int Day, string Type, string Summary, string? SubjectId = null);
 
@@ -24,7 +24,7 @@ public sealed record Person(
     string Id, string Name, SocietyRole Role, string RegionId = "river",
     string? HouseholdId = null, int Skill = 1, int Energy = 10, int Experience = 0,
     int Level = 1, bool Active = true, int Workload = 0,
-    IReadOnlyDictionary<SocietySkill, int>? Skills = null)
+    IReadOnlyDictionary<SocietySkill, int>? Skills = null, string? EconomicAccountId = null)
 {
     public int SkillRank(SocietySkill skill) => Skills?.GetValueOrDefault(skill) ?? 0;
     public Person AllocateSkills(IReadOnlyDictionary<SocietySkill, int> allocation)
@@ -41,7 +41,8 @@ public sealed record Household(
     int Farmland = 2, int TaxRate = 10, int LastHarvestDay = 0,
     int LastTaxDay = 0, string OwnerId = "household", int AgeYears = 30,
     int ChildCount = 0, int AdultCount = 0, int ElderCount = 0,
-    int LandQuality = 50, int CultivatedArea = 2, bool HasLandRight = true);
+    int LandQuality = 50, int CultivatedArea = 2, bool HasLandRight = true,
+    string? EconomicAccountId = null, string? ParentHouseholdId = null);
 
 public sealed record Region(
     string Id, string Name, int Warehouse = 100, int Capacity = 200,
@@ -56,7 +57,10 @@ public sealed record SocietyTask(
     string RegionId, string? HouseholdId = null, string? TargetRegionId = null,
     int Amount = 1, int Priority = 0, IReadOnlyList<string>? DependsOn = null,
     SocietySkill? TrainingSkill = null, int RouteCost = 0, int RouteToll = 0,
-    int RouteDanger = 0, int TravelDays = 0);
+    int RouteDanger = 0, int TravelDays = 0, string? ParcelId = null,
+    string? TargetOwnerId = null, string? NewHouseholdId = null,
+    string? CommodityId = null, string? BuyerAccountId = null,
+    string? SellerAccountId = null, int UnitPrice = 0);
 
 public sealed record Building(string Id, string RegionId, BuildingType Type, int Level = 1, int Condition = 100);
 public sealed record ConstructionProject(
