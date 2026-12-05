@@ -695,10 +695,20 @@ class WorldTransactionEngine {
               if (route == null || route.distance <= 0) {
                 throw StateError('当前地图没有连接这两个地区的可用道路');
               }
+              final routeDefense = working.buildings.where((building) =>
+                  (building.regionId == task.regionId || building.regionId == targetId) &&
+                  (building.type == SocietyBuildingType.wall ||
+                      building.type == SocietyBuildingType.fortress ||
+                      building.type == SocietyBuildingType.castle))
+                  .fold<int>(0, (sum, building) =>
+                      sum + building.level *
+                          (building.type == SocietyBuildingType.wall ? 3 :
+                              building.type == SocietyBuildingType.fortress ? 6 : 8) *
+                          building.condition ~/ 100);
               scheduledTask = task.copyWith(
                 routeCost: route.travelCost,
                 routeToll: route.toll,
-                routeDanger: route.danger.clamp(0, 100).toInt(),
+                routeDanger: (route.danger - routeDefense).clamp(0, 100).toInt(),
               );
             }
           }
