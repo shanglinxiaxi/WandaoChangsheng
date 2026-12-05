@@ -694,7 +694,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
             ...world.map.routes.map((route) {
               final from = world.map.nodeForRegion(route.fromRegionId)?.name ?? route.fromRegionId;
               final to = world.map.nodeForRegion(route.toRegionId)?.name ?? route.toRegionId;
-              return Text('$from — $to · 距离 ${route.distance} · 通行成本 ${route.travelCost} · 危险度 ${route.danger}');
+              return Text('$from — $to · 距离 ${route.distance} · 通行成本 ${route.travelCost} · 危险度 ${route.danger} · ${route.enabled ? '通行' : '中断'}');
             }),
             const Divider(),
             const Text('地区劳动力', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -1044,11 +1044,13 @@ class _WorldMapPainter extends CustomPainter {
       final start = point(from);
       final end = point(to);
       final roadPaint = Paint()
-        ..color = route.danger >= 25
-            ? Colors.deepOrangeAccent.withValues(alpha: 0.75)
-            : route.roadLevel >= 2
-                ? Colors.lightBlueAccent.withValues(alpha: 0.85)
-                : Colors.white54
+        ..color = !route.enabled
+            ? Colors.grey.withValues(alpha: 0.35)
+            : route.danger >= 25
+                ? Colors.deepOrangeAccent.withValues(alpha: 0.75)
+                : route.roadLevel >= 2
+                    ? Colors.lightBlueAccent.withValues(alpha: 0.85)
+                    : Colors.white54
         ..strokeWidth = 1.5 + route.roadLevel
         ..style = PaintingStyle.stroke;
       canvas.drawLine(start, end, roadPaint);
