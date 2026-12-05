@@ -33,8 +33,8 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
   Future<void> _load() async {
     try {
       final state = await _repository.loadValleyWorldState();
-      final ledger = result.ledger;
-      final events = result.events;
+      final ledger = await _repository.loadValleyLedger();
+      final events = await _repository.loadValleyEvents();
       SocietyWorldState society;
       try {
         society = await _repository.loadSocietyWorldState();
