@@ -113,7 +113,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     final task = const SocietyTaskPlanner().assign(state: state, taskId: 'task-${state.day}-${action.name}-${state.tasks.length}', action: action, regionId: 'river', crew: {role: 1}, householdId: householdId, targetRegionId: targetRegionId, amount: amount);
     if (task == null) { setState(() => _societyMessage = '没有符合岗位、精力要求的可用人物'); return; }
     final queued = SocietyTask(id: task.id, action: task.action, actorIds: task.actorIds, regionId: task.regionId, householdId: task.householdId, targetRegionId: task.targetRegionId, amount: task.amount, priority: priority, dependsOn: dependsOn);
-    final updated = SocietyWorldState(day: state.day, people: state.people, households: state.households, regions: state.regions, tasks: [...state.tasks, queued], weatherSeed: state.weatherSeed, taxCost: state.taxCost, version: state.version);
+    final updated = SocietyWorldState(day: state.day, people: state.people, households: state.households, regions: state.regions, tasks: [...state.tasks, queued], completedTaskIds: state.completedTaskIds, weatherSeed: state.weatherSeed, taxCost: state.taxCost, version: state.version);
     try { await _repository.saveSocietyWorldState(updated); } catch (_) {}
     if (mounted) setState(() { _society = updated; _societyMessage = '已排入任务：${queued.id}'; });
   }
