@@ -400,5 +400,10 @@ public sealed class WorldTransactionEngine
             if (!regions.Contains(task.RegionId) || task.Amount < 0 ||
                 task.ActorIds.Distinct(StringComparer.Ordinal).Count() != task.ActorIds.Count)
                 throw new InvalidOperationException($"社会任务数据无效：{task.Id}");
+        ids.Clear();
+        foreach (var item in state.EventItems)
+            if (string.IsNullOrWhiteSpace(item.Id) || !ids.Add(item.Id) ||
+                string.IsNullOrWhiteSpace(item.Type) || item.Day < 1 || item.Day > state.Society.Day)
+                throw new InvalidOperationException($"世界事件数据无效：{item.Id}");
     }
 }
