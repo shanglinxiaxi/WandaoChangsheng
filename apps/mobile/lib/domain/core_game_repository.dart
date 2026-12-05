@@ -388,7 +388,7 @@ class CoreGameRepository {
         action: action,
         actorId: actorId,
       );
-      society = coupler.applyValleyToSociety(society, actionResult.state);
+      society = coupler.applyValleyToSociety(society, actionResult.state, action: action);
       final societyResult = socialEngine.settleDay(society);
       final coupledValleyState = coupler.projectSocietyToValley(
         actionResult.state,
