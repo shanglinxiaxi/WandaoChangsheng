@@ -245,9 +245,9 @@ class SocietySimulationEngine {
           final gross=home.farmland*home.taxRate~/10;
           final cost=state.taxCost+gross~/5;
           final net=gross>cost?gross-cost:0;
-          if(gross<=0||home.grain<gross||region.capacity-region.warehouse<net){note='税册、纳税能力或仓容不足';break;}
+          if(gross<=0||home.grain<gross||region.capacity-region.warehouse<net||region.treasury<cost){note='税册、纳税能力或仓容不足';break;}
           homes[home.id]=home.copyWith(grain:home.grain-gross);
-          regions[region.id]=region.copyWith(warehouse:region.warehouse+net,treasury:region.treasury+cost);
+          regions[region.id]=region.copyWith(warehouse:region.warehouse+net,treasury:region.treasury-cost);
           note='核征 '+gross.toString()+' 石，执行成本 '+cost.toString()+'，净入仓 '+net.toString();ok=true;break;
         case SocietyAction.relief:
           if(!roles.contains(SocietyRole.official)||home==null){note='赈济需官吏与家庭';break;}
