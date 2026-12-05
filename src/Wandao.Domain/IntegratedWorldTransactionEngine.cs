@@ -13,7 +13,7 @@ public enum DomainWorldIntentType { StartConstruction, AdvanceConstruction, Comm
 public sealed record LandParcel(
     string Id, string RegionId, int Area, int Quality, string OwnerId,
     LandUse Use = LandUse.Farmland, LandTitle Title = LandTitle.Private,
-    int Irrigation = 0, string? ReservedByProjectId = null);
+    int Irrigation = 0, string? ReservedByProjectId = null, long MarketValue = 0);
 
 public sealed record ResourceStock(string RegionId, IReadOnlyDictionary<string, int> Items);
 public sealed record HealthRecord(string HouseholdId, int DiseaseBurden = 10, int Sanitation = 50, int Nutrition = 60, int LastOutbreakDay = 0, int LastUpdatedDay = 0);
@@ -53,7 +53,8 @@ public sealed record Region(
     string? FiscalExpenseAccountId = null, int HousingDemand = 0,
     int HousingPrice = 100, int WageIndex = 100,
     int LaborSupply = 0, int LaborDemand = 0,
-    int MigrationInflow = 0, int MigrationOutflow = 0);
+    int MigrationInflow = 0, int MigrationOutflow = 0,
+    int LandDemand = 0, int LandPriceIndex = 100);
 
 public sealed record SocietyTask(
     string Id, SocietyAction Action, IReadOnlyList<string> ActorIds,
@@ -495,7 +496,8 @@ public sealed class WorldTransactionEngine
                 region.StorageProtection is < 0 or > 100 ||
                 region.HousingDemand < 0 || region.HousingPrice < 0 || region.WageIndex < 0 ||
                 region.LaborSupply < 0 || region.LaborDemand < 0 ||
-                region.MigrationInflow < 0 || region.MigrationOutflow < 0)
+                region.MigrationInflow < 0 || region.MigrationOutflow < 0 ||
+                region.LandDemand < 0 || region.LandPriceIndex < 0)
                 throw new InvalidOperationException($"地区库存、价格、财政或环境参数无效：{region.Id}");
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var person in state.Society.People)
@@ -623,7 +625,8 @@ public sealed class WorldTransactionEngine
         foreach (var parcel in state.LandItems)
             if (string.IsNullOrWhiteSpace(parcel.Id) || !ids.Add(parcel.Id) ||
                 !regions.Contains(parcel.RegionId) || string.IsNullOrWhiteSpace(parcel.OwnerId) ||
-                parcel.Area <= 0 || parcel.Quality is < 0 or > 100 || parcel.Irrigation is < 0 or > 100)
+                parcel.Area <= 0 || parcel.Quality is < 0 or > 100 || parcel.Irrigation is < 0 or > 100 ||
+                parcel.MarketValue < 0)
                 throw new InvalidOperationException($"地块编号、权属、面积、地力或灌溉参数无效：{parcel.Id}");
         ids.Clear();
         foreach (var building in state.BuildingItems)
