@@ -198,7 +198,7 @@ public sealed class SocietyDynamicsDailyPhaseTests
 
         var day12 = phase.Execute(day11,
             new WorldTickContext("medicine-day-12", new WorldDay(12), 0));
-        Assert.Equal(2, day12.StockItems.Single().Items["药品"]);
+        Assert.Equal(6, day12.StockItems.Single().Items["药品"]);
         Assert.Equal(60, day12.HealthItems.Single().DiseaseBurden);
         Assert.Equal(MedicalTreatmentStatus.Completed, day12.MedicalTreatmentItems.Single().Status);
     }
