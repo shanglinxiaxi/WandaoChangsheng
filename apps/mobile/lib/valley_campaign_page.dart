@@ -733,6 +733,99 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     );
   }
 
+  Future<void> _advanceSocietyDay() => _act(ValleyActionType.advanceDay);
+
+  @override
+  Widget build(BuildContext context) {
+    final state = _state;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('万道长生 · 河谷州'),
+        actions: [
+          IconButton(
+            tooltip: '刷新世界状态',
+            onPressed: _busy ? null : _load,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : state == null
+              ? Center(child: Text(_message))
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('世界概况',
+                                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                              Text(_message),
+                              const SizedBox(height: 8),
+                              _metric('世界日期', '第 ${state.day} 日'),
+                              _metric('人口', '${state.population}'),
+                              _metric('田间粮食', '${state.fieldGrain} 石'),
+                              _metric('仓储粮食', '${state.grain}/${state.granaryCapacity} 石'),
+                              _metric('财政', '${state.treasury} 两'),
+                              _metric('地区秩序', '${state.order}'),
+                              _metric('主事精力', '${state.actorEnergy}/10'),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _actionButton('收获粮食', '按季节、天气和人物能力结算田间收获', ValleyActionType.harvest),
+                      _actionButton('粮食入仓', '将田间粮食转入仓储并受容量限制', ValleyActionType.store),
+                      _actionButton('跨区运输', '消耗运输能力并影响两地供需', ValleyActionType.transport),
+                      _actionButton('市场贸易', '根据市场供需和价格结算贸易', ValleyActionType.openTrade),
+                      _actionButton('征收税粮', '根据家庭土地和税率结算财政', ValleyActionType.collectTax),
+                      _actionButton('赈济', '消耗财政与粮食改善人口生存和秩序', ValleyActionType.relief),
+                      _actionButton('休整', '恢复主事人物行动精力', ValleyActionType.rest),
+                      _actionButton('推进一日', '统一结算社会、人口、健康、市场和建筑维护', ValleyActionType.advanceDay),
+                      const SizedBox(height: 12),
+                      _buildSocietyPanel(),
+                      const SizedBox(height: 12),
+                      _buildIntegratedWorldPanel(),
+                      const SizedBox(height: 12),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('最近资源流水',
+                                  style: TextStyle(fontWeight: FontWeight.bold)),
+                              if (_ledger.isEmpty)
+                                const Text('暂无资源流水')
+                              else
+                                ..._ledger.take(8).map((entry) => Text(
+                                  '${entry['resource'] ?? '资源'} · ${entry['delta'] ?? 0}',
+                                )),
+                              const Divider(),
+                              const Text('最近世界事件',
+                                  style: TextStyle(fontWeight: FontWeight.bold)),
+                              if (_events.isEmpty)
+                                const Text('暂无世界事件')
+                              else
+                                ..._events.take(8).map((entry) => Text(
+                                  '${entry['event_type'] ?? '事件'} · ${entry['day'] ?? ''} 日',
+                                )),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+    );
+  }
+
   Widget _buildSocietyPanel() {
     final state = _society;
     if (state == null) return const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('社会模拟载入中')));
