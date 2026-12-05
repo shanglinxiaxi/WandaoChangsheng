@@ -92,6 +92,40 @@ namespace Wandao.UnityRuntime
                 GUILayout.EndVertical();
             }
 
+            var founder = state.Society.People.FirstOrDefault(person => person.Id == "person-founder-001");
+            var activeJourney = state.WorldTravelItems.FirstOrDefault(item =>
+                item.Status == WorldTravelStatus.Traveling || item.Status == WorldTravelStatus.Interrupted);
+            if (founder != null && activeJourney == null && founder.RegionId == "river")
+            {
+                if (GUILayout.Button("启程前往青岭州", _button, GUILayout.Height(44)))
+                {
+                    var id = Guid.NewGuid().ToString("N");
+                    var result = host.StartTravel("unity-travel-start-" + id,
+                        "journey-" + id, new[] { founder.Id }, founder.RegionId, "ridge");
+                    _notice = result.Committed ? "已经启程，旅途进度将随世界日推进" :
+                        "出发失败：" + result.RejectionReason;
+                }
+            }
+            else if (activeJourney != null)
+            {
+                if (activeJourney.Status == WorldTravelStatus.Traveling &&
+                    GUILayout.Button("中断当前旅行", _button, GUILayout.Height(44)))
+                {
+                    var result = host.InterruptTravel("unity-travel-interrupt-" + Guid.NewGuid().ToString("N"),
+                        activeJourney.Id, "玩家主动中断");
+                    _notice = result.Committed ? "旅行已中断，位置与剩余路程已保留" :
+                        "中断失败：" + result.RejectionReason;
+                }
+                else if (activeJourney.Status == WorldTravelStatus.Interrupted &&
+                    GUILayout.Button("恢复当前旅行", _button, GUILayout.Height(44)))
+                {
+                    var result = host.ResumeTravel("unity-travel-resume-" + Guid.NewGuid().ToString("N"),
+                        activeJourney.Id);
+                    _notice = result.Committed ? "旅行已从中断位置恢复" :
+                        "恢复失败：" + result.RejectionReason;
+                }
+            }
+
             GUILayout.Label("地区", _heading);
             foreach (var region in state.Society.Regions)
                 GUILayout.Label(region.Name + "  ·  粮仓 " + region.Warehouse +
@@ -131,7 +165,7 @@ namespace Wandao.UnityRuntime
             };
             _button = new GUIStyle(GUI.skin.button)
             {
-                fontSize = Mathf.Clamp(Screen.width /  forty, 15, 20),
+                fontSize = Mathf.Clamp(Screen.width / 40, 15, 20),
                 wordWrap = true
             };
         }
