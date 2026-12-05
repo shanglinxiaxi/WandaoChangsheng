@@ -1,7 +1,7 @@
 {
   "name": "Wandao.Unity.Runtime",
   "rootNamespace": "Wandao.UnityRuntime",
-  "references": [],
+  "references": [ "Wandao.Unity.Persistence" ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
