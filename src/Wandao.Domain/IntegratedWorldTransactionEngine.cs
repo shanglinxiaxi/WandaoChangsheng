@@ -435,7 +435,8 @@ public sealed class WorldTransactionEngine
         foreach (var account in state.EconomicAccountItems)
             if (string.IsNullOrWhiteSpace(account.Id) || !ids.Add(account.Id) ||
                 string.IsNullOrWhiteSpace(account.OwnerId) || string.IsNullOrWhiteSpace(account.CurrencyCode) ||
-                account.CreditLimit < 0 || !Enum.IsDefined(account.Kind))
+                account.CreditLimit < 0 || account.Balance < -account.CreditLimit ||
+                !Enum.IsDefined(account.Kind))
                 throw new InvalidOperationException($"经济账户数据无效：{account.Id}");
         ids.Clear();
         foreach (var entry in state.EconomicLedgerItems)
@@ -444,6 +445,9 @@ public sealed class WorldTransactionEngine
                 !state.EconomicAccountItems.Any(x => x.Id == entry.DebitAccountId) ||
                 !state.EconomicAccountItems.Any(x => x.Id == entry.CreditAccountId) ||
                 entry.DebitAccountId == entry.CreditAccountId ||
+                !StringComparer.Ordinal.Equals(
+                    state.EconomicAccountItems.Single(x => x.Id == entry.DebitAccountId).CurrencyCode,
+                    state.EconomicAccountItems.Single(x => x.Id == entry.CreditAccountId).CurrencyCode) ||
                 string.IsNullOrWhiteSpace(entry.EntryType) || string.IsNullOrWhiteSpace(entry.ReferenceId))
                 throw new InvalidOperationException($"经济账目数据无效：{entry.Id}");
         var inventoryKeys = new HashSet<string>(StringComparer.Ordinal);
