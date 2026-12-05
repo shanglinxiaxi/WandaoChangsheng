@@ -430,6 +430,9 @@ public sealed class WorldTransactionEngine
                 !regions.Contains(home.RegionId) || home.Population < 0 || home.Grain < 0 ||
                 home.Farmland < 0 || home.CultivatedArea < 0 || home.TaxRate is < 0 or > 100 ||
                 home.AgeYears < 0 || home.LastHarvestDay < 0 || home.LastTaxDay < 0 ||
+                home.ParentHouseholdId == home.Id ||
+                home.ParentHouseholdId is not null &&
+                    !state.Society.Households.Any(parent => parent.Id == home.ParentHouseholdId) ||
                 home.LandQuality is < 0 or > 100 ||
                 home.ChildCount < 0 || home.AdultCount < 0 || home.ElderCount < 0 ||
                 home.ChildCount + home.AdultCount + home.ElderCount > home.Population)
@@ -641,6 +644,11 @@ public sealed class WorldTransactionEngine
                 assignment.ActorIds.Distinct(StringComparer.Ordinal).Count() != assignment.ActorIds.Count ||
                 assignment.ActorIds.Any(actorId => !state.Society.People.Any(person => person.Id == actorId)) ||
                 assignment.RemainingTravelDays < 0 || assignment.AttemptCount < 0 ||
+                assignment.Status == TaskAssignmentStatus.InProgress && assignment.RemainingTravelDays == 0 ||
+                assignment.Status == TaskAssignmentStatus.Completed &&
+                    !state.Society.CompletedTaskIds.Contains(assignment.TaskId, StringComparer.Ordinal) ||
+                assignment.Status is TaskAssignmentStatus.Assigned or TaskAssignmentStatus.InProgress or TaskAssignmentStatus.Deferred &&
+                    state.Society.CompletedTaskIds.Contains(assignment.TaskId, StringComparer.Ordinal) ||
                 !Enum.IsDefined(assignment.Status))
                 throw new InvalidOperationException($"任务分派记录无效：{assignment.TaskId}");
         var assignedActorDays = new HashSet<string>(StringComparer.Ordinal);
