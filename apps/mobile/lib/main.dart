@@ -758,39 +758,40 @@ class _BattlePageState extends State<BattlePage> {
   Future<void> _startBattle() async {
     if (_saving) return;
     setState(() => _saving = true);
-    try {
-      final attempt = _attempt + 1;
-      final result = _arena.resolve(
-        seed: 20261205 + attempt,
-        stage: _stage,
-        player: BattleSide(
-          name: _army.name,
-          units: _army.units,
-          tactic: _tactic,
-        ),
-      );
-      final quote = result.outcome == BattleOutcome.victory
-          ? _rewardLedger.recordVictory(stage: _stage, baseReward: result.reward)
-          : null;
-      final record = SavedBattleRecord(
-        id: 'battle:$_worldDay:$attempt:${result.seed}',
-        day: _worldDay,
-        result: result,
-        playerTactic: _tactic,
-      );
-      await _historyRepository.append(record);
-      final history = await _historyRepository.load();
-      if (!mounted) return;
+    final attempt = _attempt + 1;
+    final result = _arena.resolve(
+      seed: 20261205 + attempt,
+      stage: _stage,
+      player: BattleSide(
+        name: _army.name,
+        units: _army.units,
+        tactic: _tactic,
+      ),
+    );
+    final quote = result.outcome == BattleOutcome.victory
+        ? _rewardLedger.recordVictory(stage: _stage, baseReward: result.reward)
+        : null;
+    final record = SavedBattleRecord(
+      id: 'battle:$_worldDay:$attempt:${result.seed}',
+      day: _worldDay,
+      result: result,
+      playerTactic: _tactic,
+    );
+    if (mounted) {
       setState(() {
         _attempt = attempt;
         _result = result;
         _rewardQuote = quote;
-        _history = history;
       });
+    }
+    try {
+      await _historyRepository.append(record);
+      final history = await _historyRepository.load();
+      if (mounted) setState(() => _history = history);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('战斗结算或战报保存失败：$error')),
+          SnackBar(content: Text('战斗已完成，但战报未能写入本机存档：$error')),
         );
       }
     } finally {
