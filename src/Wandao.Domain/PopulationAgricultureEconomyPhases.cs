@@ -62,24 +62,9 @@ public sealed class PopulationDailyPhase : IWorldTickPhase<IntegratedWorldState>
             });
         }
 
-        var regions = candidate.Society.Regions.Select(region =>
-        {
-            var shortage = candidate.Society.Households
-                .Where(home => home.RegionId == region.Id)
-                .Sum(home => Math.Max(0, home.Population - Math.Min(home.Grain, home.Population)));
-            return shortage == 0 ? region : region with
-            {
-                Order = Math.Clamp(region.Order - (shortage + 9) / 10, 0, 100)
-            };
-        }).ToArray();
-
         return candidate with
         {
-            Society = candidate.Society with
-            {
-                Households = households.AsReadOnly(),
-                Regions = regions
-            }
+            Society = candidate.Society with { Households = households.AsReadOnly() }
         };
     }
 
@@ -178,14 +163,10 @@ public sealed class EconomyDailyPhase : IWorldTickPhase<IntegratedWorldState>
                 households.Where(home => home.RegionId == region.Id).Sum(home => home.Population));
             var target = Math.Clamp(region.BasePrice * (demand + 1) / (supply + 1),
                 1, checked(region.BasePrice * 4));
-            var priceStress = region.Price > region.BasePrice * 2 ? 2 :
-                region.Price > region.BasePrice ? 1 : 0;
-            var weatherStress = droughtOrStorm ? 1 : 0;
             return region with
             {
                 Warehouse = region.Warehouse - loss,
-                Price = (region.Price * 3 + target) / 4,
-                Order = Math.Clamp(region.Order - priceStress - weatherStress, 0, 100)
+                Price = (region.Price * 3 + target) / 4
             };
         }).ToArray();
 
