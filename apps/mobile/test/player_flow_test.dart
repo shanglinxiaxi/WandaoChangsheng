@@ -2,16 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:wandao_changsheng/domain/game_database.dart';
+import 'package:wandao_changsheng/domain/core_game_repository.dart';
 import 'package:wandao_changsheng/main.dart';
 
 void main() {
+  late GameDatabase testDatabase;
+
   setUpAll(() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   });
 
+  setUp(() {
+    testDatabase = GameDatabase(testPath: inMemoryDatabasePath);
+  });
+
   tearDown(() async {
-    await GameDatabase.instance.closeForTests();
+    await testDatabase.closeForTests();
   });
 
   testWidgets('player can explore and preserve a generated world', (tester) async {
@@ -19,7 +26,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const WandaoApp());
+    await tester.pumpWidget(WandaoApp(
+      repository: CoreGameRepository(database: testDatabase),
+    ));
     await tester.pumpAndSettle();
 
     expect(find.text('万道长生'), findsOneWidget);
