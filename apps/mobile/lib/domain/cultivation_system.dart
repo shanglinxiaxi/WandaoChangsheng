@@ -35,6 +35,9 @@ class CultivationTechnique {
     this.bonusPercent = 0,
     this.compatibility = 100,
     this.defects = const [],
+    this.source = '传承',
+    this.direction = '炼气',
+    this.principle = '循序吐纳',
   }) : assert(id != ''), assert(name != ''),
        assert(tier >= 1 && tier <= 9),
        assert(proficiency >= 0 && proficiency <= 10000),
@@ -47,6 +50,9 @@ class CultivationTechnique {
   final int bonusPercent;
   final int compatibility;
   final List<String> defects;
+  final String source;
+  final String direction;
+  final String principle;
 
   int get effectiveBonusPercent =>
       (bonusPercent + tier * 3 + proficiency ~/ 250).clamp(0, 80);
@@ -54,6 +60,7 @@ class CultivationTechnique {
   Map<String, Object?> toJson() => {
     'id': id, 'name': name, 'tier': tier, 'proficiency': proficiency,
     'bonusPercent': bonusPercent, 'compatibility': compatibility, 'defects': defects,
+    'source': source, 'direction': direction, 'principle': principle,
   };
 
   factory CultivationTechnique.fromJson(Map<String, dynamic> json) => CultivationTechnique(
@@ -62,6 +69,9 @@ class CultivationTechnique {
     bonusPercent: json['bonusPercent'] as int? ?? 0,
     compatibility: json['compatibility'] as int? ?? 100,
     defects: (json['defects'] as List? ?? const []).cast<String>(),
+    source: json['source'] as String? ?? '传承',
+    direction: json['direction'] as String? ?? '炼气',
+    principle: json['principle'] as String? ?? '循序吐纳',
   );
 
   CultivationTechnique improve({int proficiencyGain = 0, int? tier}) =>
@@ -73,6 +83,9 @@ class CultivationTechnique {
         bonusPercent: bonusPercent,
         compatibility: compatibility,
         defects: defects,
+        source: source,
+        direction: direction,
+        principle: principle,
       );
 }
 
