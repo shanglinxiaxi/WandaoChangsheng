@@ -94,6 +94,8 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     people: [
       SocietyPerson(id: 'farmer_1', name: '田户·周', role: SocietyRole.farmer, skill: 2),
       SocietyPerson(id: 'merchant_1', name: '行商·沈', role: SocietyRole.merchant, skill: 2),
+      SocietyPerson(id: 'merchant_2', name: '行商·陆', role: SocietyRole.merchant, skill: 3, regionId: 'harbor'),
+      SocietyPerson(id: 'merchant_3', name: '行商·许', role: SocietyRole.merchant, skill: 1, regionId: 'harbor'),
       SocietyPerson(id: 'carrier_1', name: '运夫·赵', role: SocietyRole.carrier),
       SocietyPerson(id: 'official_1', name: '书吏·顾', role: SocietyRole.official),
     ],
@@ -107,10 +109,10 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
     ],
   );
 
-  Future<void> _scheduleSocietyTask(SocietyAction action, SocietyRole role, {String? householdId, String? targetRegionId, int amount = 5, int priority = 0, List<String> dependsOn = const []}) async {
+  Future<void> _scheduleSocietyTask(SocietyAction action, SocietyRole role, {String? householdId, String? targetRegionId, int amount = 5, int priority = 0, String regionId = 'river', List<String> dependsOn = const []}) async {
     final state = _society;
     if (_busy || state == null) return;
-    final task = const SocietyTaskPlanner().assign(state: state, taskId: 'task-${state.day}-${action.name}-${state.tasks.length}', action: action, regionId: 'river', crew: {role: 1}, householdId: householdId, targetRegionId: targetRegionId, amount: amount);
+    final task = const SocietyTaskPlanner().assign(state: state, taskId: 'task-${state.day}-${action.name}-${state.tasks.length}', action: action, regionId: regionId, crew: {role: 1}, householdId: householdId, targetRegionId: targetRegionId, amount: amount);
     if (task == null) { setState(() => _societyMessage = '没有符合岗位、精力要求的可用人物'); return; }
     final queued = SocietyTask(id: task.id, action: task.action, actorIds: task.actorIds, regionId: task.regionId, householdId: task.householdId, targetRegionId: task.targetRegionId, amount: task.amount, priority: priority, dependsOn: dependsOn);
     final updated = SocietyWorldState(day: state.day, people: state.people, households: state.households, regions: state.regions, tasks: [...state.tasks, queued], completedTaskIds: state.completedTaskIds, weatherSeed: state.weatherSeed, taxCost: state.taxCost, version: state.version);
@@ -280,7 +282,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.harvest, SocietyRole.farmer, householdId: 'house_a', priority: 5), child: const Text('排入收获')),
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.store, SocietyRole.farmer, householdId: 'house_a', priority: 4, dependsOn: ['task-${state.day}-harvest-${state.tasks.length}']), child: const Text('排入入仓')),
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.transport, SocietyRole.carrier, targetRegionId: 'harbor', amount: 10, priority: 3), child: const Text('排入运输')),
-        OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.trade, SocietyRole.merchant, amount: 8, priority: 2), child: const Text('排入贸易')),
+        OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.trade, SocietyRole.merchant, regionId: 'harbor', amount: 8, priority: 2), child: const Text('排入贸易')),
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.assessTax, SocietyRole.official, householdId: 'house_b', priority: 1), child: const Text('排入征税')),
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.migrate, SocietyRole.official, householdId: 'house_b', targetRegionId: 'harbor', priority: 1), child: const Text('排入迁徙')),
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.splitHousehold, SocietyRole.official, householdId: 'house_a', amount: 2, priority: 2), child: const Text('家庭分化')),
