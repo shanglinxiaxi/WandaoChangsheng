@@ -153,7 +153,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 ledger = transfer.Entries.ToArray();
             }
 
-            var movedInventory = 0;
+            long movedInventory = 0;
             foreach (var item in (separateAccounts
                 ? inventories.Where(item => item.AccountId == source.Id && item.Quantity > 0).ToArray()
                 : Array.Empty<EconomicInventory>()))
@@ -355,7 +355,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                         var contractId = $"employment:{worker.Id}:{day}";
                         if (contracts.Any(contract => contract.Id == contractId)) continue;
                         contracts.Add(new EmploymentContract(
-                            contractId, worker.Id, region.Id, region.TreasuryAccountId,
+                            contractId, worker.Id, region.Id, treasury.Id,
                             dailyWage, skill, day));
                         availablePayroll -= dailyWage;
                         profiles[worker.Id] = candidate with { Employment = EmploymentStatus.Employed };
@@ -530,7 +530,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
             var index = regionChanges[parcel.RegionId].LandPriceIndex;
             return checked((long)parcel.Area * Math.Max(1, parcel.Quality) * index / 100);
         }, StringComparer.Ordinal);
-        var inventoryDeltas = new Dictionary<(string AccountId, string CommodityId), int>();
+        var inventoryDeltas = new Dictionary<(string AccountId, string CommodityId), long>();
         foreach (var key in snapshot.EconomicInventoryItems.Select(item => (item.AccountId, item.CommodityId))
             .Concat(inventories.Select(item => (item.AccountId, item.CommodityId))).Distinct())
         {
@@ -690,7 +690,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
 
     private static IReadOnlyList<EconomicInventory> ApplyInventoryDeltas(
         IReadOnlyList<EconomicInventory> current,
-        IReadOnlyDictionary<(string AccountId, string CommodityId), int> deltas)
+        IReadOnlyDictionary<(string AccountId, string CommodityId), long> deltas)
     {
         var items = current.ToDictionary(item => (item.AccountId, item.CommodityId), item => item.Quantity);
         foreach (var delta in deltas)
