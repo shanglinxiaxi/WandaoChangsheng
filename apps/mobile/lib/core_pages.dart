@@ -26,18 +26,54 @@ class _CharacterPageState extends State<CharacterPage> {
     } catch (e) { if (mounted) setState(() { loading = false; message = '读取失败：' + e.toString(); }); }
   }
   Future<void> _create() async {
-    final c = TextEditingController();
-    final name = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('创建修行者'), content: TextField(controller: c, maxLength: 12, decoration: const InputDecoration(labelText: '角色姓名')),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('创建'))]));
-    c.dispose();
-    if (name == null || name.isEmpty) return;
-    final p = PlayerCharacter(id: 'player-' + DateTime.now().microsecondsSinceEpoch.toString(), name: name);
+    if (busy) return;
+    setState(() => busy = true);
+    final controller = TextEditingController();
     try {
-      await repo.createCharacterIfEmpty(p);
-      if (mounted) setState(() { player = p; message = '角色已创建并保存。'; });
+      final name = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('创建修行者'),
+          content: TextField(
+            controller: controller,
+            maxLength: 12,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: '角色姓名'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                controller.text.trim(),
+              ),
+              child: const Text('创建'),
+            ),
+          ],
+        ),
+      );
+      if (name == null || name.isEmpty) return;
+      final character = PlayerCharacter(
+        id: 'player-' + DateTime.now().microsecondsSinceEpoch.toString(),
+        name: name,
+      );
+      await repo.createCharacterIfEmpty(character);
+      if (mounted) {
+        setState(() {
+          player = character;
+          message = '角色已创建并保存。';
+        });
+      }
     } catch (error) {
-      if (mounted) setState(() => message = '角色创建失败，未覆盖已有存档：$error');
+      if (mounted) {
+        setState(() => message = '角色创建失败，未覆盖已有存档：$error');
+      }
+    } finally {
+      controller.dispose();
+      if (mounted) setState(() => busy = false);
     }
   }
   Future<void> _train() async {
@@ -135,37 +171,75 @@ class _FactionPageState extends State<FactionPage> {
   }
   Future<void> _found() async {
     if (busy) return;
-    final p = player;
-    if (p == null) { setState(() => message = '请先创建人物。'); return; }
-    if (p.factionId != null) { setState(() => message = '当前人物已有势力归属。'); return; }
-    setState(() => busy = true);
-    final c = TextEditingController();
-    final name = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(title: const Text('建立势力'), content: TextField(controller: c, maxLength: 16, decoration: const InputDecoration(labelText: '势力名称')), actions: [
-      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('建立'))]));
-    c.dispose();
-    if (name == null || name.isEmpty) {
-      if (mounted) setState(() => busy = false);
+    final character = player;
+    if (character == null) {
+      setState(() => message = '请先创建人物。');
       return;
     }
-    final id = 'faction-' + DateTime.now().microsecondsSinceEpoch.toString();
-    final f = Faction(id: id, name: name, type: FactionType.sect, members: {p.id: FactionMember(characterId: p.id, rank: FactionRank.leader)});
-    final updated = p.copyWith(factionId: id);
+    if (character.factionId != null) {
+      setState(() => message = '当前人物已有势力归属。');
+      return;
+    }
+
+    setState(() => busy = true);
+    final controller = TextEditingController();
     try {
-      await repo.createFactionForCharacter(f, p);
+      final name = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('建立势力'),
+          content: TextField(
+            controller: controller,
+            maxLength: 16,
+            decoration: const InputDecoration(labelText: '势力名称'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                controller.text.trim(),
+              ),
+              child: const Text('建立'),
+            ),
+          ],
+        ),
+      );
+      if (name == null || name.isEmpty) return;
+
+      final id = 'faction-' + DateTime.now().microsecondsSinceEpoch.toString();
+      final faction = Faction(
+        id: id,
+        name: name,
+        type: FactionType.sect,
+        members: {
+          character.id: FactionMember(
+            characterId: character.id,
+            rank: FactionRank.leader,
+          ),
+        },
+      );
+      final updatedCharacter = character.copyWith(factionId: id);
+      await repo.createFactionForCharacter(faction, character);
       if (mounted) {
         setState(() {
-        faction = f;
-        player = updated;
-        message = '势力建立成功，你已成为首任领袖。';
+          this.faction = faction;
+          player = updatedCharacter;
+          message = '势力建立成功，你已成为首任领袖。';
         });
       }
     } catch (error) {
-      if (mounted) setState(() => message = '势力未建立，人物归属未改变：$error');
+      if (mounted) {
+        setState(() => message = '势力未建立，人物归属未改变：$error');
+      }
     } finally {
+      controller.dispose();
       if (mounted) setState(() => busy = false);
     }
   }
-
   @override
   Widget build(BuildContext context) {
     final f = faction;
