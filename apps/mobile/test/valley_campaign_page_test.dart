@@ -69,6 +69,7 @@ void main() {
     expect(find.textContaining('田间收获 50 石'), findsOneWidget);
     expect(find.textContaining('field_grain  +50'), findsOneWidget);
 
+    await tester.scrollUntilVisible(find.text('粮食入仓'), 250, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('粮食入仓'));
     await tester.pumpAndSettle();
     expect(repository.state.day, 3);
