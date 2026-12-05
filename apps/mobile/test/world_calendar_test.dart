@@ -16,6 +16,12 @@ void main() {
     expect(calendar.ageInYears(birthDay: 1, currentDay: 721), 2);
     expect(() => calendar.ageInYears(birthDay: 20, currentDay: 10), throwsArgumentError);
   });
+  test('a character can have a pre-era birth day and age advances with world days', () {
+    const calendar = WorldCalendar();
+    expect(calendar.ageInYears(birthDay: -6479, currentDay: 1), 18);
+    expect(calendar.ageInYears(birthDay: -6479, currentDay: 361), 19);
+  });
+
   test('realm and faction progression names are independent and customizable', () {
     const defaults = ProgressionNames();
     final custom = defaults.copyWith(
