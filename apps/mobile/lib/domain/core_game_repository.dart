@@ -491,6 +491,7 @@ class CoreGameRepository {
         contractors: integrated.contractors,
         events: integrated.events,
       );
+      final integratedBeforeSettlement = integrated;
       final integratedResult = const WorldTransactionEngine().execute(
         initial: integrated,
         transactionId: tickId,
@@ -661,6 +662,70 @@ class CoreGameRepository {
             (after?.workload ?? 0) - (before?.workload ?? 0));
         await recordSocietyDelta('person:$id:skill',
             (after?.skill ?? 0) - (before?.skill ?? 0));
+      }
+
+      final integratedLedgerAction = '$tickId:integrated';
+      final beforeIntegratedTreasury = {
+        for (final item in integratedBeforeSettlement.society.regions)
+          item.id: item.treasury,
+      };
+      final afterIntegratedTreasury = {
+        for (final item in integrated.society.regions) item.id: item.treasury,
+      };
+      for (final id in {...beforeIntegratedTreasury.keys, ...afterIntegratedTreasury.keys}) {
+        final delta = (afterIntegratedTreasury[id] ?? 0) - (beforeIntegratedTreasury[id] ?? 0);
+        if (delta != 0) {
+          await txn.insert('world_resource_ledger', {
+            'world_id': worldId,
+            'action_id': integratedLedgerAction,
+            'actor_id': 'world-transaction',
+            'resource': 'integrated:region:$id:treasury',
+            'delta': delta,
+            'day': integrated.society.day,
+            'created_at': now,
+          });
+        }
+      }
+      final beforeStocks = {
+        for (final item in integratedBeforeSettlement.stocks)
+          item.regionId: item.items,
+      };
+      final afterStocks = {
+        for (final item in integrated.stocks) item.regionId: item.items,
+      };
+      for (final regionId in {...beforeStocks.keys, ...afterStocks.keys}) {
+        final before = beforeStocks[regionId] ?? const <String, int>{};
+        final after = afterStocks[regionId] ?? const <String, int>{};
+        for (final resource in {...before.keys, ...after.keys}) {
+          final delta = (after[resource] ?? 0) - (before[resource] ?? 0);
+          if (delta != 0) {
+            await txn.insert('world_resource_ledger', {
+              'world_id': worldId,
+              'action_id': integratedLedgerAction,
+              'actor_id': 'world-transaction',
+              'resource': 'integrated:$regionId:$resource',
+              'delta': delta,
+              'day': integrated.society.day,
+              'created_at': now,
+            });
+          }
+        }
+      }
+      final priorIntegratedEvents = integratedBeforeSettlement.events
+          .map((event) => event.id).toSet();
+      for (final event in integrated.events.where(
+        (event) => !priorIntegratedEvents.contains(event.id),
+      )) {
+        await txn.insert('world_events', {
+          'id': '$worldId:${event.id}',
+          'world_id': worldId,
+          'action_id': '$integratedLedgerAction:${event.id}',
+          'actor_id': 'world-transaction',
+          'day': event.day,
+          'event_type': event.type,
+          'payload': jsonEncode(event.toJson()),
+          'created_at': now,
+        });
       }
 
       await txn.insert('world_action_receipts', {
