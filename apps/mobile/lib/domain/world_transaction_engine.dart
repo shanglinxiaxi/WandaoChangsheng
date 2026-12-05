@@ -502,9 +502,13 @@ class WorldTransactionEngine {
         }
       }
     }
+    final parcelIds = <String>{};
     for (final parcel in state.land) {
-      if (!regionIds.contains(parcel.regionId)) {
-        throw StateError('地块引用了不存在的地区：${parcel.id}');
+      if (parcel.id.trim().isEmpty || !parcelIds.add(parcel.id) ||
+          !regionIds.contains(parcel.regionId) || parcel.ownerId.trim().isEmpty ||
+          parcel.area <= 0 || parcel.quality < 0 || parcel.quality > 100 ||
+          parcel.irrigation < 0 || parcel.irrigation > 100) {
+        throw StateError('地块编号、权属、面积、地力或灌溉参数无效：${parcel.id}');
       }
     }
     for (final parcel in state.land.where((item) => item.reservedByProjectId != null)) {
@@ -514,14 +518,28 @@ class WorldTransactionEngine {
       }
     }
     final buildingIds = <String>{};
+    final buildingKeys = <String>{};
     for (final building in state.buildings) {
-      if (!regionIds.contains(building.regionId) || !buildingIds.add(building.id)) {
-        throw StateError('建筑地区引用无效或编号重复：${building.id}');
+      if (building.id.trim().isEmpty || !buildingIds.add(building.id) ||
+          !regionIds.contains(building.regionId) || building.level < 1 ||
+          building.condition < 0 || building.condition > 100) {
+        throw StateError('建筑编号、地区、等级或完好度无效：${building.id}');
+      }
+      if (!buildingKeys.add('${building.regionId}:${building.type.name}')) {
+        throw StateError('同一地区不能重复登记同类建筑：${building.regionId}/${building.type.name}');
       }
     }
+    final projectIds = <String>{};
     for (final project in state.projects) {
-      if (!regionIds.contains(project.regionId)) {
-        throw StateError('建设项目引用了不存在的地区：${project.id}');
+      if (project.id.trim().isEmpty || !projectIds.add(project.id) ||
+          buildingIds.contains(project.id) || !regionIds.contains(project.regionId) ||
+          project.progress < 0 || project.progress > 100 ||
+          project.contractTotal < 0 || project.contractPaid < 0 ||
+          project.contractPaid > project.contractTotal ||
+          project.qualityScore < 0 || project.qualityScore > 100 ||
+          project.contractorSkills.values.any((rank) => rank < 0 || rank > 100) ||
+          project.workerIds.toSet().length != project.workerIds.length) {
+        throw StateError('建设项目编号、合同、质量、进度或人员配置无效：${project.id}');
       }
       if (project.landParcelId != null &&
           !state.land.any((parcel) => parcel.id == project.landParcelId &&
@@ -536,6 +554,13 @@ class WorldTransactionEngine {
       }
       if (stock.items.values.any((amount) => amount < 0)) {
         throw StateError('地区材料库存不能为负：${stock.regionId}');
+      }
+    }
+    final eventIds = <String>{};
+    for (final event in state.events) {
+      if (event.id.trim().isEmpty || !eventIds.add(event.id) ||
+          event.day < 0 || event.type.trim().isEmpty) {
+        throw StateError('世界事件编号或日期无效：${event.id}');
       }
     }
     final healthIds = <String>{};
