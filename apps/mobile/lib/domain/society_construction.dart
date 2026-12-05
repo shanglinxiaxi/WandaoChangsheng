@@ -8,6 +8,7 @@ enum SocietyBuildingType {
   wall,
   fortress,
   castle,
+  city,
 }
 
 class SocietyBuilding {
@@ -286,6 +287,25 @@ class SocietyConstructionEngine {
           },
           prerequisites: {SocietyBuildingType.fortress, SocietyBuildingType.academy},
         );
+      case SocietyBuildingType.city:
+        return SocietyConstructionQuote(
+          type: type,
+          materialCost: {'stone': 300, 'timber': 200, 'iron': 100},
+          treasuryCost: 600,
+          minimumLabor: 60,
+          minimumLandArea: 30,
+          minimumSkills: {
+            SocietySkill.construction: 20,
+            SocietySkill.fortification: 15,
+            SocietySkill.engineering: 15,
+            SocietySkill.governance: 15,
+          },
+          prerequisites: {
+            SocietyBuildingType.fortress,
+            SocietyBuildingType.castle,
+            SocietyBuildingType.academy,
+          },
+        );
     }
   }
 
@@ -314,6 +334,10 @@ class SocietyConstructionEngine {
     if (type == SocietyBuildingType.castle &&
         (context.population < 50 || context.order < 60)) {
       throw StateError('城堡建设需要至少50人口且地区秩序不低于60');
+    }
+    if (type == SocietyBuildingType.city &&
+        (context.population < 100 || context.order < 70)) {
+      throw StateError('城池建设需要至少100人口且地区秩序不低于70');
     }
 
     if (delegated) {
@@ -511,6 +535,12 @@ class SocietyConstructionEngine {
     if (population >= 50 && order >= 60 &&
         !existing.contains(SocietyBuildingType.castle)) {
       suggestions.add(SocietyBuildingType.castle);
+    }
+    if (population >= 100 && order >= 70 &&
+        existing.contains(SocietyBuildingType.fortress) &&
+        existing.contains(SocietyBuildingType.castle) &&
+        !existing.contains(SocietyBuildingType.city)) {
+      suggestions.add(SocietyBuildingType.city);
     }
     return suggestions;
   }
