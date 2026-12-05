@@ -1109,10 +1109,7 @@ class WorldAutoPlanner {
           parcel.regionId == region.id &&
           parcel.ownerId == requesterId &&
           parcel.reservedByProjectId == null &&
-          parcel.use != WorldLandUse.constructionSite &&
-          parcel.use != WorldLandUse.defense &&
-          parcel.use != WorldLandUse.education &&
-          parcel.use != WorldLandUse.healthcare).firstOrNull;
+          parcel.use == WorldLandUse.wilderness).firstOrNull;
       if (availablePlot == null) continue;
       final workforce = labor.where((item) => item.regionId == region.id).firstOrNull;
       final contractor = allowDelegation
@@ -1163,13 +1160,22 @@ class WorldAutoPlanner {
         suggested = SocietyBuildingType.castle;
         rationale = '人口、治理和既有防御体系达到城堡建设条件';
       }
-      if (suggested == null) continue;
+      if (suggested == null || state.projects.any((project) =>
+          project.regionId == region.id && project.type == suggested)) continue;
       final quote = const SocietyConstructionEngine().quote(suggested);
       final delegated = contractor != null &&
           contractor.availableLabor >= quote.minimumLabor &&
           quote.minimumSkills.entries.every((entry) =>
               (contractor.skills[entry.key.name] ?? 0) >= entry.value);
       final selectedCrew = <SocietyPerson>[];
+      final stock = state.stocks.where((item) => item.regionId == region.id).firstOrNull;
+      final requiredTreasury = quote.treasuryCost * (delegated ? 2 : 1);
+      if (region.treasury < requiredTreasury ||
+          (!delegated && (stock == null || quote.materialCost.entries.any(
+            (entry) => (stock.items[entry.key] ?? 0) < entry.value))) ||
+          availablePlot.area < quote.minimumLabor ~/ 3) {
+        continue;
+      }
       if (!delegated) {
         final candidates = state.society.people.where((person) =>
             person.regionId == region.id && person.active && person.energy >= 2).toList()
