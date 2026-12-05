@@ -11,6 +11,7 @@ import 'sign_in_page.dart';
 import 'inventory_page.dart';
 import 'beginner_guide_page.dart';
 import 'core_pages.dart';
+import 'beginner_journey_page.dart';
 
 void main() => runApp(const WandaoApp());
 
@@ -142,6 +143,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
             const SizedBox(height: 10),
             _inventoryEntry(),
             const SizedBox(height: 10),
+            _journeyEntry(),
+            const SizedBox(height: 10),
             _characterEntry(),
             const SizedBox(height: 10),
             _factionEntry(),
@@ -258,6 +261,19 @@ class _ChroniclePageState extends State<ChroniclePage> {
         ),
       );
 
+
+  Widget _journeyEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.route_outlined, color: Color(0xFFD7BD88)),
+          title: const Text('源初篇 · 入世引导'),
+          subtitle: const Text('从创建角色开始，完成基础操作后自由探索'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const BeginnerJourneyPage()),
+          ),
+        ),
+      );
 
   Widget _characterEntry() => _panel(
         child: ListTile(
