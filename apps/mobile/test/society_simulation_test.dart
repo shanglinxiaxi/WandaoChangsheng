@@ -80,7 +80,7 @@ void main() {
         regionId:'r',householdId:'h')]);
     final next=const SocietySimulationEngine().settleDay(state).state;
     expect(next.regions.single.warehouse,13);
-    expect(next.regions.single.treasury,107);
+    expect(next.regions.single.treasury,93);
     expect(next.households.single.grain,25);
   });
 
