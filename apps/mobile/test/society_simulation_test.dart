@@ -172,6 +172,8 @@ void main() {
     expect(result.valley.state.marketGrain, region.market);
     expect(result.valley.state.treasury, region.treasury);
     expect(result.valley.state.grain, region.warehouse);
+    final ledger = await repository.loadValleyLedger();
+    expect(ledger.any((row) => row['action_id'] == 'coupled-market-tick' && row['resource'] == 'society:region:river:market' && row['delta'] == -5), isTrue);
     expect(result.valley.state.population, 10);
     expect(result.valley.state.farmland, 2);
   });
@@ -219,6 +221,8 @@ void main() {
     expect(region.order, 59);
     expect(households.firstWhere((h) => h.id == 'a').grain, 177);
     expect(households.firstWhere((h) => h.id == 'b').grain, 118);
+    final ledger = await repository.loadValleyLedger();
+    expect(ledger.any((row) => row['action_id'] == 'coupled-tax-tick' && row['resource'] == 'society:household:a:grain' && row['delta'] == -63), isTrue);
     expect(result.valley.state.grain, region.warehouse);
     expect(result.valley.state.order, region.order);
   });
@@ -269,6 +273,8 @@ void main() {
     expect((await repository.loadSocietyWorldState()).day, 1);
     expect(await db.query('world_action_receipts'), isEmpty);
     expect(await db.query('society_day_receipts'), isEmpty);
+    expect(await db.query('world_resource_ledger'), isEmpty);
+    expect(await db.query('world_events'), isEmpty);
   });
 
   test('task planner assigns required roles and balances toward available energy', () {
