@@ -238,6 +238,9 @@ class CoreGameRepository {
     List<String> consumedIds,
     Dungeon fused,
   ) async {
+    if (fused.disposition != DungeonDisposition.preserved) {
+      throw ArgumentError('融合结果必须以已保留状态写入世界档案');
+    }
     final db = await _database.database;
     final uniqueIds = consumedIds.toSet();
     if (uniqueIds.length != 2 || uniqueIds.contains(fused.id)) {
