@@ -13,6 +13,13 @@ class ProgressionNames {
   final List<String> factionGradeNames;
   final List<String> factionRankNames;
   String realm(int index) => _at(realmNames, index, '未定义境界');
+  int realmIndex(String name) {
+    final custom = realmNames.indexOf(name);
+    if (custom >= 0) return custom;
+    const defaults = ProgressionNames();
+    final legacy = defaults.realmNames.indexOf(name);
+    return legacy >= 0 ? legacy : 0;
+  }
   String realmStage(int index) => _at(realmStageNames, index, '未定义阶段');
   String factionGrade(int index) => _at(factionGradeNames, index, '未定义势力等级');
   String factionRank(int index) => _at(factionRankNames, index, '未定义职位');
