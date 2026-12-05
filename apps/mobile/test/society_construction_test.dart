@@ -39,6 +39,35 @@ void main() {
     officialAuthorization: authorization,
   );
 
+  test('building and delegated project records survive JSON round trip', () {
+    const building = SocietyBuilding(
+      id: 'academy-1',
+      regionId: 'river',
+      type: SocietyBuildingType.academy,
+      level: 2,
+      condition: 85,
+    );
+    final decodedBuilding = SocietyBuilding.fromJson(building.toJson());
+    expect(decodedBuilding.toJson(), building.toJson());
+
+    const project = SocietyConstructionProject(
+      id: 'castle-contract',
+      regionId: 'river',
+      type: SocietyBuildingType.castle,
+      progress: 45,
+      delegated: true,
+      contractorSkills: {
+        'construction': 15,
+        'fortification': 12,
+        'engineering': 10,
+        'governance': 8,
+      },
+      materialsCommitted: true,
+    );
+    final decodedProject = SocietyConstructionProject.fromJson(project.toJson());
+    expect(decodedProject.toJson(), project.toJson());
+  });
+
   test('self-build requires land, skilled labor, materials and treasury', () {
     final result = engine.start(
       projectId: 'granary-1',
