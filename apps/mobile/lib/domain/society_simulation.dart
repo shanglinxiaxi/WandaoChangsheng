@@ -225,7 +225,7 @@ class SocietyValleyCoupler {
     for (var i = 0; i < households.length; i++) {
       if (households[i].regionId == primaryRegionId) localIndices.add(i);
     }
-    if (localIndices.isEmpty && valley.population > 0) {
+    if (localIndices.isEmpty && (valley.population > 0 || valley.farmland > 0)) {
       households.add(SocietyHousehold(
         id: 'legacy-valley-household',
         regionId: primaryRegionId,
