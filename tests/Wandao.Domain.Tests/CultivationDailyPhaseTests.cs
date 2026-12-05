@@ -36,6 +36,59 @@ public sealed class CultivationDailyPhaseTests
     }
 
     [Fact]
+    public void Breakthrough_success_advances_realm_and_consumes_resources_atomically()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(10, [new Person("p1", "修士", SocietyRole.Official, "river")],
+                [], [new Region("river", "河谷")], [], []),
+            CultivationProfiles:
+            [
+                new CultivationProfile("p1", Constitution: 50, Comprehension: 50,
+                    Energy: 100, SpiritStones: 3, RealmProgress: 400,
+                    RealmStage: 3, LastPracticeDay: 10)
+            ]);
+        var kernel = new IntegratedWorldKernel(initial);
+
+        var result = kernel.AttemptBreakthrough("breakthrough-success", 0,
+            new WorldDay(10), "p1", roll: 0);
+
+        Assert.True(result.Committed, result.RejectionReason);
+        var profile = kernel.State.CultivationProfileItems.Single();
+        Assert.Equal(CultivationRealm.QiRefining, profile.Realm);
+        Assert.Equal(0, profile.RealmStage);
+        Assert.Equal(0, profile.RealmProgress);
+        Assert.Equal(60, profile.Energy);
+        Assert.Equal(0, profile.SpiritStones);
+        Assert.Single(kernel.EventLog);
+    }
+
+    [Fact]
+    public void Breakthrough_failure_reduces_progress_but_does_not_change_realm()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(10, [new Person("p1", "修士", SocietyRole.Official, "river")],
+                [], [new Region("river", "河谷")], [], []),
+            CultivationProfiles:
+            [
+                new CultivationProfile("p1", Constitution: 50, Comprehension: 50,
+                    Energy: 100, SpiritStones: 3, RealmProgress: 400,
+                    RealmStage: 3, LastPracticeDay: 10)
+            ]);
+        var kernel = new IntegratedWorldKernel(initial);
+
+        var result = kernel.AttemptBreakthrough("breakthrough-failure", 0,
+            new WorldDay(10), "p1", roll: 99);
+
+        Assert.True(result.Committed, result.RejectionReason);
+        var profile = kernel.State.CultivationProfileItems.Single();
+        Assert.Equal(CultivationRealm.Mortal, profile.Realm);
+        Assert.Equal(3, profile.RealmStage);
+        Assert.Equal(360, profile.RealmProgress);
+        Assert.Equal(60, profile.Energy);
+        Assert.Equal(0, profile.SpiritStones);
+    }
+
+    [Fact]
     public void Manual_cultivation_profiles_are_not_changed_by_daily_world_tick()
     {
         var initial = new IntegratedWorldState(
