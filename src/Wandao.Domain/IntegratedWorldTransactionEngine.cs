@@ -448,8 +448,7 @@ public sealed class WorldTransactionEngine
                         throw new InvalidOperationException($"施工人员同时被多个项目占用：{workerId}");
         }
         foreach (var parcel in state.LandItems.Where(parcel => parcel.ReservedByProjectId is not null))
-            if (!state.ProjectItems.Any(project => project.Id == parcel.ReservedByProjectId &&
-                project.Progress < 100 && !project.Defaulted))
+            if (!state.ProjectItems.Any(project => project.Id == parcel.ReservedByProjectId))
                 throw new InvalidOperationException($"地块占用引用无效：{parcel.Id}");
         foreach (var stock in state.StockItems)
             if (!regions.Contains(stock.RegionId) || stock.Items.Values.Any(x => x < 0))
