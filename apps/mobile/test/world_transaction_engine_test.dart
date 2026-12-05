@@ -960,7 +960,7 @@ void main() {
   });
 
 
-  test('delegated contract pays 30/30/20/20 milestones before quality acceptance', () {
+  test('delegated contract retains 10 percent until quality acceptance', () {
     final inspector = const SocietyPerson(
       id: 'inspector', name: '验收官', role: SocietyRole.official,
     ).allocateSkills({'engineering': 3, 'governance': 2});
