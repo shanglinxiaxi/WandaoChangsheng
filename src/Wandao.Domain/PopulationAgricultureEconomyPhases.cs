@@ -17,6 +17,8 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
         IntegratedWorldState candidate, WorldTickContext context)
     {
         var households = new List<Household>(candidate.Society.Households.Count);
+        var healthUpdates = new Dictionary<string, HealthRecord>(StringComparer.Ordinal);
+        var environment = WorldEnvironmentRules.ForDay(candidate.Society.WeatherSeed, context.Day.Value);
         foreach (var home in candidate.Society.Households.OrderBy(x => x.Id, StringComparer.Ordinal))
         {
             var eaten = Math.Min(home.Grain, home.Population);
@@ -26,7 +28,6 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
             var elders = Math.Clamp(home.ElderCount, 0, population - children);
             var adults = population - children - elders;
             var yearEnd = context.Day.Value % 360 == 0;
-
             if (yearEnd)
             {
                 var matured = children > 0 ? (int)(((long)children + 19) / 20) : 0;
@@ -38,18 +39,65 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
 
             if (shortage > 0)
             {
-                var deaths = (int)Math.Clamp(((long)shortage + 2) / 3, 0L, (long)population);
-                population -= deaths;
-                var removed = DistributeDeathsProportionally(deaths, children, adults, elders);
+                var famineDeaths = (int)Math.Clamp(((long)shortage + 2) / 3, 0L, (long)population);
+                population -= famineDeaths;
+                var removed = DistributeDeathsProportionally(famineDeaths, children, adults, elders);
                 children = removed.Children;
                 adults = removed.Adults;
                 elders = removed.Elders;
             }
-            else if ((long)home.Grain - eaten >= (long)home.Population * 3 && context.Day.Value % 90 == 0)
+            else if ((long)home.Grain - eaten >= (long)home.Population * 3 &&
+                     context.Day.Value % 90 == 0)
             {
                 var births = home.Population / 20;
                 population = checked(population + births);
                 children = checked(children + births);
+            }
+
+            var priorHealth = candidate.HealthItems.FirstOrDefault(item => item.HouseholdId == home.Id)
+                ?? new HealthRecord(home.Id);
+            var nutrition = home.Population == 0 ? 0 :
+                (int)Math.Clamp((long)Math.Max(0, home.Grain - eaten) * 100 /
+                    Math.Max(1L, (long)home.Population * 3), 0L, 100L);
+            var infirmaryCount = candidate.BuildingItems.Count(building =>
+                building.RegionId == home.RegionId && building.Type == BuildingType.Infirmary &&
+                building.Condition >= 30);
+            var medicalSkill = candidate.Society.People
+                .Where(person => person.Active && person.RegionId == home.RegionId)
+                .Sum(person => person.SkillRank(SocietySkill.Medicine) +
+                    person.SkillRank(SocietySkill.Herbalism) / 2 +
+                    person.SkillRank(SocietySkill.PublicHealth) / 2);
+            var weatherPressure = environment.Weather switch
+            {
+                WorldWeather.Storm => 2,
+                WorldWeather.Drought or WorldWeather.Snow => 1,
+                _ => 0
+            };
+            var nutritionPressure = nutrition < 25 ? 3 : nutrition < 50 ? 1 : -1;
+            var sanitationPressure = priorHealth.Sanitation < 30 ? 2 :
+                priorHealth.Sanitation < 60 ? 1 : -1;
+            var medicalRelief = Math.Min(4, infirmaryCount * 2 + medicalSkill / 3);
+            var diseaseBurden = Math.Clamp(priorHealth.DiseaseBurden +
+                weatherPressure + nutritionPressure + sanitationPressure - medicalRelief, 0, 100);
+            var sanitation = Math.Clamp(priorHealth.Sanitation +
+                (infirmaryCount > 0 ? 1 : 0) +
+                (candidate.Society.People.Any(person => person.Active &&
+                    person.RegionId == home.RegionId &&
+                    person.SkillRank(SocietySkill.PublicHealth) >= 3) ? 1 : 0) -
+                (environment.Weather == WorldWeather.Storm ? 1 : 0), 0, 100);
+
+            if (diseaseBurden >= 85 && population > 0)
+            {
+                var diseaseDeaths = (int)Math.Clamp(
+                    ((long)population * (diseaseBurden - 80) + 999) / 1000,
+                    1L, Math.Max(1L, population));
+                diseaseDeaths = Math.Min(population, diseaseDeaths);
+                population -= diseaseDeaths;
+                var removed = DistributeDeathsProportionally(
+                    diseaseDeaths, children, adults, elders);
+                children = removed.Children;
+                adults = removed.Adults;
+                elders = removed.Elders;
             }
 
             if ((long)children + adults + elders != population)
@@ -64,16 +112,19 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
                 AdultCount = adults,
                 ElderCount = elders
             });
+            healthUpdates[home.Id] = priorHealth with
+            {
+                DiseaseBurden = diseaseBurden,
+                Sanitation = sanitation,
+                Nutrition = nutrition,
+                LastUpdatedDay = context.Day.Value
+            };
         }
 
         var householdChanges = households.ToDictionary(home => home.Id, home => new
         {
             GrainConsumed = candidate.Society.Households.Single(source => source.Id == home.Id).Grain - home.Grain,
-            home.Population,
-            home.AgeYears,
-            home.ChildCount,
-            home.AdultCount,
-            home.ElderCount
+            home.Population, home.AgeYears, home.ChildCount, home.AdultCount, home.ElderCount
         }, StringComparer.Ordinal);
         return new WorldTickProposal<IntegratedWorldState>(current => current with
         {
@@ -92,7 +143,12 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
                         ElderCount = change.ElderCount
                     };
                 }).ToArray()
-            }
+            },
+            Health = current.HealthItems.Select(record =>
+                healthUpdates.TryGetValue(record.HouseholdId, out var updated) ? updated : record)
+                .Concat(healthUpdates.Values.Where(updated =>
+                    !current.HealthItems.Any(record => record.HouseholdId == updated.HouseholdId)))
+                .ToArray()
         });
     }
 
