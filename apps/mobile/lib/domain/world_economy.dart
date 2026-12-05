@@ -990,7 +990,7 @@ class WorldEconomyEngine {
         addCashEntry(employerAfter, -due, 'payroll_paid', contract.id);
         addCashEntry(employeeAfter, due, 'wage_received', contract.id);
         employment[i] = contract.copyWith(wageArrears: 0);
-        summaries.add('雇佣合同$contract.id结算工资$due');
+        summaries.add('雇佣合同${contract.id}结算工资$due');
       } else {
         employment[i] = contract.copyWith(wageArrears: due);
         entries.add(WorldAccountEntry(
@@ -999,7 +999,7 @@ class WorldEconomyEngine {
           cashDelta: 0, cashBalanceAfter: employer.cash,
           good: 'wage_debt', quantityDelta: due, referenceId: contract.id,
         ));
-        summaries.add('雇佣合同$contract.id工资逾期，累计欠薪$due');
+        summaries.add('雇佣合同${contract.id}工资逾期，累计欠薪$due');
       }
     }
 
