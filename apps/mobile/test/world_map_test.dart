@@ -169,6 +169,57 @@ void main() {
     );
   });
 
+  test('fortifications in intermediate regions protect the entire route', () {
+    const state = IntegratedWorldState(
+      society: SocietyWorldState(
+        people: [
+          SocietyPerson(id: 'carrier', name: '运夫', role: SocietyRole.carrier),
+        ],
+        regions: [
+          SocietyRegion(id: 'river', name: '河谷'),
+          SocietyRegion(id: 'north', name: '北林'),
+          SocietyRegion(id: 'harbor', name: '东港'),
+        ],
+      ),
+      buildings: [
+        SocietyBuilding(
+          id: 'north-castle', regionId: 'north',
+          type: SocietyBuildingType.castle,
+        ),
+      ],
+      map: WorldMapState(
+        nodes: [
+          WorldMapNode(id: 'river-node', regionId: 'river', name: '河谷', x: 10, y: 50),
+          WorldMapNode(id: 'north-node', regionId: 'north', name: '北林', x: 50, y: 10),
+          WorldMapNode(id: 'harbor-node', regionId: 'harbor', name: '东港', x: 90, y: 50),
+        ],
+        routes: [
+          WorldMapRoute(id: 'river-north', fromRegionId: 'river', toRegionId: 'north',
+            distance: 2, roadLevel: 1, danger: 20),
+          WorldMapRoute(id: 'north-harbor', fromRegionId: 'north', toRegionId: 'harbor',
+            distance: 2, roadLevel: 1, danger: 20),
+        ],
+      ),
+    );
+    final result = const WorldTransactionEngine().execute(
+      initial: state,
+      transactionId: 'intermediate-defense',
+      advanceDay: false,
+      intents: const [
+        WorldIntent(
+          id: 'schedule', type: WorldIntentType.scheduleSocietyTask,
+          regionId: 'river', actorIds: ['carrier'],
+          societyTask: SocietyTask(
+            id: 'shipment', action: SocietyAction.transport,
+            actorIds: ['carrier'], regionId: 'river', targetRegionId: 'harbor',
+            amount: 1,
+          ),
+        ),
+      ],
+    );
+    expect(result.state.society.tasks.single.routeDanger, 32);
+  });
+
   test('cross-region tasks cannot be scheduled without a connected road', () {
     const state = IntegratedWorldState(
       society: SocietyWorldState(
