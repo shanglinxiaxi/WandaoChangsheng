@@ -501,14 +501,35 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                 task.Action == SocietyAction.TrainSkill && task.ActorIds.Count < 2 ||
                 task.Action == SocietyAction.TrainSkill && task.TrainingSkill is null)
                 continue;
-            var actors = task.ActorIds.Select(id => people.FirstOrDefault(person =>
-                person.Id == id && person.Active && person.RegionId == task.RegionId &&
-                (person.Energy > 0 || task.Action == SocietyAction.Rest)))
-                .ToArray();
-            if (actors.Any(person => person is null) ||
-                task.ActorIds.Any(occupied.Contains) ||
-                !RolesSatisfy(task.Action, actors.Cast<Person>().ToArray()))
+            if (!ResourcesAvailable(task, households, regions, inventories, accounts))
                 continue;
+            var actorCount = task.ActorIds.Count;
+            var preferred = task.ActorIds.Select(id => people.FirstOrDefault(person =>
+                person.Id == id && IsEligible(person, task, candidate.PersonProfileItems, occupied)))
+                .Where(person => person is not null).Cast<Person>().ToList();
+            var requiredRole = RequiredRole(task.Action);
+            var requiredSkill = RequiredSkill(task.Action);
+            var alternatives = people.Where(person =>
+                    IsEligible(person, task, candidate.PersonProfileItems, occupied) &&
+                    (requiredRole is null || person.Role == requiredRole))
+                .OrderByDescending(person => requiredSkill is null ? 0 : person.SkillRank(requiredSkill.Value))
+                .ThenByDescending(person => candidate.PersonProfileItems
+                    .FirstOrDefault(profile => profile.PersonId == person.Id)?.Health ?? 100)
+                .ThenByDescending(person => person.Energy)
+                .ThenBy(person => person.Workload)
+                .ThenBy(person => person.Id, StringComparer.Ordinal)
+                .ToArray();
+            var selected = preferred.DistinctBy(person => person.Id, StringComparer.Ordinal).ToList();
+            foreach (var person in alternatives)
+            {
+                if (selected.Count >= actorCount) break;
+                if (selected.All(existing => existing.Id != person.Id)) selected.Add(person);
+            }
+            if (selected.Count != actorCount || !RolesSatisfy(task.Action, selected))
+                continue;
+            var assignedTask = task with { ActorIds = selected.Select(person => person.Id).ToArray() };
+            tasks[task.Id] = assignedTask;
+            task = assignedTask;
 
             var assignment = new SocietyTaskAssignment(
                 task.Id, context.Day.Value, task.ActorIds.ToArray(),
@@ -527,6 +548,7 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
             Society = candidate.Society with
             {
                 People = people.ToArray(),
+                Tasks = tasks.Values.OrderBy(item => item.Id, StringComparer.Ordinal).ToArray(),
                 Households = households.ToArray(),
                 Regions = regions.ToArray(),
                 CompletedTaskIds = completed.OrderBy(id => id, StringComparer.Ordinal).ToArray()
@@ -569,6 +591,74 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
         }
         foreach (var id in tasks.Keys.OrderBy(value => value, StringComparer.Ordinal))
             Visit(id);
+    }
+
+    private static bool IsEligible(
+        Person person,
+        SocietyTask task,
+        IReadOnlyList<PersonLifeProfile> profiles,
+        IReadOnlySet<string> occupied)
+    {
+        var profile = profiles.FirstOrDefault(item => item.PersonId == person.Id);
+        return person.Active && person.RegionId == task.RegionId &&
+            !occupied.Contains(person.Id) &&
+            (person.Energy > 0 || task.Action == SocietyAction.Rest) &&
+            (profile is null || profile.DeathDay is null && profile.Health >= 20);
+    }
+
+    private static SocietyRole? RequiredRole(SocietyAction action) => action switch
+    {
+        SocietyAction.Harvest or SocietyAction.Store => SocietyRole.Farmer,
+        SocietyAction.Transport => SocietyRole.Carrier,
+        SocietyAction.Trade => SocietyRole.Merchant,
+        SocietyAction.AssessTax or SocietyAction.Relief => SocietyRole.Official,
+        _ => null
+    };
+
+    private static SocietySkill? RequiredSkill(SocietyAction action) => action switch
+    {
+        SocietyAction.Harvest or SocietyAction.Store => SocietySkill.Agriculture,
+        SocietyAction.Transport => SocietySkill.Logistics,
+        SocietyAction.Trade => SocietySkill.Commerce,
+        SocietyAction.AssessTax => SocietySkill.Governance,
+        SocietyAction.Relief => SocietySkill.PublicHealth,
+        _ => null
+    };
+
+    private static bool ResourcesAvailable(
+        SocietyTask task,
+        IReadOnlyList<Household> households,
+        IReadOnlyList<Region> regions,
+        IReadOnlyList<EconomicInventory> inventories,
+        IReadOnlyList<EconomicAccount> accounts)
+    {
+        var region = regions.FirstOrDefault(item => item.Id == task.RegionId);
+        var home = task.HouseholdId is null ? null :
+            households.FirstOrDefault(item => item.Id == task.HouseholdId);
+        if (region is null) return false;
+        return task.Action switch
+        {
+            SocietyAction.Harvest => region.FieldGrain > 0 && home is not null,
+            SocietyAction.Store => home is not null && home.Grain > home.Population &&
+                region.Warehouse < region.Capacity,
+            SocietyAction.Transport => region.Warehouse > 0 &&
+                task.TargetRegionId is not null &&
+                regions.Any(target => target.Id == task.TargetRegionId && target.Warehouse < target.Capacity),
+            SocietyAction.Trade => task.SellerAccountId is not null &&
+                task.BuyerAccountId is not null && task.CommodityId is not null &&
+                inventories.Any(item => item.AccountId == task.SellerAccountId &&
+                    item.CommodityId == task.CommodityId && item.Quantity > 0) &&
+                accounts.Any(account => account.Id == task.BuyerAccountId && account.Active &&
+                    account.Balance + account.CreditLimit >= (long)task.Amount * task.UnitPrice),
+            SocietyAction.AssessTax => home?.EconomicAccountId is not null &&
+                accounts.Any(account => account.Id == home.EconomicAccountId && account.Balance > 0),
+            SocietyAction.Relief => region.TreasuryAccountId is not null &&
+                accounts.Any(account => account.Id == region.TreasuryAccountId && account.Balance > 0),
+            SocietyAction.SplitHousehold => home is not null && task.ActorIds.Count < home.Population,
+            SocietyAction.TransferLand => task.ParcelId is not null && task.TargetOwnerId is not null,
+            SocietyAction.TrainSkill => task.TrainingSkill is not null && task.ActorIds.Count >= 2,
+            _ => true
+        };
     }
 
     private static bool RolesSatisfy(SocietyAction action, IReadOnlyList<Person> actors)
