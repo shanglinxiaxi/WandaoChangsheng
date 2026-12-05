@@ -56,7 +56,27 @@ class _FakeValleyRepository extends CoreGameRepository {
     );
     state = valleyResult.state;
     society = societyResult.state;
-    return WorldTickResult(valley: valleyResult, society: societyResult);
+    for (final delta in valleyResult.deltas) {
+      ledger.add({
+        'resource': delta.resource,
+        'delta': delta.delta,
+        'day': state.day,
+        'action_id': tickId,
+        'actor_id': valleyResult.actorId,
+      });
+    }
+    events.add({
+      'day': state.day,
+      'event_type': action.name,
+      'payload': valleyResult.summary,
+      'actor_id': valleyResult.actorId,
+    });
+    return WorldTickResult(
+      valley: valleyResult,
+      society: societyResult,
+      ledger: List.unmodifiable(ledger),
+      events: List.unmodifiable(events),
+    );
   }
 
   @override
