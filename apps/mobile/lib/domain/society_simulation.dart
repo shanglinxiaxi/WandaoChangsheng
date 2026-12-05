@@ -118,26 +118,26 @@ class SocietyTask {
   const SocietyTask({required this.id,required this.action,required this.actorIds,
     required this.regionId,this.householdId,this.targetRegionId,this.amount=1,
     this.priority=0,this.dependsOn=const [],this.skillTag,this.trainingSkill,
-    this.routeCost=0,this.routeToll=0,this.routeDanger=0});
+    this.routeCost=0,this.routeToll=0,this.routeDanger=0,this.travelDays=0});
   final String id,regionId;
   final SocietyAction action;
   final List<String> actorIds;
   final String? householdId,targetRegionId;
-  final int amount,priority,routeCost,routeToll,routeDanger;
+  final int amount,priority,routeCost,routeToll,routeDanger,travelDays;
   final List<String> dependsOn;
   final SocietyRole? skillTag;
   final SocietySkill? trainingSkill;
-  SocietyTask copyWith({int? routeCost,int? routeToll,int? routeDanger}) => SocietyTask(
+  SocietyTask copyWith({int? routeCost,int? routeToll,int? routeDanger,int? travelDays}) => SocietyTask(
     id:id,action:action,actorIds:actorIds,regionId:regionId,householdId:householdId,
     targetRegionId:targetRegionId,amount:amount,priority:priority,dependsOn:dependsOn,
     skillTag:skillTag,trainingSkill:trainingSkill,
     routeCost:routeCost??this.routeCost,routeToll:routeToll??this.routeToll,
-    routeDanger:routeDanger??this.routeDanger);
+    routeDanger:routeDanger??this.routeDanger,travelDays:travelDays??this.travelDays);
   Map<String,Object?> toJson()=>{'id':id,'action':action.name,'actorIds':actorIds,
     'regionId':regionId,'householdId':householdId,'targetRegionId':targetRegionId,
     'amount':amount,'priority':priority,'dependsOn':dependsOn,
     'skillTag':skillTag?.name,'trainingSkill':trainingSkill?.name,
-    'routeCost':routeCost,'routeToll':routeToll,'routeDanger':routeDanger};
+    'routeCost':routeCost,'routeToll':routeToll,'routeDanger':routeDanger,'travelDays':travelDays};
   factory SocietyTask.fromJson(Map<String,dynamic> j)=>SocietyTask(
     id:j['id'] as String,action:SocietyAction.values.byName(j['action'] as String),
     actorIds:(j['actorIds'] as List).cast<String>(),regionId:j['regionId'] as String,
@@ -147,7 +147,7 @@ class SocietyTask {
     skillTag:j['skillTag']==null?null:SocietyRole.values.byName(j['skillTag'] as String),
     trainingSkill:j['trainingSkill']==null?null:SocietySkill.values.byName(j['trainingSkill'] as String),
     routeCost:j['routeCost'] as int? ?? j['routeDistance'] as int? ?? 0,routeToll:j['routeToll'] as int? ?? 0,
-    routeDanger:j['routeDanger'] as int? ?? 0);
+    routeDanger:j['routeDanger'] as int? ?? 0,travelDays:j['travelDays'] as int? ?? 0);
 }
 
 class SocietyWorldState {
