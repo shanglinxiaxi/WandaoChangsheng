@@ -502,6 +502,15 @@ public sealed class IntegratedWorldKernel
         var snapshot = ReadSnapshot();
         if (targetDay.Value != snapshot.State.Society.Day + 1)
             return new(false, "world_day_not_next:" + snapshot.State.Society.Day, snapshot.State, snapshot.Revision, []);
+        var nonSnapshotPhases = TickPhases
+            .Where(phase => phase is not IWorldSnapshotTickPhase<IntegratedWorldState>)
+            .Select(phase => phase.PhaseId)
+            .OrderBy(id => id, StringComparer.Ordinal)
+            .ToArray();
+        if (nonSnapshotPhases.Length > 0)
+            return new(false, "world_tick_phase_not_snapshot_only:" +
+                string.Join(",", nonSnapshotPhases), snapshot.State, snapshot.Revision, []);
+
         var registeredIds = TickPhases.Select(x => x.PhaseId).ToHashSet(StringComparer.Ordinal);
         var missing = RequiredTickPhaseIds.Except(registeredIds, StringComparer.Ordinal).ToArray();
         var unsupported = registeredIds.Except(RequiredTickPhaseIds, StringComparer.Ordinal).ToArray();
