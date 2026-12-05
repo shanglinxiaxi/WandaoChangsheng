@@ -167,6 +167,53 @@ public sealed class EconomicLedgerTests
     }
 
     [Fact]
+    public void Daily_economy_phase_clears_market_pays_rent_and_accrues_unpaid_debt_together()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(10, [], [], [new Region("river", "河谷", Warehouse: 100)], [], []),
+            Land: [new LandParcel("field", "river", 2, 80, "owner")],
+            EconomicAccounts:
+            [
+                new EconomicAccount("buyer", "home", EconomicAccountKind.Household, "CNY", 1_000),
+                new EconomicAccount("seller", "shop", EconomicAccountKind.Merchant, "CNY", 0),
+                new EconomicAccount("tenant", "tenant", EconomicAccountKind.Household, "CNY", 30),
+                new EconomicAccount("owner", "owner", EconomicAccountKind.Household, "CNY", 0),
+                new EconomicAccount("borrower", "borrower", EconomicAccountKind.Household, "CNY", 0),
+                new EconomicAccount("lender", "lender", EconomicAccountKind.Lender, "CNY", 500)
+            ],
+            EconomicInventories: [new EconomicInventory("seller", "灵米", 10)],
+            MarketOrders:
+            [
+                new MarketOrder("buy", "river", "灵米", MarketOrderSide.Buy, "buyer", 5, 5, 12, 10),
+                new MarketOrder("sell", "river", "灵米", MarketOrderSide.Sell, "seller", 5, 5, 10, 10)
+            ],
+            LandLeases:
+            [
+                new LandLeaseContract("lease", "field", "owner", "tenant", 20, 30, 11)
+            ],
+            EconomicDebts:
+            [
+                new EconomicDebtContract("debt", "borrower", "lender", 100, 3_600, 1, 11)
+            ]);
+
+        var next = new EconomyDailyPhase().Execute(initial,
+            new WorldTickContext("economy-day-11", new WorldDay(11), 0));
+
+        Assert.Equal(950, next.EconomicAccountItems.Single(x => x.Id == "buyer").Balance);
+        Assert.Equal(50, next.EconomicAccountItems.Single(x => x.Id == "seller").Balance);
+        Assert.Equal(10, next.EconomicAccountItems.Single(x => x.Id == "tenant").Balance);
+        Assert.Equal(20, next.EconomicAccountItems.Single(x => x.Id == "owner").Balance);
+        Assert.Equal(1, next.EconomicDebtItems.Single().AccruedInterest);
+        Assert.True(next.EconomicDebtItems.Single().Active);
+        Assert.Equal(2, next.EconomicLedgerItems.Count);
+        Assert.Equal(5, next.EconomicInventoryItems.Single(x => x.AccountId == "buyer").Quantity);
+        Assert.Equal(5, next.MarketOrderItems.Single(x => x.Id == "buy").RemainingQuantity);
+        Assert.Equal(0, next.MarketOrderItems.Single(x => x.Id == "sell").RemainingQuantity);
+        Assert.Equal(1_530, next.EconomicAccountItems.Sum(x => x.Balance));
+        Assert.Equal(1_530, initial.EconomicAccountItems.Sum(x => x.Balance));
+    }
+
+    [Fact]
     public void Lease_settlement_pays_due_rent_and_carries_unpaid_rent_as_arrears()
     {
         var accounts = new[]
