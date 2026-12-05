@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../lib/domain/game_database.dart';
+import 'package:wandao_changsheng/domain/game_database.dart';
 import '../lib/domain/game_inventory_repository.dart';
 import '../lib/domain/game_inventory.dart';
 import '../lib/domain/sign_in_local_store.dart';
