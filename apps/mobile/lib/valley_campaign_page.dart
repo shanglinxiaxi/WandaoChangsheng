@@ -342,41 +342,19 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
               FilledButton(
                 onPressed: () async {
                   try {
-                    final updatedPerson = person.allocateSkills(allocation);
-                    final updated = SocietyWorldState(
-                      day: state.day,
-                      people: state.people.map((item) =>
-                          item.id == person.id ? updatedPerson : item).toList(),
-                      households: state.households,
-                      regions: state.regions,
-                      tasks: state.tasks,
-                      completedTaskIds: state.completedTaskIds,
-                      weatherSeed: state.weatherSeed,
-                      taxCost: state.taxCost,
-                      version: state.version,
-                      couplingVersion: state.couplingVersion,
+                    await _runIntegratedIntents(
+                      [
+                        WorldIntent(
+                          id: 'skills:${person.id}:${state.day}',
+                          type: WorldIntentType.allocatePersonSkills,
+                          regionId: person.regionId,
+                          actorIds: [person.id],
+                          personId: person.id,
+                          skillAllocation: allocation,
+                        ),
+                      ],
+                      message: '已保存 ${person.name} 的技能配置',
                     );
-                    await _repository.saveSocietyWorldState(updated);
-                    final integrated = _integratedWorld;
-                    if (integrated != null) {
-                      _integratedWorld = IntegratedWorldState(
-                        society: updated,
-                        land: integrated.land,
-                        buildings: integrated.buildings,
-                        projects: integrated.projects,
-                        stocks: integrated.stocks,
-                        health: integrated.health,
-                        contractors: integrated.contractors,
-                        events: integrated.events,
-                        schemaVersion: integrated.schemaVersion,
-                      );
-                    }
-                    if (mounted) {
-                      setState(() {
-                        _society = updated;
-                        _societyMessage = '已保存 ${person.name} 的技能配置';
-                      });
-                    }
                     if (dialogContext.mounted) {
                       Navigator.pop(dialogContext);
                     }
