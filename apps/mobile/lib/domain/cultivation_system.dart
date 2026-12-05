@@ -26,6 +26,12 @@ extension CultivationRealmLabel on CultivationRealm {
   };
 }
 
+CultivationRealm cultivationRealmFromName(String name) =>
+    CultivationRealm.values.firstWhere(
+      (realm) => realm.chineseName == name,
+      orElse: () => CultivationRealm.mortal,
+    );
+
 class CultivationTechnique {
   const CultivationTechnique({
     required this.id,
@@ -96,6 +102,7 @@ class CultivationState {
     this.spiritStones = 0,
     this.realm = CultivationRealm.mortal,
     this.realmProgress = 0,
+    this.realmStage = 0,
     this.dailyExperience = 0,
     this.lastPracticeDay = -1,
     this.insightCount = 0,
@@ -105,6 +112,7 @@ class CultivationState {
        assert(energy >= 0 && energy <= 100),
        assert(spiritStones >= 0),
        assert(realmProgress >= 0),
+       assert(realmStage >= 0 && realmStage <= 3),
        assert(dailyExperience >= 0),
        assert(insightCount >= 0);
 
@@ -113,6 +121,7 @@ class CultivationState {
   final int spiritStones;
   final CultivationRealm realm;
   final int realmProgress;
+  final int realmStage;
   final int dailyExperience;
   final int lastPracticeDay;
   final int insightCount;
@@ -125,6 +134,7 @@ class CultivationState {
     int? spiritStones,
     CultivationRealm? realm,
     int? realmProgress,
+    int? realmStage,
     int? dailyExperience,
     int? lastPracticeDay,
     int? insightCount,
@@ -136,6 +146,7 @@ class CultivationState {
     spiritStones: spiritStones ?? this.spiritStones,
     realm: realm ?? this.realm,
     realmProgress: realmProgress ?? this.realmProgress,
+    realmStage: realmStage ?? this.realmStage,
     dailyExperience: dailyExperience ?? this.dailyExperience,
     lastPracticeDay: lastPracticeDay ?? this.lastPracticeDay,
     insightCount: insightCount ?? this.insightCount,
@@ -145,7 +156,7 @@ class CultivationState {
 
   Map<String, Object?> toJson() => {
     'experience': experience, 'energy': energy, 'spiritStones': spiritStones,
-    'realm': realm.name, 'realmProgress': realmProgress,
+    'realm': realm.name, 'realmProgress': realmProgress, 'realmStage': realmStage,
     'dailyExperience': dailyExperience, 'lastPracticeDay': lastPracticeDay,
     'insightCount': insightCount, 'technique': technique?.toJson(),
     'techniques': techniques.map((item) => item.toJson()).toList(),
@@ -158,6 +169,7 @@ class CultivationState {
     realm: CultivationRealm.values.firstWhere(
       (value) => value.name == json['realm'], orElse: () => CultivationRealm.mortal),
     realmProgress: json['realmProgress'] as int? ?? 0,
+    realmStage: json['realmStage'] as int? ?? 0,
     dailyExperience: json['dailyExperience'] as int? ?? 0,
     lastPracticeDay: json['lastPracticeDay'] as int? ?? -1,
     insightCount: json['insightCount'] as int? ?? 0,
