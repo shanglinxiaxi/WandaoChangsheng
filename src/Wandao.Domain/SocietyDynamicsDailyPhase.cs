@@ -31,6 +31,8 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
         var newEvents = new List<WorldEvent>();
         var unions = snapshot.FamilyUnionItems.ToList();
         var inheritances = snapshot.InheritanceRecordItems.ToList();
+        var inheritedInventories = snapshot.InheritedInventoryItems.ToList();
+        var inventories = snapshot.EconomicInventoryItems.ToList();
         var contracts = snapshot.EmploymentContractItems.ToList();
         var markets = new List<RegionalLaborMarket>();
         var migration = snapshot.MigrationRecordItems.ToList();
@@ -129,24 +131,62 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 inheritances.Any(record => record.DeceasedPersonId == deceased.PersonId))
                 continue;
             var source = accounts.FirstOrDefault(account => account.Id == deceasedPerson.EconomicAccountId);
-            if (source is null || source.Balance == 0) continue;
+            if (source is null) continue;
             var amount = source.Balance > 0 ? source.Balance :
                 source.Balance == long.MinValue ? long.MaxValue : Math.Abs(source.Balance);
             var liability = source.Balance < 0;
             var entryId = "inheritance:" + deceased.PersonId + ":" + heir.PersonId + ":" + day;
-            var transfer = liability
-                ? EconomicLedgerEngine.Transfer(accounts, ledger, entryId, day,
-                    heirPerson.EconomicAccountId, source.Id, amount,
-                    "inheritance_liability", deceased.PersonId)
-                : EconomicLedgerEngine.Transfer(accounts, ledger, entryId, day,
-                    source.Id, heirPerson.EconomicAccountId, amount,
-                    "inheritance_asset", deceased.PersonId);
-            if (!transfer.Success) continue;
-            accounts = transfer.Accounts.ToArray();
-            ledger = transfer.Entries.ToArray();
-            inheritances.Add(new InheritanceRecord(
-                entryId, deceased.PersonId, heir.PersonId, source.Id,
-                heirPerson.EconomicAccountId, amount, day, liability));
+            if (source.Balance != 0)
+            {
+                var transfer = liability
+                    ? EconomicLedgerEngine.Transfer(accounts, ledger, entryId, day,
+                        heirPerson.EconomicAccountId, source.Id, amount,
+                        "inheritance_liability", deceased.PersonId)
+                    : EconomicLedgerEngine.Transfer(accounts, ledger, entryId, day,
+                        source.Id, heirPerson.EconomicAccountId, amount,
+                        "inheritance_asset", deceased.PersonId);
+                if (!transfer.Success) continue;
+                accounts = transfer.Accounts.ToArray();
+                ledger = transfer.Entries.ToArray();
+            }
+
+            var movedInventory = 0;
+            foreach (var item in inventories.Where(item => item.AccountId == source.Id &&
+                item.Quantity > 0).ToArray())
+            {
+                var sourceIndex = inventories.FindIndex(existing =>
+                    existing.AccountId == source.Id && existing.CommodityId == item.CommodityId);
+                var targetIndex = inventories.FindIndex(existing =>
+                    existing.AccountId == heirPerson.EconomicAccountId &&
+                    existing.CommodityId == item.CommodityId);
+                if (sourceIndex < 0) continue;
+                inventories.RemoveAt(sourceIndex);
+                if (targetIndex >= 0)
+                {
+                    inventories[targetIndex] = inventories[targetIndex] with
+                    {
+                        Quantity = checked(inventories[targetIndex].Quantity + item.Quantity)
+                    };
+                }
+                else inventories.Add(new EconomicInventory(
+                    heirPerson.EconomicAccountId, item.CommodityId, item.Quantity));
+                movedInventory = checked(movedInventory + item.Quantity);
+                inheritedInventories.Add(new InheritedInventoryRecord(
+                    entryId + ":inventory:" + item.CommodityId, entryId,
+                    item.CommodityId, item.Quantity, source.Id,
+                    heirPerson.EconomicAccountId, day));
+            }
+
+            if (amount > 0 || movedInventory > 0)
+            {
+                inheritances.Add(new InheritanceRecord(
+                    entryId, deceased.PersonId, heir.PersonId, source.Id,
+                    heirPerson.EconomicAccountId, amount, day, liability));
+                if (deceasedPerson.HouseholdId is not null &&
+                    households.TryGetValue(deceasedPerson.HouseholdId, out var ownerHome) &&
+                    ownerHome.OwnerId == deceased.PersonId)
+                    households[ownerHome.Id] = ownerHome with { OwnerId = heir.PersonId };
+            }
         }
 
         foreach (var union in unions.Where(item => item.Status == FamilyUnionStatus.Active &&
@@ -488,6 +528,16 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
             var index = regionChanges[parcel.RegionId].LandPriceIndex;
             return checked((long)parcel.Area * Math.Max(1, parcel.Quality) * index / 100);
         }, StringComparer.Ordinal);
+        var inventoryDeltas = new Dictionary<(string AccountId, string CommodityId), int>();
+        foreach (var key in snapshot.EconomicInventoryItems.Select(item => (item.AccountId, item.CommodityId))
+            .Concat(inventories.Select(item => (item.AccountId, item.CommodityId))).Distinct())
+        {
+            var before = snapshot.EconomicInventoryItems.FirstOrDefault(item =>
+                item.AccountId == key.AccountId && item.CommodityId == key.CommodityId)?.Quantity ?? 0;
+            var after = inventories.FirstOrDefault(item =>
+                item.AccountId == key.AccountId && item.CommodityId == key.CommodityId)?.Quantity ?? 0;
+            if (after != before) inventoryDeltas[key] = after - before;
+        }
         var changedProfiles = profiles.Values.ToArray();
         var changedUnions = unions.ToArray();
         var changedContracts = contracts.ToArray();
@@ -568,7 +618,8 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                             AgeYears = checked(home.AgeYears + changed.AgeYears - baseline.AgeYears),
                             ChildCount = checked(home.ChildCount + changed.ChildCount - baseline.ChildCount),
                             AdultCount = checked(home.AdultCount + changed.AdultCount - baseline.AdultCount),
-                            ElderCount = checked(home.ElderCount + changed.ElderCount - baseline.ElderCount)
+                            ElderCount = checked(home.ElderCount + changed.ElderCount - baseline.ElderCount),
+                            OwnerId = changed.OwnerId != baseline.OwnerId ? changed.OwnerId : home.OwnerId
                         };
                     }).ToArray(),
                     Regions = currentRegions
@@ -609,6 +660,10 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                                 value - snapshot.LandItems.Single(source => source.Id == parcel.Id).MarketValue))
                         }
                         : parcel).ToArray(),
+                EconomicInventories = ApplyInventoryDeltas(current.EconomicInventoryItems, inventoryDeltas),
+                InheritedInventories = current.InheritedInventoryItems.Concat(
+                    inheritedInventories.Where(item =>
+                        !snapshot.InheritedInventoryItems.Any(old => old.Id == item.Id))).ToArray(),
                 EconomicAccounts = current.EconomicAccountItems.Select(account =>
                 {
                     var before = snapshot.EconomicAccountItems.FirstOrDefault(item => item.Id == account.Id);
@@ -630,6 +685,24 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
         Event(context, "settled", "society_dynamics_settled", "society",
             "人口档案、家庭关系、就业市场、医疗资源与迁徙反馈结算完成")
     ];
+
+    private static IReadOnlyList<EconomicInventory> ApplyInventoryDeltas(
+        IReadOnlyList<EconomicInventory> current,
+        IReadOnlyDictionary<(string AccountId, string CommodityId), int> deltas)
+    {
+        var items = current.ToDictionary(item => (item.AccountId, item.CommodityId), item => item.Quantity);
+        foreach (var delta in deltas)
+        {
+            var quantity = checked(items.GetValueOrDefault(delta.Key) + delta.Value);
+            if (quantity < 0)
+                throw new InvalidOperationException(
+                    $"继承库存与当日市场交易冲突：{delta.Key.AccountId}/{delta.Key.CommodityId}");
+            if (quantity == 0) items.Remove(delta.Key);
+            else items[delta.Key] = quantity;
+        }
+        return items.Select(pair => new EconomicInventory(
+            pair.Key.AccountId, pair.Key.CommodityId, pair.Value)).ToArray();
+    }
 
     private static int ConvergenceStep(int current, int target, int maximumStep)
     {
