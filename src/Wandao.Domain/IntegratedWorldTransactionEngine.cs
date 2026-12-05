@@ -529,7 +529,7 @@ public sealed class WorldTransactionEngine
                 task.Action is SocietyAction.Migrate or SocietyAction.Transport &&
                     (task.TargetRegionId is null || task.TargetRegionId == task.RegionId) ||
                 task.Action == SocietyAction.TransferLand &&
-                    (task.ParcelId is null || task.TargetOwnerId is null) ||
+                    (task.HouseholdId is null || task.ParcelId is null || task.TargetOwnerId is null) ||
                 task.Action == SocietyAction.TrainSkill &&
                     (task.TrainingSkill is null || task.ActorIds.Count < 2) ||
                 task.Action == SocietyAction.Trade &&
