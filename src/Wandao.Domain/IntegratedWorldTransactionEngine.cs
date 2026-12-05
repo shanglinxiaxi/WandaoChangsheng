@@ -427,6 +427,30 @@ public sealed class WorldTransactionEngine
                 !regions.Contains(project.RegionId) || project.Progress is < 0 or > 100 ||
                 project.ContractPaid < 0 || project.ContractPaid > project.ContractTotal)
                 throw new InvalidOperationException($"建设项目数据无效：{project.Id}");
+        var activeWorkerAssignments = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var project in state.ProjectItems)
+        {
+            if (project.LandParcelId is not null &&
+                !state.LandItems.Any(parcel => parcel.Id == project.LandParcelId &&
+                    parcel.RegionId == project.RegionId))
+                throw new InvalidOperationException($"建设项目引用的地块不存在：{project.Id}");
+            if (project.Delegated &&
+                (string.IsNullOrWhiteSpace(project.ContractorId) ||
+                 !state.ContractorItems.Any(contractor => contractor.Id == project.ContractorId)))
+                throw new InvalidOperationException($"委托项目缺少有效承包方：{project.Id}");
+            if (project.ContractTotal < 0 || project.ContractStartDay < 0 ||
+                project.ContractDueDay < 0 || project.PenaltyAmount < 0 ||
+                project.QualityScore is < 0 or > 100 || project.RectificationAttempts < 0)
+                throw new InvalidOperationException($"建设合同或质量参数无效：{project.Id}");
+            if (!project.Defaulted && project.Progress < 100)
+                foreach (var workerId in project.WorkerIds ?? [])
+                    if (!activeWorkerAssignments.Add(workerId))
+                        throw new InvalidOperationException($"施工人员同时被多个项目占用：{workerId}");
+        }
+        foreach (var parcel in state.LandItems.Where(parcel => parcel.ReservedByProjectId is not null))
+            if (!state.ProjectItems.Any(project => project.Id == parcel.ReservedByProjectId &&
+                project.Progress < 100 && !project.Defaulted))
+                throw new InvalidOperationException($"地块占用引用无效：{parcel.Id}");
         foreach (var stock in state.StockItems)
             if (!regions.Contains(stock.RegionId) || stock.Items.Values.Any(x => x < 0))
                 throw new InvalidOperationException($"材料库存数据无效：{stock.RegionId}");
