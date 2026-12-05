@@ -12,6 +12,7 @@ import 'inventory_page.dart';
 import 'beginner_guide_page.dart';
 import 'core_pages.dart';
 import 'domain/core_game_repository.dart';
+import 'domain/character.dart';
 import 'beginner_journey_page.dart';
 
 void main() => runApp(const WandaoApp());
@@ -49,7 +50,10 @@ class _ChroniclePageState extends State<ChroniclePage> {
   final _generator = DungeonGenerator();
   final _forge = const DungeonForge();
   final List<Dungeon> _archives = [];
+  PlayerCharacter? _player;
   Dungeon? _current;
+  bool _loadingWorld = true;
+  bool _savingWorldAction = false;
   String _message = '天地初开，万道未定。你在一处古老洞府中醒来。';
 
   @override
@@ -60,13 +64,30 @@ class _ChroniclePageState extends State<ChroniclePage> {
 
   Future<void> _loadArchives() async {
     try {
-      final saved = await CoreGameRepository().loadDungeons();
+      final repository = CoreGameRepository();
+      final results = await Future.wait([
+        repository.loadDungeons(),
+        repository.loadCharacters(),
+      ]);
+      final saved = results[0] as List<Dungeon>;
+      final characters = results[1] as List<PlayerCharacter>;
       if (!mounted) return;
-      setState(() => _archives
-        ..clear()
-        ..addAll(saved.where((item) => item.disposition == DungeonDisposition.preserved)));
+      setState(() {
+        _archives
+          ..clear()
+          ..addAll(saved.where(
+            (item) => item.disposition == DungeonDisposition.preserved,
+          ));
+        _player = characters.isEmpty ? null : characters.first;
+        _loadingWorld = false;
+      });
     } catch (error) {
-      if (mounted) setState(() => _message = '读取世界档案失败：$error');
+      if (mounted) {
+        setState(() {
+          _loadingWorld = false;
+          _message = '读取本地世界存档失败：$error';
+        });
+      }
     }
   }
 
@@ -80,37 +101,35 @@ class _ChroniclePageState extends State<ChroniclePage> {
 
   Future<void> _preserve() async {
     final dungeon = _current;
-    if (dungeon == null) return;
-    final preserved = _forge.preserve(dungeon);
-    var archiveSaved = false;
+    if (dungeon == null || _savingWorldAction) return;
+    setState(() => _savingWorldAction = true);
     try {
-      await CoreGameRepository().saveDungeon(preserved);
-      archiveSaved = true;
-    } catch (_) {
-      // Keep the current session playable if local storage is temporarily unavailable.
-    }
-    var rewardMessage = archiveSaved
-        ? '秘境已纳入本地世界档案。'
-        : '秘境已纳入本次游玩期间的临时档案，尚未写入本地存档。';
-    try {
+      final preserved = _forge.preserve(dungeon);
       final repository = CoreGameRepository();
+      await repository.saveDungeon(preserved);
+      var rewardMessage = '秘境已纳入本地世界档案。';
       final characters = await repository.loadCharacters();
       if (characters.isNotEmpty) {
         final updated = characters.first.gainExperience(30);
         await repository.saveCharacter(updated);
-        rewardMessage += ' 主角色获得 30 修为。';
+        _player = updated;
+        rewardMessage += ' 主角获得 30 修为。';
       } else {
-        rewardMessage += ' 创建角色后，探索成果才会计入人物成长。';
+        rewardMessage += ' 当前没有主角存档，因此未发放人物修为。';
       }
+      if (!mounted) return;
+      setState(() {
+        _archives.add(preserved);
+        _current = null;
+        _message = rewardMessage;
+      });
     } catch (error) {
-      rewardMessage += ' 人物奖励保存失败：$error';
+      if (mounted) {
+        setState(() => _message = '保留失败，当前秘境仍可继续处理：$error');
+      }
+    } finally {
+      if (mounted) setState(() => _savingWorldAction = false);
     }
-    if (!mounted) return;
-    setState(() {
-      _archives.add(preserved);
-      _current = null;
-      _message = rewardMessage;
-    });
   }
 
   void _destroy() {
@@ -119,27 +138,40 @@ class _ChroniclePageState extends State<ChroniclePage> {
     setState(() {
       _forge.destroy(dungeon);
       _current = null;
-      _message = '秘境核心已破，秘境核心已破。当前版本尚未实现资源回收，本次不会产生资源收益。';
+      _message = '秘境核心已破。当前版本尚未实现资源回收，本次不会产生资源收益。';
     });
   }
 
   Future<void> _fuse() async {
-    if (_archives.length < 2) {
-      setState(() => _message = '融合需要至少两处已保存的秘境。');
+    if (_savingWorldAction || _archives.length < 2) {
+      if (mounted && _archives.length < 2) {
+        setState(() => _message = '融合需要至少两处已保存的秘境。');
+      }
       return;
     }
-    final a = _archives[_archives.length - 1];
-    final b = _archives[_archives.length - 2];
-    final fused = _forge.fuse(a, b);
-    final repository = CoreGameRepository();
-    await repository.replaceDungeonsWithFusion([a.id, b.id], fused);
-    if (!mounted) return;
-    setState(() {
-      _archives.removeLast();
-      _archives.removeLast();
-      _archives.add(fused);
-      _message = '两方天地的规则开始交融，新的融合界已经保存。';
-    });
+    setState(() => _savingWorldAction = true);
+    try {
+      final a = _archives[_archives.length - 1];
+      final b = _archives[_archives.length - 2];
+      final fused = _forge.fuse(a, b);
+      await CoreGameRepository().replaceDungeonsWithFusion(
+        [a.id, b.id],
+        fused,
+      );
+      if (!mounted) return;
+      setState(() {
+        _archives.removeLast();
+        _archives.removeLast();
+        _archives.add(fused);
+        _message = '两处已保存秘境已消耗，融合界已写入本地档案。';
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _message = '融合未完成，原有秘境未被消耗：$error');
+      }
+    } finally {
+      if (mounted) setState(() => _savingWorldAction = false);
+    }
   }
 
   @override
@@ -169,24 +201,36 @@ class _ChroniclePageState extends State<ChroniclePage> {
             ),
             const SizedBox(height: 12),
             _panel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('当前境界', style: TextStyle(color: Colors.white60)),
-                  const SizedBox(height: 6),
-                  const Text(
-                    '凡人 · 初入尘世',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 14),
-                  const LinearProgressIndicator(value: 0.18, minHeight: 6),
-                  const SizedBox(height: 8),
-                  Text(
-                    '修为 18 / 100    灵石 120    世界档案 ${_archives.length}',
-                    style: const TextStyle(color: Colors.white70),
-                  ),
-                ],
-              ),
+              child: _loadingWorld
+                  ? const Center(child: CircularProgressIndicator())
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('当前修行者', style: TextStyle(color: Colors.white60)),
+                        const SizedBox(height: 6),
+                        Text(
+                          _player == null
+                              ? '尚未创建角色'
+                              : '${_player!.realm} · ${_player!.title}',
+                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 14),
+                        LinearProgressIndicator(
+                          value: _player == null
+                              ? 0
+                              : (_player!.experience / _player!.experienceToNextLevel)
+                                  .clamp(0.0, 1.0),
+                          minHeight: 6,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _player == null
+                              ? '创建角色后，这里会显示真实成长数据。世界档案 ${_archives.length}'
+                              : '等级 ${_player!.level} · 修为 ${_player!.experience}/${_player!.experienceToNextLevel} · 属性点 ${_player!.unspentAttributePoints} · 世界档案 ${_archives.length}',
+                          style: const TextStyle(color: Colors.white70),
+                        ),
+                      ],
+                    ),
             ),
             const SizedBox(height: 14),
             _signInEntry(),
@@ -332,9 +376,12 @@ class _ChroniclePageState extends State<ChroniclePage> {
           title: const Text('人物 · 修行之路'),
           subtitle: const Text('创建角色、修行升级、自由分配属性'),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const CharacterPage()),
-          ),
+          onTap: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const CharacterPage()),
+            );
+            await _loadArchives();
+          },
         ),
       );
 
