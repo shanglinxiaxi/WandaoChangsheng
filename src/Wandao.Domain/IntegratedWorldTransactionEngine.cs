@@ -258,7 +258,7 @@ public sealed record InheritanceRecord(
     bool LiabilityTransferred = false);
 
 public sealed record InheritedInventoryRecord(
-    string Id, string InheritanceId, string CommodityId, int Quantity,
+    string Id, string InheritanceId, string CommodityId, long Quantity,
     string SourceAccountId, string HeirAccountId, int Day);
 
 public sealed record EmploymentContract(
