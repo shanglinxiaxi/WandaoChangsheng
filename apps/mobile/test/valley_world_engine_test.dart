@@ -22,60 +22,127 @@ void main() {
 
   tearDown(() async => database.closeForTests());
 
-  test('actions advance the world clock exactly one day', () {
+  test('full causal chain moves grain from field to warehouse to market to treasury', () {
     const engine = ValleyWorldEngine();
-    const initial = ValleyWorldState();
-    final result = engine.apply(
-      initial,
-      actionId: 'harvest-1',
+    var state = const ValleyWorldState();
+    final production = engine.apply(
+      state,
+      actionId: 'chain-production',
       action: ValleyActionType.harvest,
     );
-    expect(result.state.day, 2);
-    expect(result.state.grain, 120);
-    expect(result.state.actorEnergy, 9);
-    expect(result.deltas.single.resource, 'grain');
-    expect(result.deltas.single.delta, 20);
+    state = production.state;
+    expect(state.fieldGrain, 50);
+    expect(state.grain, 100);
+
+    final storage = engine.apply(
+      state,
+      actionId: 'chain-storage',
+      action: ValleyActionType.store,
+    );
+    state = storage.state;
+    expect(state.fieldGrain, 30);
+    expect(state.grain, 120);
+
+    final transport = engine.apply(
+      state,
+      actionId: 'chain-transport',
+      action: ValleyActionType.transport,
+    );
+    state = transport.state;
+    expect(state.grain, 100);
+    expect(state.marketGrain, 20);
+    expect(state.treasury, 78);
+
+    final trade = engine.apply(
+      state,
+      actionId: 'chain-trade',
+      action: ValleyActionType.openTrade,
+    );
+    state = trade.state;
+    expect(state.marketGrain, 0);
+    expect(state.treasury, 278);
+    expect(state.grainPrice, 9);
   });
 
-  test('harvest cannot exceed granary capacity', () {
+  test('tax and relief use population, grain and treasury constraints', () {
     const engine = ValleyWorldEngine();
-    const full = ValleyWorldState(grain: 120);
+    final taxed = engine.apply(
+      const ValleyWorldState(),
+      actionId: 'tax-1',
+      action: ValleyActionType.collectTax,
+    );
+    expect(taxed.state.grain, 105);
+    expect(taxed.state.order, 59);
+    expect(taxed.deltas.single.delta, 5);
+
+    final relief = engine.apply(
+      taxed.state,
+      actionId: 'relief-1',
+      action: ValleyActionType.relief,
+    );
+    expect(relief.state.grain, 95);
+    expect(relief.state.treasury, 65);
+    expect(relief.state.order, 69);
+  });
+
+  test('person identity and skill influence action output', () {
+    const engine = ValleyWorldEngine();
+    final result = engine.apply(
+      const ValleyWorldState(actorId: 'governor_x', actorName: '林主事', actorSkill: 4),
+      actionId: 'person-harvest',
+      action: ValleyActionType.harvest,
+      actorId: 'governor_x',
+    );
+    expect(result.actorId, 'governor_x');
+    expect(result.state.fieldGrain, 60);
+    expect(result.summary, contains('林主事'));
     expect(
       () => engine.apply(
-        full,
-        actionId: 'harvest-full',
+        const ValleyWorldState(actorId: 'governor_x'),
+        actionId: 'wrong-actor',
         action: ValleyActionType.harvest,
+        actorId: 'intruder',
       ),
       throwsStateError,
     );
   });
 
-  test('trade consumes grain and credits treasury with matching value', () {
-    const engine = ValleyWorldEngine();
-    const initial = ValleyWorldState(grain: 80, grainPrice: 7);
-    final result = engine.apply(
-      initial,
-      actionId: 'trade-1',
-      action: ValleyActionType.openTrade,
-    );
-    expect(result.state.grain, 60);
-    expect(result.state.treasury, 220);
-    expect(result.deltas.map((item) => item.delta), [-20, 140]);
-  });
-
-  test('relief requires both treasury and grain', () {
+  test('cannot trade before transport or store beyond capacity', () {
     const engine = ValleyWorldEngine();
     expect(
       () => engine.apply(
-        const ValleyWorldState(grain: 9),
-        actionId: 'relief-no-grain',
+        const ValleyWorldState(),
+        actionId: 'empty-market-trade',
+        action: ValleyActionType.openTrade,
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => engine.apply(
+        const ValleyWorldState(fieldGrain: 50, grain: 120),
+        actionId: 'full-store',
+        action: ValleyActionType.store,
+      ),
+      throwsStateError,
+    );
+  });
+
+  test('failed action does not consume energy or advance time', () {
+    const engine = ValleyWorldEngine();
+    const initial = ValleyWorldState();
+    expect(
+      () => engine.apply(
+        initial,
+        actionId: 'bad-relief',
         action: ValleyActionType.relief,
       ),
       throwsStateError,
     );
+    expect(initial.day, 1);
+    expect(initial.actorEnergy, 10);
   });
 
-  test('repository commits state ledger event and receipt once', () async {
+  test('repository commits actor state ledger event and receipt once', () async {
     final first = await repository.settleValleyAction(
       actionId: 'unique-harvest',
       action: ValleyActionType.harvest,
@@ -85,12 +152,30 @@ void main() {
       action: ValleyActionType.harvest,
     );
     expect(repeated.state.toJson(), first.state.toJson());
+    expect(repeated.actorId, first.actorId);
     expect((await repository.loadValleyWorldState()).day, 2);
     expect(await repository.loadValleyLedger(), hasLength(1));
     expect(await repository.loadValleyEvents(), hasLength(1));
+    expect((await repository.loadValleyLedger()).single['actor_id'], 'governor_1');
   });
 
-  test('failed action does not advance time or create ledger entries', () async {
+  test('same action id cannot be replayed as a different action', () async {
+    await repository.settleValleyAction(
+      actionId: 'collision-id',
+      action: ValleyActionType.harvest,
+    );
+    await expectLater(
+      repository.settleValleyAction(
+        actionId: 'collision-id',
+        action: ValleyActionType.store,
+      ),
+      throwsStateError,
+    );
+    expect((await repository.loadValleyWorldState()).day, 2);
+    expect(await repository.loadValleyLedger(), hasLength(1));
+  });
+
+  test('failed repository action creates no ledger or event', () async {
     await repository.loadValleyWorldState();
     await expectLater(
       repository.settleValleyAction(
@@ -104,9 +189,9 @@ void main() {
     expect(await repository.loadValleyEvents(), isEmpty);
   });
 
-  test('world simulation schema is version 4 and keeps legacy tables', () async {
+  test('schema v5 preserves legacy tables and adds actor attribution', () async {
     final db = await database.database;
-    expect(await db.getVersion(), 4);
+    expect(await db.getVersion(), 5);
     final rows = await db.rawQuery(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
     );
@@ -123,5 +208,7 @@ void main() {
       'world_resource_ledger',
       'world_events',
     ]));
+    final columns = await db.rawQuery('PRAGMA table_info(world_resource_ledger)');
+    expect(columns.map((row) => row['name']), contains('actor_id'));
   });
 }
