@@ -191,7 +191,7 @@ public sealed class PopulationAgricultureEconomyPhaseTests
                 "economy" => new EconomyDailyPhase(),
                 _ => new NoOpPhase(id, index)
             })).ToArray();
-        var kernel = new IntegratedWorldKernel(State(), phases.Take(7).Append(
+        var kernel = new IntegratedWorldKernel(State(), phases.Take(8).Append(
             new FailingPhase()).ToArray());
         var before = kernel.ReadSnapshot();
 
@@ -208,8 +208,8 @@ public sealed class PopulationAgricultureEconomyPhaseTests
     private sealed class FailingPhase : IWorldSequentialTickPhase<IntegratedWorldState>
     {
         public string PhaseId => "tasks";
-        public int Order => 7;
-        public IReadOnlyList<string> DependsOn => ["cultivation"];
+        public int Order => 9;
+        public IReadOnlyList<string> DependsOn => ["society"];
         public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
             ExecuteWithEvents(candidate, context).State;
         public (IntegratedWorldState State, IReadOnlyList<WorldEvent> Events) ExecuteWithEvents(
