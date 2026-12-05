@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'analysis_options.yaml'
   workflow_dispatch:
 
 concurrency:
