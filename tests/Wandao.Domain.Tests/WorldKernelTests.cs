@@ -86,8 +86,6 @@ public sealed class WorldKernelTests
         };
 
         var failed = kernel.RunWorldTick(new WorldTickContext("tick-fail", new WorldDay(2), 0), phases);
-        var retry = kernel.RunWorldTick(new WorldTickContext("tick-fail", new WorldDay(2), 0),
-            [new Phase("first", 1, [], 1)]);
 
         Assert.False(failed.Committed);
         Assert.Equal(10, failed.State.Balance);
@@ -95,6 +93,9 @@ public sealed class WorldKernelTests
         Assert.Empty(kernel.State.Trace);
         Assert.Empty(kernel.EventLog);
         Assert.Equal(0, kernel.Revision);
+
+        var retry = kernel.RunWorldTick(new WorldTickContext("tick-fail", new WorldDay(2), 0),
+            [new Phase("first", 1, [], 1)]);
         Assert.True(retry.Committed);
         Assert.Equal(11, kernel.State.Balance);
         Assert.Single(kernel.EventLog);
