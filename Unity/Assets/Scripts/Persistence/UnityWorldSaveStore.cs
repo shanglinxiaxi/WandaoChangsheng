@@ -83,7 +83,7 @@ namespace Wandao.UnityRuntime.Persistence
                     sequence = checkpoint.Sequence,
                     previousCheckpointId = checkpoint.PreviousCheckpointId,
                     stateSha256 = hash,
-                    statePayload = payload
+                    worldState = stateDto
                 };
                 var bytes = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(envelope, Formatting.None));
                 var path = Path.Combine(_directory, "checkpoint-" + checkpoint.Sequence.ToString("D8") + ".json");
@@ -134,11 +134,13 @@ namespace Wandao.UnityRuntime.Persistence
                 if (envelope == null) throw new InvalidDataException("存档文件为空：" + Path.GetFileName(file));
                 if (envelope.formatVersion != WorldSaveEnvelopeDto.CurrentFormatVersion)
                     throw new InvalidDataException("不支持的存档格式版本：" + envelope.formatVersion);
-                if (string.IsNullOrEmpty(envelope.statePayload) ||
-                    !StringComparer.Ordinal.Equals(Sha256(envelope.statePayload), envelope.stateSha256))
+                if (envelope.worldState == null)
+                    throw new InvalidDataException("存档缺少世界状态 DTO：" + envelope.checkpointId);
+                var payload = JsonConvert.SerializeObject(envelope.worldState, Formatting.None, _json);
+                if (!StringComparer.Ordinal.Equals(Sha256(payload), envelope.stateSha256))
                     throw new InvalidDataException("存档 SHA-256 校验失败：" + envelope.checkpointId);
 
-                var state = JsonConvert.DeserializeObject<IntegratedWorldState>(envelope.statePayload, _json);
+                var state = envelope.worldState.ToDomain(JsonSerializer.Create(_json));
                 if (state == null) throw new InvalidDataException("无法反序列化世界状态：" + envelope.checkpointId);
                 if (state.SchemaVersion != envelope.domainSchemaVersion ||
                     state.Society.Day != envelope.worldDay)
