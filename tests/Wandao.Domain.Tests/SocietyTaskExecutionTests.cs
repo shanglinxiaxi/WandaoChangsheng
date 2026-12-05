@@ -107,6 +107,35 @@ public sealed class SocietyTaskExecutionTests
     }
 
     [Fact]
+    public void Household_split_allocates_existing_debt_without_minting_or_erasing_liabilities()
+    {
+        var initial = SplitState() with
+        {
+            EconomicAccounts =
+            [
+                new EconomicAccount("home-cash", "home", EconomicAccountKind.Household,
+                    "CNY", -100, CreditLimit: 200)
+            ],
+            TaskAssignments =
+            [
+                new SocietyTaskAssignment("split-family", 11, ["p1", "p2"])
+            ]
+        };
+
+        var next = new TaskDailyPhase().ExecuteWithEvents(initial,
+            new WorldTickContext("split-debt", new WorldDay(12), 0)).State;
+        var parent = next.EconomicAccountItems.Single(item => item.Id == "home-cash");
+        var child = next.EconomicAccountItems.Single(item => item.Id == "home-young:cash");
+
+        Assert.Equal(-80, parent.Balance);
+        Assert.Equal(-20, child.Balance);
+        Assert.Equal(20, child.CreditLimit);
+        Assert.Equal(-100, next.EconomicAccountItems.Sum(item => item.Balance));
+        Assert.Single(next.EconomicLedgerItems);
+        Assert.Equal("household_split_liability", next.EconomicLedgerItems.Single().EntryType);
+    }
+
+    [Fact]
     public void Migration_runs_inside_default_kernel_commit_and_publishes_task_event()
     {
         var initial = MigrationState() with
