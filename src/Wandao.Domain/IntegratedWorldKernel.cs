@@ -26,7 +26,7 @@ public sealed class IntegratedWorldKernel
             initialState.EventItems.Select(item => new WorldEvent(
                 item.Id, new WorldDay(item.Day), item.Type, item.SubjectId ?? "world", item.Summary)));
         _commands = new WorldTransactionEngine();
-        TickPhases = Array.AsReadOnly((initialTickPhases ?? []).ToArray());
+        TickPhases = Array.AsReadOnly((initialTickPhases ?? IntegratedWorldTickPipeline.CreateDefault()).ToArray());
         if (TickPhases.Any(x => x is null || x.PhaseId == DayAdvancePhaseId) ||
             TickPhases.Select(x => x.PhaseId).Distinct(StringComparer.Ordinal).Count() != TickPhases.Count)
             throw new ArgumentException("WorldTick 阶段为空、ID 重复或占用了内核保留 ID", nameof(initialTickPhases));
