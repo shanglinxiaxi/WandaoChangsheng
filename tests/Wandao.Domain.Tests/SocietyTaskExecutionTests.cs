@@ -131,6 +131,43 @@ public sealed class SocietyTaskExecutionTests
     }
 
     [Fact]
+    public void Inheritance_transfers_existing_debt_only_when_heir_credit_can_cover_it()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(7199,
+                [
+                    new Person("parent", "长者", SocietyRole.Farmer, "river", "home",
+                        EconomicAccountId: "parent-cash"),
+                    new Person("child", "继承人", SocietyRole.Farmer, "river", "home",
+                        EconomicAccountId: "child-cash")
+                ],
+                [new Household("home", "river", Population: 2, Grain: 20)],
+                [new Region("river", "河谷")], [], []),
+            EconomicAccounts:
+            [
+                new EconomicAccount("parent-cash", "parent", EconomicAccountKind.Household,
+                    "CNY", -40, CreditLimit: 100),
+                new EconomicAccount("child-cash", "child", EconomicAccountKind.Household,
+                    "CNY", 20, CreditLimit: 50)
+            ],
+            PersonProfiles:
+            [
+                new PersonLifeProfile("parent", PersonSex.Male, 1, Health: 0),
+                new PersonLifeProfile("child", PersonSex.Male, 1, FatherId: "parent")
+            ]);
+
+        var next = new SocietyDynamicsDailyPhase().Execute(initial,
+            new WorldTickContext("inherit-debt", new WorldDay(7200), 0));
+
+        Assert.Equal(0, next.EconomicAccountItems.Single(item => item.Id == "parent-cash").Balance);
+        Assert.Equal(-20, next.EconomicAccountItems.Single(item => item.Id == "child-cash").Balance);
+        var inheritance = Assert.Single(next.InheritanceRecordItems);
+        Assert.Equal(40, inheritance.Amount);
+        Assert.True(inheritance.LiabilityTransferred);
+        Assert.Equal(0, next.EconomicAccountItems.Sum(item => item.Balance));
+    }
+
+    [Fact]
     public void Household_split_allocates_existing_debt_without_minting_or_erasing_liabilities()
     {
         var initial = SplitState() with
