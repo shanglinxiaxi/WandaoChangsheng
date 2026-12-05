@@ -81,9 +81,9 @@ class _SignInPageState extends State<SignInPage> {
     final snapshot = _snapshot;
     final state = snapshot?.state ?? const SignInState();
     final todayKey = SignInCalendar.dateKey(DateTime.now());
-    final signedToday = state?.lastSignInDate == todayKey;
-    final next = state == null ? null : SignInRewardCatalog.next(state.totalDays);
-    final progress = next == null || state == null
+    final signedToday = state.lastSignInDate == todayKey;
+    final next = SignInRewardCatalog.next(state.totalDays);
+    final progress = next == null
         ? 1.0
         : (state.totalDays / next.days).clamp(0.0, 1.0);
 
