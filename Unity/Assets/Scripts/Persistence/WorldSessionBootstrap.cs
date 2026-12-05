@@ -1,6 +1,5 @@
 using System;
 using Wandao.Domain;
-using Wandao.UnityRuntime.Persistence;
 using UnityEngine;
 
 namespace Wandao.UnityRuntime
@@ -22,7 +21,7 @@ namespace Wandao.UnityRuntime
             var host = WorldKernelHost.CreatePersistentHost();
             if (host.IsReady) return;
 
-            var store = new UnityWorldSaveStore();
+            var store = UnityPersistentWorldSaveStoreFactory.Create();
             host.InitializeFromStore(store, factory.CreateInitialWorld);
             Debug.Log("万道长生世界会话已就绪，游戏日：" + host.ReadWorldState().Society.Day);
         }
