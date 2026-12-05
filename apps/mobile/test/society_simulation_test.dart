@@ -116,7 +116,7 @@ void main() {
     expect(next.people.firstWhere((p)=>p.id=='f2').experience,1);
   });
 
-  test('daily settlement is atomic and idempotent; schema v7 exists', () async {
+  test('daily settlement is atomic and idempotent; schema v8 exists', () async {
     const initial=SocietyWorldState(day:90,
       households:[SocietyHousehold(id:'h',regionId:'r')],
       regions:[SocietyRegion(id:'r',name:'河谷')]);
@@ -127,9 +127,9 @@ void main() {
     expect(replay.state.toJson(),first.state.toJson());
     expect((await repository.loadSocietyWorldState()).day,91);
     final db=await database.database;
-    expect(await db.getVersion(),7);
+    expect(await db.getVersion(),8);
     final tables=await db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'");
-    expect(tables.map((r)=>r['name']),containsAll(['society_world_state','society_day_receipts','world_tick_receipts']));
+    expect(tables.map((r)=>r['name']),containsAll(['society_world_state','society_day_receipts','world_tick_receipts','integrated_world_state','integrated_world_tick_receipts']));
   });
 
 
@@ -137,13 +137,33 @@ void main() {
     const initial = SocietyWorldState(day: 1,
       households: [SocietyHousehold(id: 'h', regionId: 'river', grain: 20)],
       regions: [SocietyRegion(id: 'river', name: '河谷')]);
+    final initialIntegrated = IntegratedWorldState(
+      society: initial,
+      land: const [
+        WorldLandParcel(
+          id: 'field-h', regionId: 'river', area: 2, quality: 80,
+          ownerId: 'h', use: WorldLandUse.farmland,
+        ),
+      ],
+      stocks: const [
+        WorldResourceStock(regionId: 'river', items: {'timber': 20, 'stone': 20}),
+      ],
+      health: const [
+        WorldHealthRecord(householdId: 'h', diseaseBurden: 10, sanitation: 60),
+      ],
+    );
     final first = await repository.settleWorldTick(
       tickId: 'world-tick-1',
       action: ValleyActionType.harvest,
       initialSocietyState: initial,
+      initialIntegratedState: initialIntegrated,
     );
     expect(first.valley.state.day, 2);
     expect(first.society.state.day, 2);
+    expect(first.integrated, isNotNull);
+    expect(first.integrated!.society.day, 2);
+    expect(first.integrated!.land.single.quality, 80);
+    expect(first.integrated!.health.single.householdId, 'h');
 
     final replay = await repository.settleWorldTick(
       tickId: 'world-tick-1',
@@ -154,6 +174,7 @@ void main() {
     expect(replay.society.state.toJson(), first.society.state.toJson());
     expect(replay.ledger.length, first.ledger.length);
     expect(replay.events.length, first.events.length);
+    expect(replay.integrated!.toJson(), first.integrated!.toJson());
     expect((await repository.loadValleyWorldState()).day, 2);
     expect((await repository.loadSocietyWorldState()).day, 2);
   });
