@@ -18,7 +18,7 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
         IntegratedWorldState candidate, WorldTickContext context)
     {
         var people = candidate.Society.People
-            .Select(person => person with { Energy = Math.Min(100, person.Energy + 1) })
+            .Select(person => person with { Energy = person.Energy > 0 ? Math.Min(100, person.Energy + 1) : 0 })
             .ToList();
         var households = candidate.Society.Households.ToList();
         var regions = candidate.Society.Regions.ToList();
