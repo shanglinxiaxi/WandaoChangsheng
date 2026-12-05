@@ -17,7 +17,13 @@ public sealed class TaskDailyPhaseTests
             [new Household("home", "river", Population: 10)],
             [new Region("river", "河谷")],
             tasks,
-            completed ?? []));
+            completed ?? []),
+        EconomicAccounts:
+        [
+            new EconomicAccount("buyer", "买方", EconomicAccountKind.Household, "CNY", 100),
+            new EconomicAccount("seller", "卖方", EconomicAccountKind.Merchant, "CNY", 0)
+        ],
+        EconomicInventories: [new EconomicInventory("seller", "grain", 5)]);
 
     [Fact]
     public void In_progress_assignment_status_preserves_existing_serialized_enum_values()
@@ -37,7 +43,8 @@ public sealed class TaskDailyPhaseTests
             new SocietyTask("harvest-farmer", SocietyAction.Harvest, ["farmer"], "river",
                 HouseholdId: "home", Priority: 5),
             new SocietyTask("trade-merchant", SocietyAction.Trade, ["merchant"], "river",
-                DependsOn: ["rest-farmer"], Priority: 20),
+                DependsOn: ["rest-farmer"], Priority: 20, CommodityId: "grain",
+                BuyerAccountId: "buyer", SellerAccountId: "seller", UnitPrice: 1),
             new SocietyTask("trade-wrong-role", SocietyAction.Trade, ["farmer"], "river",
                 Priority: 1),
             new SocietyTask("transport-exhausted", SocietyAction.Transport, ["carrier"], "river",
@@ -63,7 +70,8 @@ public sealed class TaskDailyPhaseTests
         var initial = State([
             new SocietyTask("rest-farmer", SocietyAction.Rest, ["farmer"], "river"),
             new SocietyTask("trade-merchant", SocietyAction.Trade, ["merchant"], "river",
-                DependsOn: ["rest-farmer"])
+                DependsOn: ["rest-farmer"], CommodityId: "grain",
+                BuyerAccountId: "buyer", SellerAccountId: "seller", UnitPrice: 1)
         ], ["rest-farmer"]);
 
         var next = new TaskDailyPhase().Execute(initial,
