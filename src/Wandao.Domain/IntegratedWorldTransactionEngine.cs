@@ -17,7 +17,7 @@ public sealed record LandParcel(
 
 public sealed record ResourceStock(string RegionId, IReadOnlyDictionary<string, int> Items);
 public sealed record HealthRecord(string HouseholdId, int DiseaseBurden = 10, int Sanitation = 50, int Nutrition = 60, int LastOutbreakDay = 0);
-public sealed record Contractor(string Id, string RegionId, string Name, IReadOnlyDictionary<string, int> Skills, int AvailableLabor, int Reputation = 50, bool Active = true);
+public sealed record Contractor(string Id, string RegionId, string Name, IReadOnlyDictionary<string, int> Skills, int AvailableLabor, int Reputation = 50, bool Active = true, string? AccountId = null);
 public sealed record WorldEventRecord(string Id, int Day, string Type, string Summary, string? SubjectId = null);
 
 public sealed record Person(
@@ -430,6 +430,15 @@ public sealed class WorldTransactionEngine
         foreach (var stock in state.StockItems)
             if (!regions.Contains(stock.RegionId) || stock.Items.Values.Any(x => x < 0))
                 throw new InvalidOperationException($"材料库存数据无效：{stock.RegionId}");
+        ids.Clear();
+        foreach (var contractor in state.ContractorItems)
+            if (string.IsNullOrWhiteSpace(contractor.Id) || !ids.Add(contractor.Id) ||
+                !regions.Contains(contractor.RegionId) || contractor.AvailableLabor < 0 ||
+                contractor.Reputation is < 0 or > 100 ||
+                contractor.Skills.Values.Any(skill => skill < 0 || skill > 100) ||
+                contractor.AccountId is not null &&
+                    !state.EconomicAccountItems.Any(account => account.Id == contractor.AccountId))
+                throw new InvalidOperationException($"承包方数据无效：{contractor.Id}");
         foreach (var task in state.Society.Tasks)
             if (!regions.Contains(task.RegionId) || task.Amount < 0 ||
                 task.ActorIds.Distinct(StringComparer.Ordinal).Count() != task.ActorIds.Count)
