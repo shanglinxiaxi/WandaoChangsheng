@@ -4,6 +4,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:wandao_changsheng/domain/character.dart';
 import 'package:wandao_changsheng/domain/core_game_repository.dart';
 import 'package:wandao_changsheng/domain/faction.dart';
+import 'package:wandao_changsheng/domain/dungeon.dart';
 import 'package:wandao_changsheng/domain/game_database.dart';
 
 void main() {
@@ -66,14 +67,33 @@ void main() {
     expect(restored.resources['spirit_stone'], 100);
   });
 
+  test('world archive survives repository reload', () async {
+    const dungeon = Dungeon(
+      id: 'world-1',
+      name: '青木灵境·秘境',
+      seed: 42,
+      ecology: '青木灵境',
+      resources: ['青灵草', '木灵露'],
+      danger: 3,
+      disposition: DungeonDisposition.preserved,
+      parentIds: ['parent-a'],
+    );
+    await repository.saveDungeon(dungeon);
+    final restored = await repository.loadDungeons();
+    expect(restored, hasLength(1));
+    expect(restored.single.id, 'world-1');
+    expect(restored.single.disposition, DungeonDisposition.preserved);
+    expect(restored.single.parentIds, ['parent-a']);
+  });
+
   test('database schema upgrade preserves existing inventory and sign-in data', () async {
     final db = await database.database;
     final version = await db.getVersion();
-    expect(version, 2);
+    expect(version, 3);
     final tables = await db.rawQuery(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
     );
     final names = tables.map((row) => row['name']).toSet();
-    expect(names, containsAll(['items', 'inventory', 'sign_in_state', 'characters', 'factions']));
+    expect(names, containsAll(['items', 'inventory', 'sign_in_state', 'characters', 'factions', 'world_archives']));
   });
 }
