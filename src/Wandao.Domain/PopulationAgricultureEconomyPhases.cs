@@ -133,7 +133,7 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
                     var priorProfile = candidate.PersonProfileItems
                         .FirstOrDefault(profile => profile.PersonId == resident.Id);
                     var deceasedProfile = (priorProfile ?? new PersonLifeProfile(
-                        resident.Id, BirthDay: Math.Max(1, context.Day.Value - (home.AgeYears > 0 ? home.AgeYears : 25) * 360),
+                        resident.Id, BirthDay: (int)Math.Clamp((long)context.Day.Value - (long)(home.AgeYears > 0 ? home.AgeYears : 25) * 360, int.MinValue, int.MaxValue),
                         Health: Math.Clamp(100 - priorHealth.DiseaseBurden / 2, 0, 100)))
                         with
                         {
