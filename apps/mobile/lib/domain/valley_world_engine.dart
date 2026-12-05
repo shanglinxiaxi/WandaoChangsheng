@@ -197,6 +197,7 @@ class ValleyWorldEngine {
     switch (action) {
       case ValleyActionType.harvest:
         if (state.farmland == 0) throw StateError('没有可耕作土地');
+        if (state.fieldGrain > 0) throw StateError('田间仍有未入仓粮食，请先安排入仓');
         final produced = state.farmland * (8 + state.actorSkill);
         next = state.copyWith(
           fieldGrain: state.fieldGrain + produced,
