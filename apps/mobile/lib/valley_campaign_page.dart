@@ -377,6 +377,11 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         skills: {'construction': 9, 'engineering': 10, 'fortification': 12, 'tactics': 8},
         availableLabor: 36, reputation: 76,
       ),
+      WorldContractor(
+        id: 'westpass-garrison-builders', regionId: 'westpass', name: '西陉关营造队',
+        skills: {'construction': 8, 'engineering': 7, 'fortification': 12, 'craftsmanship': 5},
+        availableLabor: 30, reputation: 78,
+      ),
     ],
   );
 
