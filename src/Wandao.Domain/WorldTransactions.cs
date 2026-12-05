@@ -87,14 +87,15 @@ public sealed class WorldTransactionCoordinator<TState>
         TState initialState,
         IEnumerable<IWorldIntentHandler<TState>> handlers)
     {
-        _state = initialState ?? throw new ArgumentNullException(nameof(initialState));
+        ArgumentNullException.ThrowIfNull(initialState);
+        _state = initialState.DeepClone();
         _handlers = handlers.ToDictionary(x => x.IntentType, StringComparer.Ordinal);
         var violations = _state.ValidateInvariants();
         if (violations.Count > 0)
             throw new ArgumentException("初始世界状态不满足约束：" + string.Join("；", violations), nameof(initialState));
     }
 
-    public TState State { get { lock (_gate) return _state; } }
+    public TState State { get { lock (_gate) return _state.DeepClone(); } }
     public long Revision { get { lock (_gate) return _revision; } }
     public IReadOnlyList<WorldEvent> EventLog
     {
@@ -232,17 +233,20 @@ public sealed class WorldTransactionCoordinator<TState>
             }
 
             var nextRevision = checked(_revision + 1);
+            var committedState = next.DeepClone();
+            var resultState = committedState.DeepClone();
+            var resultEvents = pendingEvents.ToArray();
             var nextEventLog = _eventLog.Concat(pendingEvents).ToArray();
             var nextReceipts = new HashSet<string>(_receipts, StringComparer.Ordinal);
             foreach (var id in receiptIds) nextReceipts.Add(id);
             nextReceipts.Add(transactionId);
 
             // Prepare every allocation before swapping the committed references under the lock.
-            _state = next;
+            _state = committedState;
             _eventLog = nextEventLog;
             _receipts = nextReceipts;
             _revision = nextRevision;
-            return new WorldKernelResult<TState>(true, null, _state, _revision, pendingEvents.ToArray());
+            return new WorldKernelResult<TState>(true, null, resultState, _revision, resultEvents);
         }
         catch (OverflowException)
         {
@@ -255,7 +259,7 @@ public sealed class WorldTransactionCoordinator<TState>
     }
 
     private WorldKernelResult<TState> Rejected(string reason) =>
-        new(false, reason, _state, _revision, []);
+        new(false, reason, _state.DeepClone(), _revision, []);
 
     private static IReadOnlyList<IWorldTickPhase<TState>> OrderPhases(
         IReadOnlyList<IWorldTickPhase<TState>> phases)
