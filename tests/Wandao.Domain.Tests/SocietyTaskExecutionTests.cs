@@ -57,6 +57,8 @@ public sealed class SocietyTaskExecutionTests
             new WorldTickContext("migration-execution", new WorldDay(12), 0));
 
         var next = result.State;
+        Assert.True(next.TaskAssignmentItems.Single().Status == TaskAssignmentStatus.Completed,
+            next.TaskAssignmentItems.Single().Note);
         Assert.Equal("coast", next.Society.Households.Single().RegionId);
         Assert.All(next.Society.People, person => Assert.Equal("coast", person.RegionId));
         Assert.Equal(22, next.HealthItems.Single().DiseaseBurden);
