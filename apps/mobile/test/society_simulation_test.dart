@@ -386,7 +386,7 @@ void main() {
     expect(second.tasks, isEmpty);
   });
 
-  test('task dependency graph rejects direct and indirect cycles before settlement', () {
+  test('task dependency graph rejects direct and indirect cycles before settlement', () async {
     const cyclic = SocietyWorldState(
       tasks: [
         SocietyTask(id: 'a', action: SocietyAction.rest, actorIds: ['p'],
@@ -399,7 +399,7 @@ void main() {
       () => const SocietySimulationEngine().settleDay(cyclic),
       throwsA(isA<StateError>()),
     );
-    expectLater(
+    await expectLater(
       repository.saveSocietyWorldState(cyclic),
       throwsA(isA<StateError>()),
     );
