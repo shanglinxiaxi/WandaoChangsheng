@@ -42,9 +42,9 @@ public sealed class WorldKernelTests
             new TestState(10, []), Array.Empty<IWorldIntentHandler<TestState>>());
 
         var committed = kernel.CommitSnapshot("tx-1", 0, new WorldDay(1),
-            state => state with { Balance = 15 });
+            state => (state with { Balance = 15 }, (IReadOnlyList<WorldEvent>)[]));
         var stale = kernel.CommitSnapshot("tx-2", 0, new WorldDay(1),
-            state => state with { Balance = 99 });
+            state => (state with { Balance = 99 }, (IReadOnlyList<WorldEvent>)[]));
 
         Assert.True(committed.Committed);
         Assert.False(stale.Committed);
@@ -129,7 +129,7 @@ public sealed class WorldKernelTests
         var kernel = new WorldTransactionCoordinator<TestState>(
             new TestState(10, []), Array.Empty<IWorldIntentHandler<TestState>>());
         var first = Task.Run(() => kernel.CommitSnapshot("parallel-a", 0, new WorldDay(1),
-            state => state with { Balance = state.Balance + 1 }));
+            state => (state with { Balance = state.Balance + 1 }, (IReadOnlyList<WorldEvent>)[])));
         var second = Task.Run(() => kernel.CommitSnapshot("parallel-b", 0, new WorldDay(1),
             state => state with { Balance = state.Balance + 1 }));
 
