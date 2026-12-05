@@ -485,10 +485,28 @@ public sealed class WorldTransactionEngine
                 contractor.AccountId is not null &&
                     !state.EconomicAccountItems.Any(account => account.Id == contractor.AccountId))
                 throw new InvalidOperationException($"承包方数据无效：{contractor.Id}");
+        ids.Clear();
         foreach (var task in state.Society.Tasks)
-            if (!regions.Contains(task.RegionId) || task.Amount < 0 ||
-                task.ActorIds.Distinct(StringComparer.Ordinal).Count() != task.ActorIds.Count)
+            if (string.IsNullOrWhiteSpace(task.Id) || !ids.Add(task.Id) ||
+                !Enum.IsDefined(task.Action) || !regions.Contains(task.RegionId) || task.Amount <= 0 ||
+                task.ActorIds.Count == 0 ||
+                task.ActorIds.Distinct(StringComparer.Ordinal).Count() != task.ActorIds.Count ||
+                task.ActorIds.Any(actorId => !state.Society.People.Any(person => person.Id == actorId)) ||
+                task.HouseholdId is not null &&
+                    !state.Society.Households.Any(home => home.Id == task.HouseholdId) ||
+                task.DependsOn?.Distinct(StringComparer.Ordinal).Count() != task.DependsOn?.Count ||
+                task.DependsOn?.Contains(task.Id, StringComparer.Ordinal) == true ||
+                task.RouteCost < 0 || task.RouteToll < 0 || task.RouteDanger is < 0 or > 100 ||
+                task.TravelDays < 0)
                 throw new InvalidOperationException($"社会任务数据无效：{task.Id}");
+        if (state.Society.CompletedTaskIds.Distinct(StringComparer.Ordinal).Count() !=
+            state.Society.CompletedTaskIds.Count)
+            throw new InvalidOperationException("已完成任务编号重复");
+        foreach (var task in state.Society.Tasks)
+            foreach (var dependency in task.DependsOn ?? [])
+                if (!state.Society.CompletedTaskIds.Contains(dependency, StringComparer.Ordinal) &&
+                    !state.Society.Tasks.Any(candidate => candidate.Id == dependency))
+                    throw new InvalidOperationException($"任务依赖不存在：{task.Id}/{dependency}");
         ids.Clear();
         foreach (var item in state.EventItems)
             if (string.IsNullOrWhiteSpace(item.Id) || !ids.Add(item.Id) ||
@@ -568,7 +586,8 @@ public sealed class WorldTransactionEngine
         ids.Clear();
         foreach (var assignment in state.TaskAssignmentItems)
             if (string.IsNullOrWhiteSpace(assignment.TaskId) ||
-                !state.Society.Tasks.Any(task => task.Id == assignment.TaskId) ||
+                (!state.Society.Tasks.Any(task => task.Id == assignment.TaskId) &&
+                 !state.Society.CompletedTaskIds.Contains(assignment.TaskId, StringComparer.Ordinal)) ||
                 assignment.AssignedDay < 1 || assignment.AssignedDay > state.Society.Day + 1 ||
                 assignment.ActorIds.Count == 0 ||
                 assignment.ActorIds.Distinct(StringComparer.Ordinal).Count() != assignment.ActorIds.Count ||
