@@ -685,6 +685,7 @@ class WorldTransactionEngine {
     final parcels = working.land.toList();
     final buildings = working.buildings.toList();
     final projects = working.projects.toList();
+    final contractors = working.contractors.toList();
     final stocks = working.stocks.toList();
     final events = working.events.toList();
     final summaries = <String>[];
