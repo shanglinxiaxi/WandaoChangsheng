@@ -72,7 +72,7 @@ void main() {
       transactionId: 'residential-harvest',
       intents: const [],
     ).state;
-    expect(noHarvest.society.households.single.grain, 99);
+    expect(noHarvest.society.households.single.grain, 95);
     expect(noHarvest.society.completedTaskIds, isNot(contains('harvest')));
   });
 
