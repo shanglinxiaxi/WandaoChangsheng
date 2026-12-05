@@ -554,16 +554,6 @@ void main() {
           SocietyRegion(id: 'river', name: '河谷', warehouse: 100, capacity: 200, treasury: 1000),
           SocietyRegion(id: 'harbor', name: '东港', capacity: 200),
         ],
-        tasks: [
-          SocietyTask(
-            id: 'transport',
-            action: SocietyAction.transport,
-            actorIds: ['carrier'],
-            regionId: 'river',
-            targetRegionId: 'harbor',
-            amount: 10,
-          ),
-        ],
       ),
       buildings: buildings,
       map: const WorldMapState(
