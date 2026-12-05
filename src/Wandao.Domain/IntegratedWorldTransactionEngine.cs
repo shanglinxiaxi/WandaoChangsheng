@@ -50,7 +50,10 @@ public sealed record Region(
     int TransportCost = 2, int Treasury = 100, int Order = 60,
     int DemandBonus = 0, int Competition = 1, int StorageProtection = 0,
     int ConstructionDemand = 0, string? TreasuryAccountId = null,
-    string? FiscalExpenseAccountId = null);
+    string? FiscalExpenseAccountId = null, int HousingDemand = 0,
+    int HousingPrice = 100, int WageIndex = 100,
+    int LaborSupply = 0, int LaborDemand = 0,
+    int MigrationInflow = 0, int MigrationOutflow = 0);
 
 public sealed record SocietyTask(
     string Id, SocietyAction Action, IReadOnlyList<string> ActorIds,
