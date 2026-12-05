@@ -13,9 +13,10 @@ enum ValleyWeather { clear, rain, drought, storm }
 class SocietyPerson {
   const SocietyPerson({required this.id, required this.name, required this.role,
     this.skill = 1, this.energy = 10, this.experience = 0, this.level = 1,
-    this.regionId = 'river', this.active = true, this.workload = 0,
+    this.regionId = 'river', this.householdId, this.active = true, this.workload = 0,
     this.skills = const <String, int>{}});
   final String id, name, regionId;
+  final String? householdId;
   final SocietyRole role;
   final int skill, energy, experience, level, workload;
   final bool active;
@@ -40,18 +41,18 @@ class SocietyPerson {
   }
 
   SocietyPerson copyWith({int? skill, int? energy, int? experience, int? level,
-    int? workload, Map<String, int>? skills}) =>
-      SocietyPerson(id:id,name:name,role:role,regionId:regionId,active:active,
+    int? workload, String? regionId, String? householdId, Map<String, int>? skills}) =>
+      SocietyPerson(id:id,name:name,role:role,regionId:regionId??this.regionId,householdId:householdId??this.householdId,active:active,
         skill:skill??this.skill,energy:energy??this.energy,
         experience:experience??this.experience,level:level??this.level,
         workload:workload??this.workload,skills:skills??this.skills);
   Map<String,Object?> toJson()=>{'id':id,'name':name,'role':role.name,
-    'regionId':regionId,'skill':skill,'energy':energy,'experience':experience,
+    'regionId':regionId,'householdId':householdId,'skill':skill,'energy':energy,'experience':experience,
     'level':level,'workload':workload,'active':active,'skills':skills};
   factory SocietyPerson.fromJson(Map<String,dynamic> j)=>SocietyPerson(
     id:j['id'] as String,name:j['name'] as String,
     role:SocietyRole.values.byName(j['role'] as String),
-    regionId:j['regionId'] as String? ?? 'river',skill:j['skill'] as int? ?? 1,
+    regionId:j['regionId'] as String? ?? 'river',householdId:j['householdId'] as String?,skill:j['skill'] as int? ?? 1,
     energy:j['energy'] as int? ?? 10,experience:j['experience'] as int? ?? 0,
     level:j['level'] as int? ?? 1,workload:j['workload'] as int? ?? 0,
     active:j['active'] as bool? ?? true,
