@@ -108,6 +108,40 @@ public sealed class TaskDailyPhaseTests
     }
 
     [Fact]
+    public void Dispatch_prefers_the_worker_with_the_strongest_required_skill()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(10,
+                [
+                    new Person("novice", "新手农户", SocietyRole.Farmer, "river", "home",
+                        Energy: 80, Skills: new Dictionary<SocietySkill, int>
+                        {
+                            [SocietySkill.Agriculture] = 1
+                        }),
+                    new Person("expert", "熟练农户", SocietyRole.Farmer, "river", "home",
+                        Energy: 70, Skills: new Dictionary<SocietySkill, int>
+                        {
+                            [SocietySkill.Agriculture] = 9
+                        })
+                ],
+                [new Household("home", "river", Population: 2, Grain: 20)],
+                [new Region("river", "河谷", FieldGrain: 5)],
+                [new SocietyTask("harvest", SocietyAction.Harvest, ["novice"], "river",
+                    HouseholdId: "home")], []),
+            PersonProfiles:
+            [
+                new PersonLifeProfile("novice", PersonSex.Male, 1, Health: 90),
+                new PersonLifeProfile("expert", PersonSex.Male, 1, Health: 90)
+            ]);
+
+        var next = new TaskDailyPhase().Execute(initial,
+            new WorldTickContext("skill-ranked-dispatch", new WorldDay(11), 0));
+
+        Assert.Equal(["expert"], next.TaskAssignmentItems.Single().ActorIds);
+        Assert.Equal(["expert"], next.Society.Tasks.Single().ActorIds);
+    }
+
+    [Fact]
     public void Deferred_assignment_is_reassigned_after_original_worker_becomes_unavailable()
     {
         var initial = new IntegratedWorldState(
