@@ -464,7 +464,7 @@ class WorldTransactionEngine {
       }
     }
     for (final task in state.society.tasks) {
-      if (task.routeDistance < 0 || task.routeToll < 0 ||
+      if (task.routeCost < 0 || task.routeToll < 0 ||
           task.routeDanger < 0 || task.routeDanger > 100) {
         throw StateError('任务路线参数无效：${task.id}');
       }
@@ -693,7 +693,7 @@ class WorldTransactionEngine {
                 throw StateError('当前地图没有连接这两个地区的可用道路');
               }
               scheduledTask = task.copyWith(
-                routeDistance: route.travelCost,
+                routeCost: route.travelCost,
                 routeToll: route.toll,
                 routeDanger: route.danger.clamp(0, 100).toInt(),
               );
