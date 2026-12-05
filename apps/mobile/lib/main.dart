@@ -557,8 +557,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.account_balance_outlined,
               color: Color(0xFFD7BD88)),
-          title: const Text('世界 · 河谷州'),
-          subtitle: const Text('地区、人口、土地、市场、财政与建设的共同演化'),
+          title: Text('世界 · ${_names.regionName('river')}'),
+          subtitle: Text('${_names.regionName('river')}的人口、土地、市场、财政与建设共同演化'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
