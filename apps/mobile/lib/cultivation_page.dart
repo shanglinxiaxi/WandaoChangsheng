@@ -132,9 +132,9 @@ class _CultivationPageState extends State<CultivationPage> {
         _message = '${result.message} 成功率：${result.successChance}%。';
       });
     } catch (error) {
-      if (mounted) setState(() => _message = '突破未能结算：$error');
+      if (mounted) { setState(() => _message = '突破未能结算：$error'); }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) { setState(() => _busy = false); }
     }
   }
 
@@ -189,9 +189,9 @@ class _CultivationPageState extends State<CultivationPage> {
         _message = result.message;
       });
     } catch (error) {
-      if (mounted) setState(() => _message = '本次修炼未结算：$error');
+      if (mounted) { setState(() => _message = '本次修炼未结算：$error'); }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) { setState(() => _busy = false); }
     }
   }
 
