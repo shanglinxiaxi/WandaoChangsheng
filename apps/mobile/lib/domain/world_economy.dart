@@ -18,12 +18,16 @@ class WorldEconomicAccount {
   final int creditLimit;
   final Map<String, int> inventory;
 
-  WorldEconomicAccount copyWith({int? cash, int? creditLimit, Map<String, int>? inventory}) =>
-      WorldEconomicAccount(
-        id: id, ownerId: ownerId, regionId: regionId,
-        cash: cash ?? this.cash, creditLimit: creditLimit ?? this.creditLimit,
-        inventory: inventory ?? this.inventory,
-      );
+  WorldEconomicAccount copyWith({
+    String? regionId,
+    int? cash,
+    int? creditLimit,
+    Map<String, int>? inventory,
+  }) => WorldEconomicAccount(
+    id: id, ownerId: ownerId, regionId: regionId ?? this.regionId,
+    cash: cash ?? this.cash, creditLimit: creditLimit ?? this.creditLimit,
+    inventory: inventory ?? this.inventory,
+  );
 
   Map<String, Object?> toJson() => {
     'id': id, 'ownerId': ownerId, 'regionId': regionId,
