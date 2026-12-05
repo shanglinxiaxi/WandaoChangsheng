@@ -323,6 +323,45 @@ class SocietyConstructionEngine {
     return project.copyWith(progress: progress.clamp(0, 100).toInt());
   }
 
+  SocietyBuilding commission(
+    SocietyConstructionProject project, {
+    required Map<SocietySkill, int> inspectorSkills,
+  }) {
+    if (project.progress < 100) throw StateError('工程尚未达到竣工进度，不能验收');
+    if ((inspectorSkills[SocietySkill.engineering] ?? 0) < 3 ||
+        (inspectorSkills[SocietySkill.governance] ?? 0) < 2) {
+      throw StateError('竣工验收需要工程与治理知识');
+    }
+    return SocietyBuilding(
+      id: project.id,
+      regionId: project.regionId,
+      type: project.type,
+      condition: 100,
+    );
+  }
+
+  SocietyBuilding repair(
+    SocietyBuilding building, {
+    required int repairSkill,
+    required Map<String, int> materials,
+    required int treasury,
+  }) {
+    if (repairSkill < 3) throw StateError('修缮需要至少3级营造技能');
+    if (building.condition >= 100) throw StateError('建筑状态良好，无需修缮');
+    if ((materials['timber'] ?? 0) < 5 ||
+        (materials['stone'] ?? 0) < 5 ||
+        treasury < 5) {
+      throw StateError('修缮材料或财政不足');
+    }
+    return SocietyBuilding(
+      id: building.id,
+      regionId: building.regionId,
+      type: building.type,
+      level: building.level,
+      condition: (building.condition + 30).clamp(0, 100).toInt(),
+    );
+  }
+
   List<SocietyBuildingType> suggest({
     required int population,
     required int warehouseCapacity,
