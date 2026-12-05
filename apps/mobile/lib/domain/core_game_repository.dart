@@ -204,7 +204,7 @@ class CoreGameRepository {
         if (stored is! Map<String, dynamic>) {
           throw StateError('行动回执损坏，拒绝重复结算');
         }
-        return _decodeValleyResult(stored);
+        final replay = _decodeValleyResult(stored);\n        if (replay.action != action || replay.state.worldId != worldId ||\n            (actorId != null && replay.actorId != actorId)) {\n          throw StateError('行动编号已被其他行动使用，拒绝错误重放');\n        }\n        return replay;
       }
 
       final stateRows = await txn.query(
