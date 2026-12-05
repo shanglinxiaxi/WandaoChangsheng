@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'character.dart';
 import 'faction.dart';
+import 'dungeon.dart';
 import 'game_database.dart';
 
 /// Local-first persistence for the two primary game entities.
@@ -93,5 +94,34 @@ class CoreGameRepository {
   Future<void> deleteFaction(String id) async {
     final db = await _database.database;
     await db.delete('factions', where: 'id = ?', whereArgs: [id]);
+  }
+  Future<void> saveDungeon(Dungeon dungeon) async {
+    final db = await _database.database;
+    await db.insert(
+      'world_archives',
+      {
+        'id': dungeon.id,
+        'payload': jsonEncode(dungeon.toJson()),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<List<Dungeon>> loadDungeons() async {
+    final db = await _database.database;
+    final rows = await db.query('world_archives', orderBy: 'updated_at DESC');
+    return rows.map((row) {
+      final decoded = jsonDecode(row['payload'] as String);
+      if (decoded is! Map<String, dynamic>) {
+        throw StateError('Dungeon save is invalid');
+      }
+      return Dungeon.fromJson(decoded);
+    }).toList(growable: false);
+  }
+
+  Future<void> deleteDungeon(String id) async {
+    final db = await _database.database;
+    await db.delete('world_archives', where: 'id = ?', whereArgs: [id]);
   }
 }
