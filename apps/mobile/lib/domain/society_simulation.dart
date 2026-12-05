@@ -263,8 +263,14 @@ class SocietySimulationEngine {
           note='${home.id}迁往 ${task.targetRegionId}';ok=true;break;
         case SocietyAction.splitHousehold:
           if(home==null||task.amount<=0||task.amount>=home.population||homes.containsKey(task.id)){note='家庭分化人数或新家庭编号无效';break;}
-          final childShare=home.childCount*task.amount~/home.population;\n          final adultShare=home.adultCount*task.amount~/home.population;\n          final elderShare=home.elderCount*task.amount~/home.population;\n          homes[home.id]=home.copyWith(population:home.population-task.amount,grain:home.grain-(home.grain*task.amount~/home.population),childCount:home.childCount-childShare,adultCount:home.adultCount-adultShare,elderCount:home.elderCount-elderShare);
-          final childShare=home.childCount*task.amount~/home.population;\n          final adultShare=home.adultCount*task.amount~/home.population;\n          final elderShare=home.elderCount*task.amount~/home.population;\n          homes[task.id]=SocietyHousehold(id:task.id,regionId:home.regionId,population:task.amount,grain:home.grain*task.amount~/home.population,farmland:0,taxRate:home.taxRate,ownerId:home.ownerId,ageYears:home.ageYears,childCount:childShare,adultCount:adultShare,elderCount:elderShare);
+          final childShare=home.childCount*task.amount~/home.population;
+          final adultShare=home.adultCount*task.amount~/home.population;
+          final elderShare=home.elderCount*task.amount~/home.population;
+          homes[home.id]=home.copyWith(population:home.population-task.amount,grain:home.grain-(home.grain*task.amount~/home.population),childCount:home.childCount-childShare,adultCount:home.adultCount-adultShare,elderCount:home.elderCount-elderShare);
+          final childShare=home.childCount*task.amount~/home.population;
+          final adultShare=home.adultCount*task.amount~/home.population;
+          final elderShare=home.elderCount*task.amount~/home.population;
+          homes[task.id]=SocietyHousehold(id:task.id,regionId:home.regionId,population:task.amount,grain:home.grain*task.amount~/home.population,farmland:0,taxRate:home.taxRate,ownerId:home.ownerId,ageYears:home.ageYears,childCount:childShare,adultCount:adultShare,elderCount:elderShare);
           note=home.id+'分化出新家庭 '+task.id;ok=true;break;
         case SocietyAction.transferLand:
           if(home==null||task.targetRegionId==null||task.amount<=0||task.amount>home.farmland){note='土地转让面积或受让人无效';break;}
