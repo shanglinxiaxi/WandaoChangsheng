@@ -146,6 +146,7 @@ public sealed class PopulationAgricultureEconomyPhaseTests
                 "agriculture" => new AgricultureDailyPhase(),
                 "economy" => new EconomyDailyPhase(),
                 "construction" => new ConstructionDailyPhase(),
+                "governance" => new GovernanceDailyPhase(),
                 _ => new NoOpPhase(id, index)
             })).ToArray();
         var initial = State(day: 89, grain: 1000, warehouse: 1000);
