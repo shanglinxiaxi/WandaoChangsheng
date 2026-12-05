@@ -63,11 +63,11 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
             var infirmaryCount = candidate.BuildingItems.Count(building =>
                 building.RegionId == home.RegionId && building.Type == BuildingType.Infirmary &&
                 building.Condition >= 30);
-            var medicalSkill = candidate.Society.People
+            var medicalSkill = (int)Math.Min(1000L, candidate.Society.People
                 .Where(person => person.Active && person.RegionId == home.RegionId)
-                .Sum(person => person.SkillRank(SocietySkill.Medicine) +
-                    person.SkillRank(SocietySkill.Herbalism) / 2 +
-                    person.SkillRank(SocietySkill.PublicHealth) / 2);
+                .Sum(person => (long)person.SkillRank(SocietySkill.Medicine) +
+                    person.SkillRank(SocietySkill.Herbalism) / 2L +
+                    person.SkillRank(SocietySkill.PublicHealth) / 2L));
             var weatherPressure = environment.Weather switch
             {
                 WorldWeather.Storm => 2,
@@ -90,7 +90,7 @@ public sealed class PopulationDailyPhase : IWorldSnapshotTickPhase<IntegratedWor
             var outbreak = context.Day.Value % 180 == 0 &&
                 priorHealth.LastOutbreakDay < context.Day.Value && outbreakRoll < outbreakRisk;
             var outbreakPressure = outbreak ? 8 : 0;
-            var medicalRelief = Math.Min(4, infirmaryCount * 2 + medicalSkill / 3);
+            var medicalRelief = (int)Math.Min(4L, (long)infirmaryCount * 2 + medicalSkill / 3L);
             var diseaseBurden = Math.Clamp(priorHealth.DiseaseBurden +
                 weatherPressure + nutritionPressure + sanitationPressure +
                 contagionPressure + outbreakPressure - medicalRelief, 0, 100);
