@@ -3,6 +3,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:wandao_changsheng/domain/core_game_repository.dart';
 import 'package:wandao_changsheng/domain/game_database.dart';
 import 'package:wandao_changsheng/domain/society_simulation.dart';
+import 'package:wandao_changsheng/domain/valley_world_engine.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
