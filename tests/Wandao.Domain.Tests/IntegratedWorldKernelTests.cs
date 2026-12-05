@@ -117,6 +117,61 @@ public sealed class IntegratedWorldKernelTests
     }
 
     [Fact]
+    public void Economy_and_construction_phase_ledger_deltas_merge_without_lost_transfers()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(10, [], [], [
+                new Region("river", "河谷", TreasuryAccountId: "treasury",
+                    FiscalExpenseAccountId: "expense")
+            ], [], []),
+            Projects:
+            [
+                new ConstructionProject("project-1", "river", BuildingType.Granary,
+                    Progress: 40, Delegated: true,
+                    ContractorSkills: new Dictionary<SocietySkill, int>
+                    {
+                        [SocietySkill.Construction] = 3
+                    },
+                    ContractorId: "contractor", ContractTotal: 20,
+                    ContractPaid: 6, ContractDueDay: 30)
+            ],
+            Contractors:
+            [
+                new Contractor("contractor", "river", "承包队",
+                    new Dictionary<string, int> { ["Construction"] = 3 },
+                    AvailableLabor: 6, AccountId: "contractor-cash")
+            ],
+            EconomicAccounts:
+            [
+                new EconomicAccount("buyer", "home", EconomicAccountKind.Household, "CNY", 100),
+                new EconomicAccount("seller", "shop", EconomicAccountKind.Merchant, "CNY", 0),
+                new EconomicAccount("treasury", "river", EconomicAccountKind.Government, "CNY", 100),
+                new EconomicAccount("expense", "public", EconomicAccountKind.Business, "CNY", 0),
+                new EconomicAccount("contractor-cash", "contractor", EconomicAccountKind.Business, "CNY", 0)
+            ],
+            EconomicInventories: [new EconomicInventory("seller", "灵米", 5)],
+            MarketOrders:
+            [
+                new MarketOrder("buy", "river", "灵米", MarketOrderSide.Buy, "buyer", 5, 5, 12, 10),
+                new MarketOrder("sell", "river", "灵米", MarketOrderSide.Sell, "seller", 5, 5, 10, 10)
+            ]);
+        var kernel = new IntegratedWorldKernel(initial);
+
+        var result = kernel.RunWorldTick("cross-domain-ledger", 0, new WorldDay(11));
+
+        Assert.True(result.Committed, result.RejectionReason);
+        Assert.Equal(50, kernel.State.EconomicAccountItems.Single(x => x.Id == "buyer").Balance);
+        Assert.Equal(50, kernel.State.EconomicAccountItems.Single(x => x.Id == "seller").Balance);
+        Assert.Equal(92, kernel.State.EconomicAccountItems.Single(x => x.Id == "treasury").Balance);
+        Assert.Equal(8, kernel.State.EconomicAccountItems.Single(x => x.Id == "contractor-cash").Balance);
+        Assert.Equal(2, kernel.State.EconomicLedgerItems.Count);
+        Assert.Contains(kernel.State.EconomicLedgerItems, entry => entry.EntryType == "market_trade");
+        Assert.Contains(kernel.State.EconomicLedgerItems, entry => entry.EntryType == "construction_milestone");
+        Assert.Equal(200, kernel.State.EconomicAccountItems.Sum(account => account.Balance));
+        Assert.Equal(200, initial.EconomicAccountItems.Sum(account => account.Balance));
+    }
+
+    [Fact]
     public void Integrated_command_commits_only_through_kernel_and_is_idempotent()
     {
         var kernel = new IntegratedWorldKernel(MakeState());
