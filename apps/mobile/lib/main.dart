@@ -18,7 +18,9 @@ import 'beginner_journey_page.dart';
 void main() => runApp(const WandaoApp());
 
 class WandaoApp extends StatelessWidget {
-  const WandaoApp({super.key});
+  const WandaoApp({super.key, this.repository});
+
+  final CoreGameRepository? repository;
 
   @override
   Widget build(BuildContext context) {
@@ -34,19 +36,22 @@ class WandaoApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFF11131A),
         useMaterial3: true,
       ),
-      home: const ChroniclePage(),
+      home: ChroniclePage(repository: repository),
     );
   }
 }
 
 class ChroniclePage extends StatefulWidget {
-  const ChroniclePage({super.key});
+  const ChroniclePage({super.key, this.repository});
+
+  final CoreGameRepository? repository;
 
   @override
   State<ChroniclePage> createState() => _ChroniclePageState();
 }
 
 class _ChroniclePageState extends State<ChroniclePage> {
+  late final CoreGameRepository _repository;
   final _generator = DungeonGenerator();
   final _forge = const DungeonForge();
   final List<Dungeon> _archives = [];
@@ -59,15 +64,15 @@ class _ChroniclePageState extends State<ChroniclePage> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? CoreGameRepository();
     _loadArchives();
   }
 
   Future<void> _loadArchives() async {
     try {
-      final repository = CoreGameRepository();
       final results = await Future.wait([
-        repository.loadDungeons(),
-        repository.loadCharacters(),
+        _repository.loadDungeons(),
+        _repository.loadCharacters(),
       ]);
       final saved = results[0] as List<Dungeon>;
       final characters = results[1] as List<PlayerCharacter>;
@@ -106,7 +111,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
     try {
       final preserved = _forge.preserve(dungeon);
       final updatedCharacter =
-          await CoreGameRepository().preserveDungeonAndReward(
+          await _repository.preserveDungeonAndReward(
         preserved,
         characterId: _player?.id,
         experienceReward: 30,
@@ -200,7 +205,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
     setState(() => _savingWorldAction = true);
     try {
       final fused = _forge.fuse(a, b);
-      await CoreGameRepository().replaceDungeonsWithFusion(
+      await _repository.replaceDungeonsWithFusion(
         [a.id, b.id],
         fused,
       );
