@@ -113,11 +113,60 @@ void main() {
     expect(replay.state.toJson(),first.state.toJson());
     expect((await repository.loadSocietyWorldState()).day,91);
     final db=await database.database;
-    expect(await db.getVersion(),6);
+    expect(await db.getVersion(),7);
     final tables=await db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'");
-    expect(tables.map((r)=>r['name']),containsAll(['society_world_state','society_day_receipts']));
+    expect(tables.map((r)=>r['name']),containsAll(['society_world_state','society_day_receipts','world_tick_receipts']));
   });
 
+
+  test('world tick commits both domains atomically and replays idempotently', () async {
+    const initial = SocietyWorldState(day: 1,
+      households: [SocietyHousehold(id: 'h', regionId: 'river', grain: 20)],
+      regions: [SocietyRegion(id: 'river', name: '河谷')]);
+    final first = await repository.settleWorldTick(
+      tickId: 'world-tick-1',
+      action: ValleyActionType.harvest,
+      initialSocietyState: initial,
+    );
+    expect(first.valley.state.day, 2);
+    expect(first.society.state.day, 2);
+
+    final replay = await repository.settleWorldTick(
+      tickId: 'world-tick-1',
+      action: ValleyActionType.harvest,
+      initialSocietyState: initial,
+    );
+    expect(replay.valley.state.toJson(), first.valley.state.toJson());
+    expect(replay.society.state.toJson(), first.society.state.toJson());
+    expect((await repository.loadValleyWorldState()).day, 2);
+    expect((await repository.loadSocietyWorldState()).day, 2);
+  });
+
+  test('world tick rolls back both domains when final receipt write fails', () async {
+    final db = await database.database;
+    await db.execute('''
+      CREATE TRIGGER reject_world_tick_receipt
+      BEFORE INSERT ON world_tick_receipts
+      BEGIN
+        SELECT RAISE(ABORT, 'forced receipt failure');
+      END
+    ''');
+    const initial = SocietyWorldState(day: 1,
+      households: [SocietyHousehold(id: 'h', regionId: 'river', grain: 20)],
+      regions: [SocietyRegion(id: 'river', name: '河谷')]);
+    await expectLater(
+      repository.settleWorldTick(
+        tickId: 'world-tick-fail',
+        action: ValleyActionType.harvest,
+        initialSocietyState: initial,
+      ),
+      throwsA(anything),
+    );
+    expect((await repository.loadValleyWorldState()).day, 1);
+    expect((await repository.loadSocietyWorldState()).day, 1);
+    expect(await db.query('world_action_receipts'), isEmpty);
+    expect(await db.query('society_day_receipts'), isEmpty);
+  });
 
   test('task planner assigns required roles and balances toward available energy', () {
     const state=SocietyWorldState(people:[
