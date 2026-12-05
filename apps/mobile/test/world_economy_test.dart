@@ -277,6 +277,12 @@ void main() {
           ownerId: 'farm-family', use: WorldLandUse.farmland,
         ),
       ],
+      buildings: [
+        SocietyBuilding(
+          id: 'public-granary', regionId: 'river',
+          type: SocietyBuildingType.granary,
+        ),
+      ],
       health: [
         WorldHealthRecord(
           householdId: 'farm-family', diseaseBurden: 5,
@@ -335,6 +341,8 @@ void main() {
         .fold<int>(0, (sum, entry) => sum + entry.amount);
     expect(finalCash, initialCash);
     expect(state.society.regions.single.treasury, initialTreasury + fiscalDelta);
+    expect(fiscalDelta, -4);
+    expect(state.economy.fiscalEntries.any((entry) => entry.category == 'building_upkeep'), isTrue);
     expect(state.society.households.single.population,
         state.society.households.single.childCount +
         state.society.households.single.adultCount +
