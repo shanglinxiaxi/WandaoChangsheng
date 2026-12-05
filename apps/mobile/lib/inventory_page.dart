@@ -14,6 +14,7 @@ class InventoryPage extends StatefulWidget {
 class _InventoryPageState extends State<InventoryPage> {
   final _repository = GameInventoryRepository();
   late Future<List<InventoryEntry>> _entries;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -24,6 +25,55 @@ class _InventoryPageState extends State<InventoryPage> {
   Future<void> _refresh() async {
     setState(() => _entries = _repository.load());
     await _entries;
+  }
+
+
+  Future<void> _openBundle(InventoryEntry entry) async {
+    final contents = GameItemCatalog.bundleContents[entry.item.id];
+    if (contents == null || _busy || entry.quantity < 1) return;
+    final preview = contents.entries.map((reward) {
+      final item = GameItemCatalog.get(reward.key);
+      return '${item?.name ?? reward.key} × ${reward.value}';
+    }).join('\n');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('开启${entry.item.name}？'),
+        content: Text('将消耗 1 个礼包，获得：\n$preview'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('暂不开启')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('确认开启')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final rewards = await _repository.openBundle(
+        itemId: entry.item.id,
+        sourceId: 'bundle-${entry.item.id}-${DateTime.now().microsecondsSinceEpoch}',
+      );
+      if (!mounted) return;
+      await _refresh();
+      if (!mounted) return;
+      final summary = rewards.entries.map((reward) {
+        final item = GameItemCatalog.get(reward.key);
+        return '${item?.name ?? reward.key} × ${reward.value}';
+      }).join('、');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(rewards.isEmpty ? '该礼包已处理，请刷新行囊。' : '开启成功：$summary'),
+      ));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('礼包开启失败：$error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -56,9 +106,20 @@ class _InventoryPageState extends State<InventoryPage> {
                     color: const Color(0xFFD7BD88)),
                   title: Text(entry.item.name),
                   subtitle: Text('${_category(entry.item.category)} · ${entry.item.description}'),
-                  trailing: Text('× ${entry.quantity}',
-                    style: const TextStyle(fontSize: 17,
-                      color: Color(0xFFD7BD88), fontWeight: FontWeight.bold)),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('× ${entry.quantity}',
+                        style: const TextStyle(fontSize: 17,
+                          color: Color(0xFFD7BD88), fontWeight: FontWeight.bold)),
+                      if (GameItemCatalog.bundleContents.containsKey(entry.item.id))
+                        IconButton(
+                          tooltip: '开启礼包',
+                          onPressed: _busy ? null : () => _openBundle(entry),
+                          icon: const Icon(Icons.card_giftcard_outlined),
+                        ),
+                    ],
+                  ),
                 ),
               );
             },
