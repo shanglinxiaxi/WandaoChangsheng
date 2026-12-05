@@ -66,7 +66,7 @@ void main() {
         action: WorldEconomyAction.issueCredit, id: 'loan',
         accountId: 'borrower', counterpartyAccountId: 'bank',
         debtId: 'debt-1', principal: 100,
-        interestRateBps: 365, dueDay: 30,
+        interestRateBps: 3650, dueDay: 30,
       ),
     ).state;
     for (var day = 2; day <= 11; day++) {
@@ -76,7 +76,7 @@ void main() {
 
     state = engine.apply(
       initial: state,
-      day: 2,
+      day: 11,
       intent: const WorldEconomyIntent(
         action: WorldEconomyAction.repayDebt, id: 'repay',
         debtId: 'debt-1', principal: 50,
