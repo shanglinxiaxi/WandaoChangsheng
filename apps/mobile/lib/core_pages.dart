@@ -32,7 +32,7 @@ class _CharacterPageState extends State<CharacterPage> {
     c.dispose();
     if (name == null || name.isEmpty) return;
     final p = PlayerCharacter(id: 'player-' + DateTime.now().microsecondsSinceEpoch.toString(), name: name);
-    await repo.saveCharacter(p);
+    await repo.createCharacterIfEmpty(p);
     if (mounted) setState(() { player = p; message = '角色已创建并保存。'; });
   }
   Future<void> _train() async {
@@ -104,14 +104,14 @@ class _FactionPageState extends State<FactionPage> {
     final id = 'faction-' + DateTime.now().microsecondsSinceEpoch.toString();
     final f = Faction(id: id, name: name, type: FactionType.sect, members: {p.id: FactionMember(characterId: p.id, rank: FactionRank.leader)});
     final updated = p.copyWith(factionId: id);
-    await repo.saveFaction(f); await repo.saveCharacter(updated);
+    await repo.createFactionForCharacter(f, p);
     if (mounted) setState(() { faction = f; player = updated; message = '势力建立成功，你已成为首任领袖。'; });
   }
   Future<void> _contribute() async {
     final p = player; final f = faction; if (p == null || f == null) return;
-    final next = f.contribute(p.id, 1).changeResource('灵石', 1);
+    final next = f.contribute(p.id, 1);
     await repo.saveFaction(next);
-    if (mounted) setState(() { faction = next; message = '贡献已入账，势力灵石增加 1。'; });
+    if (mounted) setState(() { faction = next; message = '已登记 1 点成员贡献；本次未消耗或生成任何物资。'; });
   }
   @override
   Widget build(BuildContext context) {
@@ -126,7 +126,7 @@ class _FactionPageState extends State<FactionPage> {
           ...f.resources.entries.map((e) => Text(e.key + '：' + e.value.toString())),
           Text('个人贡献：' + (f.members[player!.id]?.contribution ?? 0).toString())
         ]))),
-        FilledButton.icon(onPressed: _contribute, icon: const Icon(Icons.volunteer_activism), label: const Text('贡献 1 点并增加势力灵石'))
+        FilledButton.icon(onPressed: _contribute, icon: const Icon(Icons.volunteer_activism), label: const Text('登记 1 点贡献（不增减物资）'))
       ],
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(message)))
     ]));
