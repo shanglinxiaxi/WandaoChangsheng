@@ -435,7 +435,7 @@ public sealed class WorldTransactionEngine
                     !state.Society.Households.Any(parent => parent.Id == home.ParentHouseholdId) ||
                 home.LandQuality is < 0 or > 100 ||
                 home.ChildCount < 0 || home.AdultCount < 0 || home.ElderCount < 0 ||
-                home.ChildCount + home.AdultCount + home.ElderCount > home.Population)
+                (long)home.ChildCount + home.AdultCount + home.ElderCount > home.Population)
                 throw new InvalidOperationException($"家庭编号、人口结构或地区无效：{home.Id}");
         foreach (var person in state.Society.People)
             if (person.Energy is < 0 or > 100 || person.Experience < 0 ||
