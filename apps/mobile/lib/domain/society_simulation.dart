@@ -33,7 +33,7 @@ class SocietyPerson {
 class SocietyHousehold {
   const SocietyHousehold({required this.id,required this.regionId,
     this.population=5,this.grain=20,this.farmland=2,this.taxRate=10,
-    this.lastHarvestDay=0,this.ownerId='household',this.ageYears=30,this.childCount=0,this.adultCount=5,this.elderCount=0,this.migrationTargetId});
+    this.lastHarvestDay=0,this.ownerId='household',this.ageYears=30,this.childCount=0,int? adultCount,this.elderCount=0,this.migrationTargetId}) : adultCount = adultCount ?? population;
   final String id, regionId;
   final int population, grain, farmland, taxRate, lastHarvestDay, ageYears, childCount, adultCount, elderCount;
   final String ownerId;
