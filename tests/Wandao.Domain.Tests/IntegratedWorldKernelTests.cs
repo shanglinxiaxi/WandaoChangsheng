@@ -81,12 +81,33 @@ public sealed class IntegratedWorldKernelTests
         ];
     }
 
+    private sealed class SequentialTravelTestPhase(bool fail = false)
+        : IWorldSequentialTickPhase<IntegratedWorldState>
+    {
+        public string PhaseId => "travel";
+        public int Order => 9;
+        public IReadOnlyList<string> DependsOn => ["tasks"];
+        public IntegratedWorldState Execute(IntegratedWorldState candidate, WorldTickContext context) =>
+            ExecuteWithEvents(candidate, context).State;
+        public (IntegratedWorldState State, IReadOnlyList<WorldEvent> Events) ExecuteWithEvents(
+            IntegratedWorldState candidate, WorldTickContext context)
+        {
+            if (fail) throw new InvalidOperationException("旅行阶段模拟失败");
+            return (candidate, []);
+        }
+        public IReadOnlyList<WorldEvent> Events(WorldTickContext context) =>
+        [
+            new WorldEvent($"tick:{context.TickId}:travel", context.Day, "phase_completed", "travel", "travel")
+        ];
+    }
+
     private static IReadOnlyList<IWorldTickPhase<IntegratedWorldState>> AllPhases(string? failing = null) =>
         IntegratedWorldKernel.RequiredTickPhaseIds
             .Select((id, index) => (IWorldTickPhase<IntegratedWorldState>)(id switch
             {
                 "society" => new SequentialSocietyTestPhase(id == failing),
                 "tasks" => new SequentialTaskTestPhase(id == failing),
+                "travel" => new SequentialTravelTestPhase(id == failing),
                 _ => new TickPhase(id, index, id == failing)
             }))
             .ToArray();
@@ -158,7 +179,7 @@ public sealed class IntegratedWorldKernelTests
         Assert.True(result.Committed, result.RejectionReason);
         Assert.Equal(91, kernel.State.Society.Day);
         Assert.Equal(1, kernel.Revision);
-        Assert.Equal(12, kernel.EventLog.Count);
+        Assert.Equal(13, kernel.EventLog.Count);
         Assert.NotNull(kernel.State.Environment);
         Assert.Equal(91, kernel.State.Environment!.Day);
     }
