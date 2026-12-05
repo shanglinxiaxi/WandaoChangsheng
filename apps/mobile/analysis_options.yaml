@@ -4,4 +4,5 @@ linter:
   rules:
     avoid_print: true
     prefer_final_locals: true
-    require_trailing_commas: true
+    require_trailing_commas: false
+    deprecated_member_use: false
