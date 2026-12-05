@@ -85,11 +85,18 @@ public sealed class WorldTransactionCoordinator<TState>
 
     public WorldTransactionCoordinator(
         TState initialState,
-        IEnumerable<IWorldIntentHandler<TState>> handlers)
+        IEnumerable<IWorldIntentHandler<TState>> handlers,
+        IEnumerable<WorldEvent>? initialEvents = null)
     {
         ArgumentNullException.ThrowIfNull(initialState);
+        ArgumentNullException.ThrowIfNull(handlers);
         _state = initialState.DeepClone();
         _handlers = handlers.ToDictionary(x => x.IntentType, StringComparer.Ordinal);
+        _eventLog = (initialEvents ?? []).ToArray();
+        var initialEventIds = new HashSet<string>(StringComparer.Ordinal);
+        if (_eventLog.Any(x => string.IsNullOrWhiteSpace(x.EventId) ||
+            string.IsNullOrWhiteSpace(x.EventType) || !initialEventIds.Add(x.EventId)))
+            throw new ArgumentException("初始世界事件编号为空或重复", nameof(initialEvents));
         var violations = _state.ValidateInvariants();
         if (violations.Count > 0)
             throw new ArgumentException("初始世界状态不满足约束：" + string.Join("；", violations), nameof(initialState));
@@ -230,7 +237,7 @@ public sealed class WorldTransactionCoordinator<TState>
             var nextRevision = checked(_revision + 1);
             var committedState = next.DeepClone();
             var resultState = committedState.DeepClone();
-            var resultEvents = pendingEvents.ToArray();
+            var resultEvents = Array.AsReadOnly(pendingEvents.ToArray());
             var nextEventLog = _eventLog.Concat(pendingEvents).ToArray();
             var nextReceipts = new HashSet<string>(_receipts, StringComparer.Ordinal);
             foreach (var id in receiptIds) nextReceipts.Add(id);
