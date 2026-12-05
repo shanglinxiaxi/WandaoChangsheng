@@ -56,6 +56,7 @@ public sealed class LongTermSocietyAndSaveTests
                 new WorldTickContext($"long-population-{day}", new WorldDay(day), day - 1));
             state = new SocietyDynamicsDailyPhase().Execute(state,
                 new WorldTickContext($"long-society-{day}", new WorldDay(day), day));
+            state = state with { Society = state.Society with { Day = day } };
             var home = Assert.Single(state.Society.Households);
             Assert.Equal(home.Population, state.Society.People.Count(person =>
                 person.Active && person.HouseholdId == home.Id));
