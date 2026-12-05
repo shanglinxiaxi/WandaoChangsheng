@@ -6,6 +6,7 @@ on:
     paths:
       - 'src/**'
       - 'tests/**'
+      - 'docs/UNITY_SAVE_INTEGRATION.md'
       - '.github/workflows/unity-domain-ci.yml'
   pull_request:
     paths:
