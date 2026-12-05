@@ -40,6 +40,24 @@ void main() {
     expect(quote.danger, 10);
   });
 
+  test('terrain and road quality both affect travel friction', () {
+    const plain = WorldMapRoute(
+      id: 'plain', fromRegionId: 'a', toRegionId: 'b',
+      distance: 5, terrain: WorldTerrain.plains,
+    );
+    const mountain = WorldMapRoute(
+      id: 'mountain', fromRegionId: 'a', toRegionId: 'b',
+      distance: 5, terrain: WorldTerrain.mountain,
+    );
+    const improvedMountain = WorldMapRoute(
+      id: 'improved-mountain', fromRegionId: 'a', toRegionId: 'b',
+      distance: 5, terrain: WorldTerrain.mountain, roadLevel: 3,
+    );
+    expect(plain.travelCost, 5);
+    expect(mountain.travelCost, 8);
+    expect(improvedMountain.travelCost, 5);
+  });
+
   test('cross-region task route contract survives save and reload', () {
     const task = SocietyTask(
       id: 'shipment',
