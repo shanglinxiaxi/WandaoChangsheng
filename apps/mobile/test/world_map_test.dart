@@ -140,6 +140,8 @@ void main() {
       intents: const [],
       advanceDay: true,
     ).state;
+    expect(settled.society.completedTaskIds, contains('transport-task'));
+    expect(settled.society.tasks, isEmpty);
     expect(settled.society.regions.firstWhere((item) => item.id == 'river').warehouse, 20);
     expect(settled.society.regions.firstWhere((item) => item.id == 'river').treasury, 118);
     expect(settled.society.regions.firstWhere((item) => item.id == 'harbor').market, 9);
