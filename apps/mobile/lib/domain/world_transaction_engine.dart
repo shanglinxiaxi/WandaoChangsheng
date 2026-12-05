@@ -1481,6 +1481,71 @@ class WorldTransactionEngine {
         final memberIds = working.society.people.where((person) =>
             person.householdId == movedHome.id && person.regionId == previousHome.regionId)
             .map((person) => person.id).toSet();
+        final accountOwners = <String>{movedHome.id, ...memberIds};
+        if (previousHome.ownerId != 'household') accountOwners.add(previousHome.ownerId);
+        final movedAccounts = economy.accounts.toList();
+        var movedAccountCount = 0;
+        for (var accountIndex = 0; accountIndex < movedAccounts.length; accountIndex++) {
+          final account = movedAccounts[accountIndex];
+          if (account.regionId == previousHome.regionId && accountOwners.contains(account.ownerId)) {
+            movedAccounts[accountIndex] = account.copyWith(regionId: movedHome.regionId);
+            movedAccountCount++;
+          }
+        }
+        if (movedAccountCount > 0) {
+          economy = economy.copyWith(accounts: movedAccounts);
+          final summary = '迁徙反馈：家庭${movedHome.id}的$movedAccountCount个经济账户随家庭迁入${movedHome.regionId}';
+          summaries.add(summary);
+          dailyEvents.add(WorldEventRecord(
+            id: '$transactionId:migration-accounts:${movedHome.id}',
+            day: societyAfter.day, type: 'migration_economic_accounts_moved',
+            summary: summary, subjectId: movedHome.id,
+          ));
+        }
+        final leases = economy.leases.toList();
+        final leaseDebts = economy.debts.toList();
+        final leaseCustody = economy.landCustody.toList();
+        var endedLeases = 0;
+        for (var leaseIndex = 0; leaseIndex < leases.length; leaseIndex++) {
+          final lease = leases[leaseIndex];
+          if (!lease.active) continue;
+          final tenantAccount = economy.accounts.where((item) => item.id == lease.tenantAccountId).firstOrNull;
+          if (tenantAccount == null || !accountOwners.contains(tenantAccount.ownerId)) continue;
+          final parcel = working.land.where((item) => item.id == lease.parcelId).firstOrNull;
+          if (parcel == null || parcel.regionId != previousHome.regionId) continue;
+          leases[leaseIndex] = lease.copyWith(active: false);
+          final ownerAccount = economy.accounts.where((item) => item.id == lease.ownerAccountId).firstOrNull;
+          if (ownerAccount != null && !leaseCustody.any((item) => item.parcelId == lease.parcelId)) {
+            leaseCustody.add(WorldLandCustody(
+              parcelId: lease.parcelId, ownerHouseholdId: ownerAccount.ownerId,
+              regionId: parcel.regionId, status: 'available', sinceDay: societyAfter.day,
+            ));
+          }
+          if (lease.arrears > 0 && ownerAccount != null &&
+              !leaseDebts.any((item) => item.id == 'lease-arrears:${lease.id}')) {
+            leaseDebts.add(WorldDebtRecord(
+              id: 'lease-arrears:${lease.id}',
+              borrowerAccountId: tenantAccount.id,
+              lenderAccountId: ownerAccount.id,
+              principal: lease.arrears, outstanding: lease.arrears,
+              interestRateBps: 0, dueDay: societyAfter.day + 30,
+              lastAccruedDay: societyAfter.day,
+            ));
+          }
+          endedLeases++;
+          final summary = '迁徙反馈：家庭${movedHome.id}迁出后终止地块${lease.parcelId}租赁，欠租${lease.arrears}转为独立债务';
+          summaries.add(summary);
+          dailyEvents.add(WorldEventRecord(
+            id: '$transactionId:migration-lease:${lease.id}',
+            day: societyAfter.day, type: 'migration_land_lease_ended',
+            summary: summary, subjectId: lease.parcelId,
+          ));
+        }
+        if (endedLeases > 0) {
+          economy = economy.copyWith(
+            leases: leases, debts: leaseDebts, landCustody: leaseCustody,
+          );
+        }
         final jobs = economy.employment.toList();
         var endedJobs = 0;
         for (var jobIndex = 0; jobIndex < jobs.length; jobIndex++) {
