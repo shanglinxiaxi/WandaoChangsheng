@@ -1,0 +1,194 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wandao_changsheng/domain/society_construction.dart';
+import 'package:wandao_changsheng/domain/society_simulation.dart';
+
+void main() {
+  const engine = SocietyConstructionEngine();
+
+  SocietyConstructionContext context({
+    int population = 12,
+    int labor = 10,
+    int treasury = 500,
+    int order = 70,
+    bool land = true,
+    bool authorization = false,
+    Map<SocietySkill, int> skills = const {
+      SocietySkill.construction: 20,
+      SocietySkill.engineering: 10,
+      SocietySkill.governance: 10,
+      SocietySkill.craftsmanship: 5,
+      SocietySkill.medicine: 5,
+      SocietySkill.fortification: 15,
+    },
+    List<SocietyBuilding> buildings = const [],
+  }) => SocietyConstructionContext(
+    regionId: 'river',
+    population: population,
+    availableLabor: labor,
+    treasury: treasury,
+    materials: const {
+      'timber': 500,
+      'stone': 500,
+      'iron': 200,
+      'herbs': 100,
+    },
+    skills: skills,
+    buildings: buildings,
+    order: order,
+    hasLandRight: land,
+    officialAuthorization: authorization,
+  );
+
+  test('self-build requires land, skilled labor, materials and treasury', () {
+    final result = engine.start(
+      projectId: 'granary-1',
+      type: SocietyBuildingType.granary,
+      context: context(),
+      delegated: false,
+    );
+    expect(result.project.materialsCommitted, isTrue);
+    expect(result.materialsAfter['timber'], 480);
+    expect(result.materialsAfter['stone'], 490);
+    expect(result.treasuryAfter, 490);
+    expect(
+      () => engine.start(
+        projectId: 'no-land',
+        type: SocietyBuildingType.granary,
+        context: context(land: false),
+        delegated: false,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(
+      () => engine.start(
+        projectId: 'no-labor',
+        type: SocietyBuildingType.granary,
+        context: context(labor: 1),
+        delegated: false,
+      ),
+      throwsA(isA<StateError>()),
+    );
+  });
+
+  test('fortress and castle require prerequisite buildings and civic capacity', () {
+    expect(
+      () => engine.start(
+        projectId: 'fortress-without-wall',
+        type: SocietyBuildingType.fortress,
+        context: context(population: 30),
+        delegated: false,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    final prerequisites = [
+      const SocietyBuilding(id: 'workshop', regionId: 'river', type: SocietyBuildingType.workshop),
+      const SocietyBuilding(id: 'academy', regionId: 'river', type: SocietyBuildingType.academy),
+      const SocietyBuilding(id: 'wall', regionId: 'river', type: SocietyBuildingType.wall),
+    ];
+    final fortress = engine.start(
+      projectId: 'fortress-1',
+      type: SocietyBuildingType.fortress,
+      context: context(population: 25, buildings: prerequisites),
+      delegated: false,
+    );
+    expect(fortress.project.type, SocietyBuildingType.fortress);
+    final castleContext = context(
+      population: 60,
+      buildings: [
+        ...prerequisites,
+        const SocietyBuilding(id: 'fortress', regionId: 'river', type: SocietyBuildingType.fortress),
+      ],
+    );
+    final castle = engine.start(
+      projectId: 'castle-1',
+      type: SocietyBuildingType.castle,
+      context: castleContext,
+      delegated: false,
+    );
+    expect(castle.project.type, SocietyBuildingType.castle);
+    expect(
+      () => engine.start(
+        projectId: 'castle-too-small',
+        type: SocietyBuildingType.castle,
+        context: context(population: 30, buildings: [
+          ...prerequisites,
+          const SocietyBuilding(id: 'fortress', regionId: 'river', type: SocietyBuildingType.fortress),
+        ]),
+        delegated: false,
+      ),
+      throwsA(isA<StateError>()),
+    );
+  });
+
+  test('delegated construction requires authority, qualified contractor and contract funds', () {
+    expect(
+      () => engine.start(
+        projectId: 'delegated-no-auth',
+        type: SocietyBuildingType.granary,
+        context: context(),
+        delegated: true,
+        contractorSkill: 50,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    final result = engine.start(
+      projectId: 'delegated-granary',
+      type: SocietyBuildingType.granary,
+      context: context(authorization: true),
+      delegated: true,
+      contractorSkill: 3,
+    );
+    expect(result.project.delegated, isTrue);
+    expect(result.treasuryAfter, 480);
+    expect(result.materialsAfter['timber'], 500);
+    expect(
+      () => engine.start(
+        projectId: 'delegated-unqualified',
+        type: SocietyBuildingType.castle,
+        context: context(authorization: true, population: 60),
+        delegated: true,
+        contractorSkill: 10,
+      ),
+      throwsA(isA<StateError>()),
+    );
+  });
+
+  test('construction advances only with labor and qualified skills', () {
+    const project = SocietyConstructionProject(
+      id: 'granary-project',
+      regionId: 'river',
+      type: SocietyBuildingType.granary,
+    );
+    final next = engine.advance(
+      project,
+      availableLabor: 6,
+      constructionSkill: 8,
+      engineeringSkill: 2,
+    );
+    expect(next.progress, greaterThan(0));
+    expect(
+      () => engine.advance(
+        project,
+        availableLabor: 0,
+        constructionSkill: 8,
+        engineeringSkill: 2,
+      ),
+      throwsA(isA<StateError>()),
+    );
+  });
+
+  test('automatic recommendations respond to storage pressure and population security needs', () {
+    final suggestions = engine.suggest(
+      population: 55,
+      warehouseCapacity: 10,
+      dailyFoodDemand: 5,
+      order: 45,
+      existing: const {},
+    );
+    expect(suggestions, contains(SocietyBuildingType.granary));
+    expect(suggestions, contains(SocietyBuildingType.academy));
+    expect(suggestions, contains(SocietyBuildingType.wall));
+    expect(suggestions, contains(SocietyBuildingType.fortress));
+    expect(suggestions, isNot(contains(SocietyBuildingType.castle)));
+  });
+}
