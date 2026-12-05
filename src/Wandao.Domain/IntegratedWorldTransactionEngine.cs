@@ -93,7 +93,8 @@ public sealed record IntegratedWorldState(
     IReadOnlyList<EconomicInventory>? EconomicInventories = null,
     IReadOnlyList<MarketOrder>? MarketOrders = null,
     IReadOnlyList<LandLeaseContract>? LandLeases = null,
-    IReadOnlyList<EconomicDebtContract>? EconomicDebts = null) : IWorldState<IntegratedWorldState>
+    IReadOnlyList<EconomicDebtContract>? EconomicDebts = null,
+    IReadOnlyList<CultivationProfile>? CultivationProfiles = null) : IWorldState<IntegratedWorldState>
 {
     public IntegratedWorldState DeepClone() => this with
     {
@@ -139,6 +140,17 @@ public sealed record IntegratedWorldState(
         MarketOrders = MarketOrderItems.ToArray(),
         LandLeases = LandLeaseItems.ToArray(),
         EconomicDebts = EconomicDebtItems.ToArray(),
+        CultivationProfiles = CultivationProfileItems.Select(profile => profile with
+        {
+            Technique = profile.Technique is null ? null : profile.Technique with
+            {
+                Defects = profile.Technique.Defects?.ToArray()
+            },
+            Techniques = (profile.Techniques ?? []).Select(technique => technique with
+            {
+                Defects = technique.Defects?.ToArray()
+            }).ToArray()
+        }).ToArray(),
         Map = Map is null ? null : Map with
         {
             Nodes = Map.NodeItems.Select(node => node with { ResourceTags = node.ResourceTags?.ToArray() }).ToArray(),
@@ -172,6 +184,7 @@ public sealed record IntegratedWorldState(
     public IReadOnlyList<MarketOrder> MarketOrderItems => MarketOrders ?? [];
     public IReadOnlyList<LandLeaseContract> LandLeaseItems => LandLeases ?? [];
     public IReadOnlyList<EconomicDebtContract> EconomicDebtItems => EconomicDebts ?? [];
+    public IReadOnlyList<CultivationProfile> CultivationProfileItems => CultivationProfiles ?? [];
 }
 
 public sealed record DomainWorldIntent(
@@ -360,7 +373,8 @@ public sealed class WorldTransactionEngine
             land.AsReadOnly(), buildings.AsReadOnly(), projects.AsReadOnly(), stocks.AsReadOnly(),
             initial.HealthItems, contractors.AsReadOnly(), events.AsReadOnly(), initial.SchemaVersion, initial.Map, initial.Environment,
             initial.EconomicAccountItems, initial.EconomicLedgerItems, initial.EconomicInventoryItems,
-            initial.MarketOrderItems, initial.LandLeaseItems, initial.EconomicDebtItems);
+            initial.MarketOrderItems, initial.LandLeaseItems, initial.EconomicDebtItems,
+            initial.CultivationProfileItems);
         state = SyncLand(state);
         Validate(state);
         return new WorldTransactionResult(state, summaries.AsReadOnly());
@@ -545,5 +559,26 @@ public sealed class WorldTransactionEngine
                 debt.DueDay < 1 || debt.AccruedInterest < 0 ||
                 debt.InterestRemainder < 0)
                 throw new InvalidOperationException($"经济债务数据无效：{debt.Id}");
+        ids.Clear();
+        foreach (var profile in state.CultivationProfileItems)
+        {
+            if (string.IsNullOrWhiteSpace(profile.PersonId) || !ids.Add(profile.PersonId) ||
+                !state.Society.People.Any(person => person.Id == profile.PersonId) ||
+                profile.Constitution < 0 || profile.Comprehension < 0 || profile.Experience < 0 ||
+                profile.Energy is < 0 or > 100 || profile.SpiritStones < 0 ||
+                !Enum.IsDefined(profile.Realm) || profile.RealmProgress < 0 ||
+                profile.RealmStage is < 0 or > 3 || profile.DailyExperience < 0 ||
+                profile.LastPracticeDay < -1 || profile.InsightCount < 0)
+                throw new InvalidOperationException($"修行档案数据无效：{profile.PersonId}");
+            var techniques = (profile.Techniques ?? []).Concat(
+                profile.Technique is null ? [] : [profile.Technique]);
+            var techniqueIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var technique in techniques)
+                if (string.IsNullOrWhiteSpace(technique.Id) || string.IsNullOrWhiteSpace(technique.Name) ||
+                    !techniqueIds.Add(technique.Id) || technique.Tier is < 1 or > 9 ||
+                    technique.Proficiency is < 0 or > 10_000 ||
+                    technique.Compatibility is < 0 or > 100)
+                    throw new InvalidOperationException($"功法数据无效：{profile.PersonId}/{technique.Id}");
+        }
     }
 }
