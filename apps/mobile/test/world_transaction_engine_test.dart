@@ -574,4 +574,42 @@ void main() {
     expect(initial.events, isEmpty);
   });
 
+  test('private land transfer changes ownership and household farmland projection together', () {
+    const initial = IntegratedWorldState(
+      society: SocietyWorldState(
+        households: [
+          SocietyHousehold(id: 'house_a', regionId: 'river', population: 10, farmland: 2),
+          SocietyHousehold(id: 'house_b', regionId: 'river', population: 8, farmland: 0),
+        ],
+        regions: [SocietyRegion(id: 'river', name: '河谷')],
+      ),
+      land: [
+        WorldLandParcel(
+          id: 'field-a', regionId: 'river', area: 2, quality: 75,
+          ownerId: 'house_a', use: WorldLandUse.farmland,
+          title: WorldLandTitle.private,
+        ),
+      ],
+    );
+    final result = engine.execute(
+      initial: initial,
+      transactionId: 'transfer-private-field',
+      advanceDay: false,
+      intents: const [
+        WorldIntent(
+          id: 'transfer-field',
+          type: WorldIntentType.transferLand,
+          regionId: 'river',
+          requesterId: 'house_a',
+          parcelId: 'field-a',
+          targetOwnerId: 'house_b',
+        ),
+      ],
+    ).state;
+    expect(result.land.single.ownerId, 'house_b');
+    expect(result.society.households.firstWhere((home) => home.id == 'house_a').farmland, 0);
+    expect(result.society.households.firstWhere((home) => home.id == 'house_b').farmland, 2);
+    expect(initial.land.single.ownerId, 'house_a');
+  });
+
 }
