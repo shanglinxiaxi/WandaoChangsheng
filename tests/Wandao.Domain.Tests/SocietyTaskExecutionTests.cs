@@ -305,7 +305,7 @@ public sealed class SocietyTaskExecutionTests
                         "river", HouseholdId: "home", TargetRegionId: "coast", RouteDanger: 10)
                 ]
             },
-            TaskAssignments: [new SocietyTaskAssignment("migrate-family", 11, ["p1"])]
+            TaskAssignments = [new SocietyTaskAssignment("migrate-family", 7199, ["p1"])]
         };
         var kernel = new IntegratedWorldKernel(initial);
 
