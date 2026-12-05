@@ -54,7 +54,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
             {
                 var age = home is { AgeYears: > 0 } ? home.AgeYears : 25;
                 profile = new PersonLifeProfile(
-                    person.Id, BirthDay: Math.Max(1, day - age * 360),
+                    person.Id, BirthDay: (int)Math.Clamp((long)day - (long)age * 360, int.MinValue, int.MaxValue),
                     Employment: EmploymentStatus.Unemployed,
                     Health: health is null ? 100 : Math.Clamp(100 - health.DiseaseBurden / 2, 1, 100),
                     LastAgedDay: day);
@@ -73,7 +73,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 };
             }
 
-            var ageYears = Math.Max(0, (day - profile.BirthDay) / 360);
+            var ageYears = (int)Math.Clamp(((long)day - profile.BirthDay) / 360L, 0L, int.MaxValue);
             profile = profile with
             {
                 Stage = profile.DeathDay is not null ? LifeStage.Deceased :
@@ -215,7 +215,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                 .ToHashSet(StringComparer.Ordinal);
             var eligible = profiles.Values
                 .Where(profile => profile.DeathDay is null && profile.SpouseId is null &&
-                    !paired.Contains(profile.PersonId) && (day - profile.BirthDay) / 360 >= 18 &&
+                    !paired.Contains(profile.PersonId) && ((long)day - profile.BirthDay) / 360L >= 18 &&
                     profile.Sex != PersonSex.Unknown &&
                     people.TryGetValue(profile.PersonId, out var person) && person.Active &&
                     person.HouseholdId is not null)
@@ -297,7 +297,7 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
                     !project.Defaulted && project.Progress < 100), 0L, 100000L);
             var demand = (long)farmerDemand + merchantDemand + carrierDemand + officialDemand;
             var supply = profiles.Values.Count(profile =>
-                profile.DeathDay is null && (day - profile.BirthDay) / 360 is >= 16 and < 65 &&
+                profile.DeathDay is null && ((long)day - profile.BirthDay) / 360L is >= 16 and < 65 &&
                 people.TryGetValue(profile.PersonId, out var person) && person.Active &&
                 person.RegionId == region.Id && profile.Health >= 20);
 
