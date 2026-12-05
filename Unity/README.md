@@ -57,13 +57,13 @@ if (!result.Committed)
 }
 ```
 
-该入口调用领域内核唯一的九阶段日结算管线。第 7、14、21……日提交成功后自动保存。存档失败不会回滚已提交的世界日；`LastCheckpointError` 暴露失败原因，`RetryCheckpoint()` 只重试当前日存档，不会重复推进世界。
+该入口调用领域内核唯一的十阶段日结算管线（包含旅行进度结算）。第 7、14、21……日提交成功后自动保存。存档失败不会回滚已提交的世界日；`LastCheckpointError` 暴露失败原因，`RetryCheckpoint()` 只重试当前日存档，不会重复推进世界。
 
 ### 6. 当前尚未声称完成的部分
 
 - 本仓库当前没有完整 Unity Editor 工程（ProjectSettings、Packages、Scenes），因此尚未运行 Unity Editor 编译或 Android Player 构建。
 - 当前存档外层 DTO 为格式版本 1，包含领域 Schema 版本、世界日、修订号、检查点链元数据、完整状态 JSON 载荷和 SHA-256。领域载荷序列化使用 Newtonsoft.Json；升级领域模型时必须增加明确迁移，不得直接忽略旧档。
-- 现有任务分派模型已把 `SocietyTaskAssignment.RemainingTravelDays`、状态和人员 ID 放在世界状态内，存档会保留这些字段；但独立的途中位置、主动中断/恢复命令仍需下一阶段补齐。
+- 跨地区旅行已作为独立世界状态接入：保存同行人员、路线节点、当前抵达节点、剩余路段天数和旅行状态；提供出发、中断、恢复、取消命令，世界日结算推进路段并在抵达时更新人物地区。旅行中和中断中的人员不会被重复分派日常任务。
 - 仓库尚无完整 Unity Editor 工程，因此 Unity Editor 编译、Android IL2CPP 构建和真实设备文件读写尚未验证。
 
 ## 序列化原则
