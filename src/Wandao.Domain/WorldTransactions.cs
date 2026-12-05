@@ -124,8 +124,8 @@ public sealed class WorldTransactionCoordinator<TState>
         IEnumerable<IWorldIntentHandler<TState>> handlers,
         IEnumerable<WorldEvent>? initialEvents = null)
     {
-        ArgumentNullException.ThrowIfNull(initialState);
-        ArgumentNullException.ThrowIfNull(handlers);
+        if (initialState is null) throw new ArgumentNullException(nameof(initialState));
+        if (handlers is null) throw new ArgumentNullException(nameof(handlers));
         _state = initialState.DeepClone();
         _handlers = handlers.ToDictionary(x => x.IntentType, StringComparer.Ordinal);
         _eventLog = (initialEvents ?? []).ToArray();
@@ -156,7 +156,7 @@ public sealed class WorldTransactionCoordinator<TState>
         WorldDay day,
         Func<TState, (TState State, IReadOnlyList<WorldEvent> Events)> calculate)
     {
-        ArgumentNullException.ThrowIfNull(calculate);
+        if (calculate is null) throw new ArgumentNullException(nameof(calculate));
         lock (_gate)
         {
             return CommitCandidate(transactionId, expectedRevision, [transactionId], day, calculate);
@@ -171,8 +171,8 @@ public sealed class WorldTransactionCoordinator<TState>
         WorldTickContext context,
         IReadOnlyList<IWorldTickPhase<TState>> phases)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(phases);
+        if (context is null) throw new ArgumentNullException(nameof(context));
+        if (phases is null) throw new ArgumentNullException(nameof(phases));
         lock (_gate)
         {
             if (context.Day.Value < 1)
@@ -237,7 +237,7 @@ public sealed class WorldTransactionCoordinator<TState>
     /// <summary>Compatibility adapter for registered intent handlers; still uses the same commit point.</summary>
     public TransactionResult Commit(IReadOnlyList<WorldIntent> intents, WorldDay day)
     {
-        ArgumentNullException.ThrowIfNull(intents);
+        if (intents is null) throw new ArgumentNullException(nameof(intents));
         lock (_gate)
         {
             if (intents.Count == 0)
