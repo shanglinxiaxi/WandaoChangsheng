@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_database.dart';
 import 'game_inventory_repository.dart';
@@ -20,10 +21,66 @@ class SqliteSignInRepository implements SignInRepository {
   Future<void> initialize() async {
     final db = await _database.database;
     await _inventory.seedCatalog();
-    await db.insert('sign_in_state', {
-      'id': 1, 'schema_version': 1, 'total_days': 0,
-      'last_sign_in_date': null, 'claimed_milestones': '[]',
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    const legacyKey = 'wandao.sign_in.snapshot.v1';
+    final preferences = SharedPreferencesAsync();
+    final legacyRaw = await preferences.getString(legacyKey);
+    await db.transaction((txn) async {
+      final existing = await txn.query('sign_in_state', where: 'id = 1');
+      if (existing.isNotEmpty) return;
+      var state = const SignInState();
+      var inventory = <String, int>{};
+      if (legacyRaw != null && legacyRaw.isNotEmpty) {
+        final decoded = jsonDecode(legacyRaw);
+        if (decoded is! Map<String, dynamic> ||
+            decoded['state'] is! Map<String, dynamic> ||
+            decoded['inventory'] is! Map) {
+          throw StateError('旧版签到存档格式异常，已保留原始数据，请勿清理应用数据。');
+        }
+        final rawState = decoded['state'] as Map<String, dynamic>;
+        final total = rawState['totalDays'];
+        final lastDate = rawState['lastSignInDate'];
+        final claims = rawState['claimedMilestoneIds'];
+        if (total is! int || total < 0 ||
+            (lastDate != null && lastDate is! String) ||
+            claims is! List || claims.any((value) => value is! String)) {
+          throw StateError('旧版签到存档字段异常，已保留原始数据。');
+        }
+        state = SignInState(
+          totalDays: total,
+          lastSignInDate: lastDate as String?,
+          claimedMilestoneIds: claims.cast<String>(),
+        );
+        for (final entry in (decoded['inventory'] as Map).entries) {
+          if (entry.key is! String || entry.value is! int ||
+              (entry.value as int) < 0 ||
+              GameItemCatalog.get(entry.key as String) == null) {
+            throw StateError('旧版奖励库存包含未知或无效物品，已保留原始数据。');
+          }
+          inventory[entry.key as String] = entry.value as int;
+        }
+      }
+      await txn.insert('sign_in_state', {
+        'id': 1, 'schema_version': 1, 'total_days': state.totalDays,
+        'last_sign_in_date': state.lastSignInDate,
+        'claimed_milestones': jsonEncode(state.claimedMilestoneIds),
+      });
+      for (final entry in inventory.entries) {
+        await txn.insert('inventory', {
+          'item_id': entry.key, 'quantity': entry.value,
+        });
+        if (entry.value > 0) {
+          await txn.insert('inventory_ledger', {
+            'item_id': entry.key, 'delta': entry.value,
+            'source_type': 'legacy_sign_in_migration',
+            'source_id': 'v1-${entry.key}',
+            'note': '旧版签到库存迁移',
+            'created_at': DateTime.now().toUtc().toIso8601String(),
+          });
+        }
+      }
+    });
+    // Remove the old preference only after the SQLite transaction commits.
+    if (legacyRaw != null) await preferences.remove(legacyKey);
   }
 
   @override
