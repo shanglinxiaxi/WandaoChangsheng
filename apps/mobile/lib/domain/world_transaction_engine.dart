@@ -432,6 +432,40 @@ class WorldTransactionEngine {
         throw StateError('地区建筑经济参数越界：${region.id}');
       }
     }
+    if (state.map.width <= 0 || state.map.height <= 0) {
+      throw StateError('世界地图尺寸无效');
+    }
+    if (state.map.nodes.isNotEmpty) {
+      final mapRegionIds = <String>{};
+      final nodeIds = <String>{};
+      for (final node in state.map.nodes) {
+        if (!nodeIds.add(node.id) || !mapRegionIds.add(node.regionId) ||
+            !regionIds.contains(node.regionId) ||
+            node.x < 0 || node.x > state.map.width ||
+            node.y < 0 || node.y > state.map.height ||
+            node.elevation < 0 || node.strategicValue < 0 || node.strategicValue > 100) {
+          throw StateError('地图节点无效或地区重复：${node.id}');
+        }
+      }
+      if (mapRegionIds.length != regionIds.length ||
+          !mapRegionIds.containsAll(regionIds)) {
+        throw StateError('世界地图必须为每个已登记地区提供且仅提供一个节点');
+      }
+      final routeIds = <String>{};
+      final routePairs = <String>{};
+      for (final route in state.map.routes) {
+        final pair = [route.fromRegionId, route.toRegionId]..sort();
+        if (!routeIds.add(route.id) ||
+            !routePairs.add(pair.join(':')) ||
+            route.fromRegionId == route.toRegionId ||
+            !mapRegionIds.contains(route.fromRegionId) ||
+            !mapRegionIds.contains(route.toRegionId) ||
+            route.distance <= 0 || route.roadLevel < 0 || route.roadLevel > 3 ||
+            route.danger < 0 || route.danger > 100 || route.toll < 0) {
+          throw StateError('地图道路数据无效或重复：${route.id}');
+        }
+      }
+    }
     final householdIds = state.society.households.map((home) => home.id).toSet();
     for (final parcel in state.land) {
       if (!regionIds.contains(parcel.regionId)) {
@@ -640,7 +674,25 @@ class WorldTransactionEngine {
               !society.completedTaskIds.contains(dependency))) {
             throw StateError('任务存在未登记的前置依赖：${task.id}');
           }
-          tasks.add(task);
+          var scheduledTask = task;
+          if (task.action == SocietyAction.transport ||
+              task.action == SocietyAction.migrate) {
+            final targetId = task.targetRegionId;
+            if (targetId == null || targetId == task.regionId) {
+              throw StateError('跨地区任务必须指定不同的目的地区');
+            }
+            if (working.map.nodes.isNotEmpty) {
+              final route = working.map.shortestRoute(task.regionId, targetId);
+              if (route == null || route.distance <= 0) {
+                throw StateError('当前地图没有连接这两个地区的可用道路');
+              }
+              scheduledTask = task.copyWith(
+                routeDistance: route.travelCost,
+                routeToll: route.toll,
+              );
+            }
+          }
+          tasks.add(scheduledTask);
           addEvent(intent, 'task_scheduled', '任务 ${task.id} 已进入统一世界任务队列');
           break;
 
@@ -940,20 +992,40 @@ class WorldTransactionEngine {
       final eligibleTasks = <SocietyTask>[];
       final blockedTasks = <SocietyTask>[];
       for (final task in working.society.tasks) {
-        if (task.action != SocietyAction.trainSkill || task.trainingSkill == null) {
-          eligibleTasks.add(task);
-          continue;
+        if (task.action == SocietyAction.transport ||
+            task.action == SocietyAction.migrate) {
+          if (task.targetRegionId == null ||
+              task.targetRegionId == task.regionId) {
+            blockedTasks.add(task);
+            summaries.add('${task.id}:跨地区路线参数无效，任务延期');
+            continue;
+          }
+          if (working.map.nodes.isNotEmpty) {
+            final route = working.map.shortestRoute(task.regionId, task.targetRegionId!);
+            if (route == null || route.distance <= 0) {
+              blockedTasks.add(task);
+              summaries.add('${task.id}:道路中断或目的地区不可达，任务延期');
+              continue;
+            }
+            eligibleTasks.add(task.copyWith(
+              routeDistance: route.travelCost,
+              routeToll: route.toll,
+            ));
+            continue;
+          }
         }
-        final hasFacility = working.buildings.any((building) =>
-          building.regionId == task.regionId &&
-          building.condition >= 40 &&
-          _trainingFacilitySupports(building.type, task.trainingSkill!));
-        if (hasFacility) {
-          eligibleTasks.add(task);
-        } else {
-          blockedTasks.add(task);
-          summaries.add('${task.id}:缺少合格学舍或工坊，训练延期');
+        if (task.action == SocietyAction.trainSkill && task.trainingSkill != null) {
+          final hasFacility = working.buildings.any((building) =>
+            building.regionId == task.regionId &&
+            building.condition >= 40 &&
+            _trainingFacilitySupports(building.type, task.trainingSkill!));
+          if (!hasFacility) {
+            blockedTasks.add(task);
+            summaries.add('${task.id}:缺少合格学舍或工坊，训练延期');
+            continue;
+          }
         }
+        eligibleTasks.add(task);
       }
       final settlement = const SocietySimulationEngine().settleDay(
         SocietyWorldState(
