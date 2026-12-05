@@ -153,7 +153,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
                     _actionButton('组织收储', '最多入仓 30 石；库存增加会影响粮价', ValleyActionType.harvest),
                     _actionButton('修建仓廪', '消耗 20 两官库资金，仓储上限增加 50 石', ValleyActionType.buildGranary),
                     _actionButton('开放粮食贸易', '出售 20 石粮食，按当前市价取得收入', ValleyActionType.openTrade),
-                    _actionButton('拨粮赈济', '消耗 10 石粮食与 15 两资金，改善地方秩序', ValleyActionType.relief),
+                    _actionButton('拨粮赈济', '消耗 10 石粮食与 15 两资金，改善地方秩序', ValleyActionType.relief),\n                    _actionButton('休整一日', '推进一天，恢复 5 点行动精力；精力满时不可重复休整', ValleyActionType.rest),
                     const SizedBox(height: 12),
                     Card(
                       child: Padding(
