@@ -97,6 +97,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
   }
 
   void _explore() {
+    if (_loadingWorld || _savingWorldAction) return;
     setState(() {
       final seed = DateTime.now().microsecondsSinceEpoch & 0x7fffffff;
       _current = _generator.generate(seed);
@@ -106,7 +107,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
 
   Future<void> _preserve() async {
     final dungeon = _current;
-    if (dungeon == null || _savingWorldAction) return;
+    if (dungeon == null || _loadingWorld || _savingWorldAction) return;
     setState(() => _savingWorldAction = true);
     try {
       final preserved = _forge.preserve(dungeon);
@@ -140,7 +141,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
 
   Future<void> _destroy() async {
     final dungeon = _current;
-    if (dungeon == null || _savingWorldAction) return;
+    if (dungeon == null || _loadingWorld || _savingWorldAction) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -169,7 +170,7 @@ class _ChroniclePageState extends State<ChroniclePage> {
   }
 
   Future<void> _fuse() async {
-    if (_savingWorldAction || _archives.length < 2) {
+    if (_loadingWorld || _savingWorldAction || _archives.length < 2) {
       if (mounted && _archives.length < 2) {
         setState(() => _message = '融合需要至少两处已保存的秘境。');
       }
@@ -322,11 +323,11 @@ class _ChroniclePageState extends State<ChroniclePage> {
                       runSpacing: 8,
                       children: [
                         FilledButton(
-                          onPressed: _preserve,
+                          onPressed: _loadingWorld || _savingWorldAction ? null : _preserve,
                           child: const Text('保留秘境'),
                         ),
                         OutlinedButton(
-                          onPressed: _destroy,
+                          onPressed: _loadingWorld || _savingWorldAction ? null : _destroy,
                           child: const Text('摧毁核心'),
                         ),
                       ],
@@ -336,13 +337,13 @@ class _ChroniclePageState extends State<ChroniclePage> {
               )
             else
               FilledButton.icon(
-                onPressed: _explore,
+                onPressed: _loadingWorld || _savingWorldAction ? null : _explore,
                 icon: const Icon(Icons.explore_outlined),
                 label: const Text('探索随机秘境'),
               ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
-              onPressed: _fuse,
+              onPressed: _loadingWorld || _savingWorldAction ? null : _fuse,
               icon: const Icon(Icons.hub_outlined),
               label: const Text('融合最近两处已保存秘境'),
             ),
