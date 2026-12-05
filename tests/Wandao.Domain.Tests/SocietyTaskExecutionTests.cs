@@ -358,6 +358,44 @@ public sealed class SocietyTaskExecutionTests
     }
 
     [Fact]
+    public void Exhausted_worker_can_rest_then_retry_a_deferred_task_without_losing_assignment()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(11,
+                [new Person("worker", "劳作者", SocietyRole.Farmer, "river", "home", Energy: 0)],
+                [new Household("home", "river", Population: 2, Grain: 10)],
+                [new Region("river", "河谷", FieldGrain: 1)],
+                [
+                    new SocietyTask("harvest", SocietyAction.Harvest, ["worker"], "river",
+                        HouseholdId: "home"),
+                    new SocietyTask("rest", SocietyAction.Rest, ["worker"], "river")
+                ], []),
+            TaskAssignments: [new SocietyTaskAssignment("harvest", 11, ["worker"])]);
+        var phase = new TaskDailyPhase();
+
+        var day12 = phase.ExecuteWithEvents(initial,
+            new WorldTickContext("exhausted-day-12", new WorldDay(12), 0)).State;
+        Assert.Equal(TaskAssignmentStatus.Deferred,
+            day12.TaskAssignmentItems.Single(item => item.TaskId == "harvest").Status);
+        Assert.Equal(TaskAssignmentStatus.Assigned,
+            day12.TaskAssignmentItems.Single(item => item.TaskId == "rest").Status);
+
+        var day13 = phase.ExecuteWithEvents(day12,
+            new WorldTickContext("exhausted-day-13", new WorldDay(13), 0)).State;
+        Assert.Equal(TaskAssignmentStatus.Completed,
+            day13.TaskAssignmentItems.Single(item => item.TaskId == "rest").Status);
+        Assert.Equal(TaskAssignmentStatus.Deferred,
+            day13.TaskAssignmentItems.Single(item => item.TaskId == "harvest").Status);
+
+        var day14 = phase.ExecuteWithEvents(day13,
+            new WorldTickContext("exhausted-day-14", new WorldDay(14), 0)).State;
+        Assert.Equal(TaskAssignmentStatus.Completed,
+            day14.TaskAssignmentItems.Single(item => item.TaskId == "harvest").Status);
+        Assert.Contains("harvest", day14.Society.CompletedTaskIds);
+        Assert.Equal(11, day14.Society.Households.Single().Grain);
+    }
+
+    [Fact]
     public void Multi_day_migration_reserves_travel_days_before_changing_region()
     {
         var initial = MigrationState() with
