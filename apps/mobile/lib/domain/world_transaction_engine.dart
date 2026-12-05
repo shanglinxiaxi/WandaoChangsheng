@@ -1607,6 +1607,7 @@ class WorldAutoPlanner {
       final workforce = labor.where((item) => item.regionId == region.id).firstOrNull;
       final population = state.society.households.where((home) => home.regionId == region.id)
           .fold<int>(0, (sum, home) => sum + home.population);
+      final strategicValue = state.map.nodeForRegion(region.id)?.strategicValue ?? 0;
       final regionalStock = state.stocks.where((item) => item.regionId == region.id).firstOrNull;
       final repairable = regionalBuildings.where((building) => building.condition < 60).firstOrNull;
       final repairer = state.society.people.where((person) =>
@@ -1679,7 +1680,7 @@ class WorldAutoPlanner {
       SocietyBuildingType? suggested;
       String rationale = '';
       if (!regionalBuildings.any((building) => building.type == SocietyBuildingType.granary) &&
-          region.capacity - region.warehouse < population * 3) {
+          (region.capacity - region.warehouse < population * 3 || strategicValue >= 85)) {
         suggested = SocietyBuildingType.granary;
         rationale = '仓储容量不足，粮食损耗与供给风险上升';
       } else if (!regionalBuildings.any((building) => building.type == SocietyBuildingType.workshop) &&
@@ -1695,7 +1696,8 @@ class WorldAutoPlanner {
           regionalBuildings.any((building) => building.type == SocietyBuildingType.academy)) {
         suggested = SocietyBuildingType.infirmary;
         rationale = '人口疾病负担偏高，需要医疗与卫生设施';
-      } else if (population >= 20 && region.order >= 40 &&
+      } else if (((population >= 20 && region.order >= 40) ||
+              (strategicValue >= 85 && population >= 10 && region.order >= 35)) &&
           !regionalBuildings.any((building) => building.type == SocietyBuildingType.wall) &&
           regionalBuildings.any((building) => building.type == SocietyBuildingType.workshop)) {
         suggested = SocietyBuildingType.wall;
