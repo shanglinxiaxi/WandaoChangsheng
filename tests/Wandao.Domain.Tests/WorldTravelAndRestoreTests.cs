@@ -10,13 +10,13 @@ public sealed class WorldTravelAndRestoreTests
         var people = new[]
         {
             new Person("person-a", "行旅者", SocietyRole.Carrier, "river", "home",
-                Energy: 80, EconomicAccountId: "home-cash"),
+                Energy: 80),
             new Person("person-b", "同行者", SocietyRole.Farmer, "river", "home",
                 Energy: 75)
         };
         var society = new SocietyState(day, people,
             [new Household("home", "river", Population: 2, AdultCount: 2,
-                EconomicAccountId: "home-cash")],
+                EconomicAccountId: null)],
             [
                 new Region("river", "河谷"),
                 new Region("hill", "青岭"),
@@ -84,6 +84,13 @@ public sealed class WorldTravelAndRestoreTests
             var initial = CreateTravelWorld(7);
             initial = initial with
             {
+                Society = initial.Society with
+                {
+                    Households = initial.Society.Households.Select(home => home with
+                    {
+                        EconomicAccountId = "home-cash"
+                    }).ToArray()
+                },
                 EconomicAccounts =
                 [
                     new EconomicAccount("home-cash", "home", EconomicAccountKind.Household, "CNY", 80),
