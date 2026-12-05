@@ -183,8 +183,35 @@ class CoreGameRepository {
     Dungeon fused,
   ) async {
     final db = await _database.database;
+    final uniqueIds = consumedIds.toSet();
+    if (uniqueIds.length != 2 || uniqueIds.contains(fused.id)) {
+      throw ArgumentError('融合必须消耗两处不同的父秘境');
+    }
+    final expectedParents = fused.parentIds.toSet();
+    if (expectedParents.length != 2 || !expectedParents.containsAll(uniqueIds)) {
+      throw ArgumentError('融合结果的来源谱系与消耗对象不一致');
+    }
     await db.transaction((txn) async {
-      for (final id in consumedIds) {
+      final placeholders = List.filled(uniqueIds.length, '?').join(',');
+      final rows = await txn.query(
+        'world_archives',
+        where: 'id IN ($placeholders)',
+        whereArgs: uniqueIds.toList(),
+      );
+      if (rows.length != uniqueIds.length) {
+        throw StateError('父秘境存档不存在或已被消耗，不能重复融合');
+      }
+      for (final row in rows) {
+        final decoded = jsonDecode(row['payload'] as String);
+        if (decoded is! Map<String, dynamic>) {
+          throw StateError('父秘境存档损坏，已取消融合');
+        }
+        final parent = Dungeon.fromJson(decoded);
+        if (parent.disposition != DungeonDisposition.preserved) {
+          throw StateError('只有已保留的秘境才能融合');
+        }
+      }
+      for (final id in uniqueIds) {
         await txn.delete('world_archives', where: 'id = ?', whereArgs: [id]);
       }
       await txn.insert(
@@ -194,7 +221,6 @@ class CoreGameRepository {
           'payload': jsonEncode(fused.toJson()),
           'updated_at': DateTime.now().toUtc().toIso8601String(),
         },
-        conflictAlgorithm: ConflictAlgorithm.replace,
       );
     });
   }
