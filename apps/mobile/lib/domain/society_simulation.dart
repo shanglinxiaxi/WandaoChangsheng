@@ -186,6 +186,133 @@ class SocietyValleyCoupler {
   const SocietyValleyCoupler();
 
   static const primaryRegionId = 'river';
+  static const currentCouplingVersion = 1;
+
+  SocietyWorldState markCoupled(SocietyWorldState society) {
+    if (society.couplingVersion >= currentCouplingVersion) return society;
+    return SocietyWorldState(
+      day: society.day,
+      people: society.people,
+      households: society.households,
+      regions: society.regions,
+      tasks: society.tasks,
+      completedTaskIds: society.completedTaskIds,
+      weatherSeed: society.weatherSeed,
+      taxCost: society.taxCost,
+      version: society.version,
+      couplingVersion: currentCouplingVersion,
+    );
+  }
+
+  /// One-time consolidation for saves created before the two economy models
+  /// shared a ledger. The old region and valley stocks were independently
+  /// persisted, so inventories, capacity and treasury are added rather than
+  /// silently discarding either side.
+  SocietyWorldState migrateLegacyState(
+    SocietyWorldState society,
+    ValleyWorldState valley,
+  ) {
+    if (society.couplingVersion >= currentCouplingVersion) return society;
+    final regionIndex = society.regions.indexWhere(
+      (region) => region.id == primaryRegionId,
+    );
+    if (regionIndex < 0) {
+      throw StateError('旧存档缺少河谷主地区，无法安全迁移');
+    }
+    final oldRegion = society.regions[regionIndex];
+    var households = society.households.toList(growable: true);
+    var localIndices = <int>[];
+    for (var i = 0; i < households.length; i++) {
+      if (households[i].regionId == primaryRegionId) localIndices.add(i);
+    }
+    if (localIndices.isEmpty && valley.population > 0) {
+      households.add(SocietyHousehold(
+        id: 'legacy-valley-household',
+        regionId: primaryRegionId,
+        population: valley.population,
+        grain: 0,
+        farmland: valley.farmland,
+        lastHarvestDay: valley.lastHarvestDay,
+        lastTaxDay: valley.lastTaxDay,
+        ownerId: 'legacy-migration',
+      ));
+      localIndices.add(households.length - 1);
+    } else if (localIndices.isNotEmpty) {
+      final currentPopulation = localIndices.fold<int>(
+        0,
+        (sum, index) => sum + households[index].population,
+      );
+      final currentFarmland = localIndices.fold<int>(
+        0,
+        (sum, index) => sum + households[index].farmland,
+      );
+      final populationGap = valley.population > currentPopulation
+          ? valley.population - currentPopulation
+          : 0;
+      final farmlandGap = valley.farmland > currentFarmland
+          ? valley.farmland - currentFarmland
+          : 0;
+      var largestIndex = localIndices.first;
+      for (final index in localIndices.skip(1)) {
+        if (households[index].population > households[largestIndex].population) {
+          largestIndex = index;
+        }
+      }
+      final largest = households[largestIndex];
+      households[largestIndex] = largest.copyWith(
+        population: largest.population + populationGap,
+        adultCount: largest.adultCount + populationGap,
+        farmland: largest.farmland + farmlandGap,
+        lastHarvestDay: largest.lastHarvestDay > valley.lastHarvestDay
+            ? largest.lastHarvestDay
+            : valley.lastHarvestDay,
+        lastTaxDay: largest.lastTaxDay > valley.lastTaxDay
+            ? largest.lastTaxDay
+            : valley.lastTaxDay,
+      );
+      for (final index in localIndices) {
+        if (index == largestIndex) continue;
+        final household = households[index];
+        households[index] = household.copyWith(
+          lastHarvestDay: household.lastHarvestDay > valley.lastHarvestDay
+              ? household.lastHarvestDay
+              : valley.lastHarvestDay,
+          lastTaxDay: household.lastTaxDay > valley.lastTaxDay
+              ? household.lastTaxDay
+              : valley.lastTaxDay,
+        );
+      }
+    }
+
+    final totalMarket = oldRegion.market + valley.marketGrain;
+    final mergedPrice = totalMarket > 0
+        ? (oldRegion.price * oldRegion.market +
+                valley.grainPrice * valley.marketGrain) ~/
+            totalMarket
+        : (oldRegion.price + valley.grainPrice) ~/ 2;
+    final regions = society.regions.toList(growable: true);
+    regions[regionIndex] = oldRegion.copyWith(
+      warehouse: oldRegion.warehouse + valley.grain,
+      capacity: oldRegion.capacity + valley.granaryCapacity,
+      market: totalMarket,
+      fieldGrain: oldRegion.fieldGrain + valley.fieldGrain,
+      price: mergedPrice < 1 ? 1 : mergedPrice,
+      treasury: oldRegion.treasury + valley.treasury,
+      order: valley.order,
+    );
+    return SocietyWorldState(
+      day: society.day,
+      people: society.people,
+      households: List.unmodifiable(households),
+      regions: List.unmodifiable(regions),
+      tasks: society.tasks,
+      completedTaskIds: society.completedTaskIds,
+      weatherSeed: society.weatherSeed,
+      taxCost: society.taxCost,
+      version: society.version,
+      couplingVersion: currentCouplingVersion,
+    );
+  }
 
   ValleyWorldState projectSocietyToValley(
     ValleyWorldState valley,
@@ -272,6 +399,7 @@ class SocietyValleyCoupler {
       weatherSeed: society.weatherSeed,
       taxCost: society.taxCost,
       version: society.version,
+      couplingVersion: society.couplingVersion,
     );
   }
 
@@ -589,7 +717,7 @@ class SocietySimulationEngine {
       people:people.values.toList()..sort((a,b)=>a.id.compareTo(b.id)),
       households:homes.values.toList()..sort((a,b)=>a.id.compareTo(b.id)),
       regions:regions.values.toList()..sort((a,b)=>a.id.compareTo(b.id)),
-      tasks:List.unmodifiable(deferred),completedTaskIds:List.unmodifiable(completed),weatherSeed:state.weatherSeed,taxCost:state.taxCost,version:state.version);
+      tasks:List.unmodifiable(deferred),completedTaskIds:List.unmodifiable(completed),weatherSeed:state.weatherSeed,taxCost:state.taxCost,version:state.version,couplingVersion:state.couplingVersion);
     return SocietySettlement(next,List.unmodifiable(notes));
   }
   String encode(SocietyWorldState state)=>jsonEncode(state.toJson());
