@@ -57,6 +57,22 @@ public sealed class PopulationHealthFeedbackTests
     }
 
     [Fact]
+    public void Seasonal_outbreak_is_seeded_recorded_and_persisted_as_a_world_event()
+    {
+        var initial = State(disease: 50, sanitation: 0) with
+        {
+            Society = State(disease: 50, sanitation: 0).Society with { Day = 179 }
+        };
+        var proposal = new PopulationDailyPhase().Propose(initial,
+            new WorldTickContext("outbreak-day-180", new WorldDay(180), 0));
+        var next = proposal.Apply(initial);
+
+        Assert.Contains(proposal.Events, item => item.EventType == "health_outbreak_detected");
+        Assert.Contains(next.EventItems, item => item.Type == "health_outbreak_detected");
+        Assert.Equal(180, next.HealthItems.Single().LastOutbreakDay);
+    }
+
+    [Fact]
     public void Kernel_commits_health_feedback_with_population_and_calendar_in_one_revision()
     {
         var kernel = new IntegratedWorldKernel(State(disease: 70, sanitation: 30));
