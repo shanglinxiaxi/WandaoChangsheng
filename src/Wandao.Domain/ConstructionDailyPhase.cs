@@ -106,7 +106,7 @@ public sealed class ConstructionDailyPhase : IWorldSnapshotTickPhase<IntegratedW
             }
             int availableLabor;
             int skillTotal = 0;
-            Person[] workers = [];
+            Person[] workers = Array.Empty<Person>();
             Contractor? contractor = null;
 
             if (project.Delegated)
