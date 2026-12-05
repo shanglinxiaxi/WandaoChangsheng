@@ -111,7 +111,8 @@ public sealed record IntegratedWorldState(
     IReadOnlyList<RegionalLaborMarket>? LaborMarkets = null,
     IReadOnlyList<MedicalTreatment>? MedicalTreatments = null,
     IReadOnlyList<MigrationRecord>? MigrationRecords = null,
-    IReadOnlyList<InheritedInventoryRecord>? InheritedInventories = null) : IWorldState<IntegratedWorldState>
+    IReadOnlyList<InheritedInventoryRecord>? InheritedInventories = null,
+    IReadOnlyList<WorldTravelRecord>? WorldTravels = null) : IWorldState<IntegratedWorldState>
 {
     public IntegratedWorldState DeepClone() => this with
     {
@@ -169,6 +170,13 @@ public sealed record IntegratedWorldState(
         MedicalTreatments = MedicalTreatmentItems.ToArray(),
         MigrationRecords = MigrationRecordItems.ToArray(),
         InheritedInventories = InheritedInventoryItems.ToArray(),
+        WorldTravels = WorldTravelItems.Select(travel => travel with
+        {
+            ActorIds = travel.ActorIds.ToArray(),
+            RegionPath = travel.RegionPath.ToArray(),
+            RouteIds = travel.RouteIds.ToArray(),
+            LegTravelDays = travel.LegTravelDays.ToArray()
+        }).ToArray(),
         CultivationProfiles = CultivationProfileItems.Select(profile => profile with
         {
             Technique = profile.Technique is null ? null : profile.Technique with
@@ -192,6 +200,7 @@ public sealed record IntegratedWorldState(
         try
         {
             WorldTransactionEngine.Validate(this);
+            ValidateTravelInvariants();
             return [];
         }
         catch (Exception ex)
@@ -223,6 +232,38 @@ public sealed record IntegratedWorldState(
     public IReadOnlyList<MedicalTreatment> MedicalTreatmentItems => MedicalTreatments ?? [];
     public IReadOnlyList<MigrationRecord> MigrationRecordItems => MigrationRecords ?? [];
     public IReadOnlyList<InheritedInventoryRecord> InheritedInventoryItems => InheritedInventories ?? [];
+    public IReadOnlyList<WorldTravelRecord> WorldTravelItems => WorldTravels ?? [];
+
+    private void ValidateTravelInvariants()
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var travel in WorldTravelItems)
+        {
+            if (string.IsNullOrWhiteSpace(travel.Id) || !ids.Add(travel.Id) ||
+                travel.ActorIds.Count == 0 || travel.ActorIds.Distinct(StringComparer.Ordinal).Count() != travel.ActorIds.Count ||
+                travel.RegionPath.Count < 2 || travel.RouteIds.Count != travel.RegionPath.Count - 1 ||
+                travel.LegTravelDays.Count != travel.RouteIds.Count ||
+                travel.RegionPath[0] != travel.OriginRegionId ||
+                travel.RegionPath[travel.RegionPath.Count - 1] != travel.DestinationRegionId ||
+                travel.CurrentLegIndex < 0 || travel.CurrentLegIndex >= travel.RegionPath.Count ||
+                travel.DepartedDay < 1 || travel.LegTravelDays.Any(days => days < 1) ||
+                (travel.Status == WorldTravelStatus.Arrived &&
+                    (travel.CurrentLegIndex != travel.RegionPath.Count - 1 || travel.RemainingLegDays != 0)) ||
+                (travel.Status is WorldTravelStatus.Traveling or WorldTravelStatus.Interrupted &&
+                    (travel.CurrentLegIndex >= travel.RegionPath.Count - 1 || travel.RemainingLegDays < 1)))
+                throw new InvalidOperationException("旅行记录结构无效：" + travel.Id);
+
+            foreach (var actorId in travel.ActorIds)
+            {
+                var person = Society.People.FirstOrDefault(item => item.Id == actorId);
+                if (person == null)
+                    throw new InvalidOperationException("旅行人员不存在：" + actorId);
+                if (travel.Status is WorldTravelStatus.Traveling or WorldTravelStatus.Interrupted &&
+                    person.RegionId != travel.RegionPath[travel.CurrentLegIndex])
+                    throw new InvalidOperationException("旅行人员位置与路线进度不一致：" + actorId);
+            }
+        }
+    }
 }
 
 public enum PersonSex { Unknown, Male, Female }
