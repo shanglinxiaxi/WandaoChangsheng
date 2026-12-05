@@ -723,7 +723,7 @@ class SocietySimulationEngine {
         case SocietyAction.rest:
           note='参与者休整';ok=true;break;
         case SocietyAction.migrate:
-          if(home==null||task.targetRegionId==null||!regions.containsKey(task.targetRegionId)||task.routeDistance<=0){note='迁徙目标地区或地图路线无效';break;}
+          if(home==null||task.targetRegionId==null||!regions.containsKey(task.targetRegionId)||task.routeCost<=0){note='迁徙目标地区或地图路线无效';break;}
           if (region.treasury < task.routeToll) {note='迁徙路费不足';break;}
           homes[home.id]=home.copyWith(regionId:task.targetRegionId);
           regions[region.id]=region.copyWith(treasury:region.treasury-task.routeToll);
