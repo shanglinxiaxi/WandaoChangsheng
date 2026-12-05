@@ -315,6 +315,10 @@ public sealed class IntegratedWorldKernel
                 Buildings = candidate.BuildingItems.Append(building).ToArray(),
                 Projects = candidate.ProjectItems.Select(item =>
                     item.Id == project.Id ? project with { QualityAccepted = true } : item).ToArray(),
+                Land = candidate.LandItems.Select(parcel =>
+                    parcel.ReservedByProjectId == project.Id
+                        ? parcel with { ReservedByProjectId = null }
+                        : parcel).ToArray(),
                 EconomicAccounts = accounts,
                 EconomicLedger = ledger,
                 Events = candidate.EventItems.Append(new WorldEventRecord(
