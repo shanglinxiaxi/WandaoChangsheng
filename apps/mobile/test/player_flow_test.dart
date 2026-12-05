@@ -14,6 +14,7 @@ void main() {
     expect(find.textContaining('危险度：'), findsOneWidget);
     expect(find.text('保留秘境'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('保留秘境'));
     await tester.tap(find.text('保留秘境'));
     await tester.pumpAndSettle();
 
@@ -23,6 +24,7 @@ void main() {
 
   testWidgets('fusion requires two archived worlds', (tester) async {
     await tester.pumpWidget(const WandaoApp());
+    await tester.ensureVisible(find.text('融合最近两处已保存秘境'));
     await tester.tap(find.text('融合最近两处已保存秘境'));
     await tester.pumpAndSettle();
 
