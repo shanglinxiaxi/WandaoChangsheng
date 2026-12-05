@@ -567,6 +567,8 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                     IsEligible(person, task, candidate.PersonProfileItems, occupied) &&
                     (requiredRole is null || person.Role == requiredRole))
                 .OrderByDescending(person => requiredSkill is null ? 0 : person.SkillRank(requiredSkill.Value))
+                .ThenByDescending(person => candidate.PersonProfileItems
+                    .FirstOrDefault(profile => profile.PersonId == person.Id)?.Employment == EmploymentStatus.Unemployed ? 1 : 0)
                 .ThenByDescending(person => task.ActorIds.Contains(person.Id, StringComparer.Ordinal))
                 .ThenByDescending(person => candidate.PersonProfileItems
                     .FirstOrDefault(profile => profile.PersonId == person.Id)?.Health ?? 100)
