@@ -57,6 +57,10 @@ class _CultivationPageState extends State<CultivationPage> {
           proficiency: 100,
           bonusPercent: 0,
         ),
+        techniques: const [CultivationTechnique(
+          id: 'starter-breathing-art', name: '基础吐纳诀', tier: 1,
+          proficiency: 100, bonusPercent: 0,
+        )],
       );
       state = state.copyWith(spiritStones: bagStones);
       if (state.lastPracticeDay < world.society.day) {
@@ -97,7 +101,9 @@ class _CultivationPageState extends State<CultivationPage> {
           constitution: player.effectiveAttributes.constitution,
           comprehension: player.effectiveAttributes.comprehension,
           environmentQuality: _formation ? 70 : 20,
-          insightRoll: (_worldDay * 97 + codeSum + state.insightCount * 31) % 10000,
+          insightRoll: (_worldDay * 97 + codeSum + state.insightCount * 31 +
+              state.dailyExperience * 17 + (state.technique?.proficiency ?? 0) * 13) % 10000,
+          experienceCount: player.level,
           technique: state.technique,
           realmDailyCap: 100,
           spiritStoneCostPerSession: _formation ? 1 : 0,
