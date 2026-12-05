@@ -40,11 +40,12 @@ public sealed class LongTermSocietyAndSaveTests
                 ],
                 [new Household("home", "river", Population: 3, Grain: 1000,
                     Farmland: 2, AgeYears: 30, AdultCount: 3)],
-                [new Region("river", "河谷", TreasuryAccountId: "treasury")], [], []),
+                [new Region("river", "河谷", TreasuryAccountId: "treasury", FiscalExpenseAccountId: "expense")], [], []),
             Land: [new LandParcel("field", "river", 2, 80, "home")],
             EconomicAccounts:
             [
                 new EconomicAccount("treasury", "地区财政", EconomicAccountKind.Government, "CNY", 10000),
+                new EconomicAccount("expense", "财政支出", EconomicAccountKind.Business, "CNY", 0),
                 new EconomicAccount("worker-cash", "农户账户", EconomicAccountKind.Household, "CNY", 0)
             ]);
 
