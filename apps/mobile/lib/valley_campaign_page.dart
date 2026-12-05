@@ -556,8 +556,36 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
               )),
             const Divider(),
             const Text('土地与地力', style: TextStyle(fontWeight: FontWeight.bold)),
-            ...world.land.take(8).map((parcel) => Text(
-              '${parcel.id} · ${parcel.use.name} · 面积 ${parcel.area} · 地力 ${parcel.quality} · 权利人 ${parcel.ownerId}',
+            ...world.land.take(8).map((parcel) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${parcel.id} · ${parcel.use.name} · 面积 ${parcel.area} · 地力 ${parcel.quality} · 权利人 ${parcel.ownerId}',
+                    ),
+                  ),
+                  if (parcel.ownerId == 'house_a' &&
+                      parcel.title == WorldLandTitle.private &&
+                      parcel.use == WorldLandUse.farmland)
+                    TextButton(
+                      onPressed: _busy ? null : () => _runIntegratedIntents(
+                        [
+                          WorldIntent(
+                            id: 'land-transfer:${parcel.id}:${world.society.day}',
+                            type: WorldIntentType.transferLand,
+                            regionId: parcel.regionId,
+                            requesterId: parcel.ownerId,
+                            parcelId: parcel.id,
+                            targetOwnerId: 'house_b',
+                          ),
+                        ],
+                        message: '地块 ${parcel.id} 已转让给 house_b',
+                      ),
+                      child: const Text('转让给 house_b'),
+                    ),
+                ],
+              ),
             )),
             const Divider(),
             const Text('健康与疾病负担', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -697,7 +725,6 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.assessTax, SocietyRole.official, householdId: 'house_b', priority: 1), child: const Text('排入征税')),
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.migrate, SocietyRole.official, householdId: 'house_b', targetRegionId: 'harbor', priority: 1), child: const Text('排入迁徙')),
         OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.splitHousehold, SocietyRole.official, householdId: 'house_a', amount: 2, priority: 2), child: const Text('家庭分化')),
-        OutlinedButton(onPressed: _busy ? null : () => _scheduleSocietyTask(SocietyAction.transferLand, SocietyRole.official, householdId: 'house_a', targetRegionId: 'house_b', amount: 1, priority: 2), child: const Text('转让土地')),
         OutlinedButton(
           onPressed: _busy ? null : () => _scheduleSocietyTask(
             SocietyAction.trainSkill,
