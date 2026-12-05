@@ -546,7 +546,7 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
             Society = candidate.Society with
             {
                 People = people.ToArray(),
-                Tasks = tasks.Values.OrderBy(item => item.Id, StringComparer.Ordinal).ToArray(),
+                Tasks = candidate.Society.Tasks.Select(item => tasks[item.Id]).ToArray(),
                 Households = households.ToArray(),
                 Regions = regions.ToArray(),
                 CompletedTaskIds = completed.OrderBy(id => id, StringComparer.Ordinal).ToArray()
