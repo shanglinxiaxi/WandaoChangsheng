@@ -225,6 +225,35 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                     var sourceElders = Math.Clamp(home.ElderCount, 0, home.Population - sourceChildren);
                     var sourceAdults = home.Population - sourceChildren - sourceElders;
                     var grainSplit = (int)((long)home.Grain * actors.Length / Math.Max(1, home.Population));
+                    string? newEconomicAccountId = null;
+                    if (home.EconomicAccountId is not null)
+                    {
+                        var parentAccount = accounts.First(account => account.Id == home.EconomicAccountId);
+                        newEconomicAccountId = newHouseholdId + ":cash";
+                        if (accounts.Any(account => account.Id == newEconomicAccountId))
+                        { reason = "新家庭经济账户编号已经存在"; permanent = true; return false; }
+                        accounts = accounts.Append(new EconomicAccount(
+                            newEconomicAccountId, newHouseholdId, EconomicAccountKind.Household,
+                            parentAccount.CurrencyCode, 0)).ToArray();
+                        if (parentAccount.Balance > 0)
+                        {
+                            var cashShare = checked(
+                                (parentAccount.Balance / home.Population) * actors.Length +
+                                (parentAccount.Balance % home.Population) * actors.Length / home.Population);
+                            if (cashShare > 0)
+                            {
+                                var splitTransfer = EconomicLedgerEngine.Transfer(
+                                    accounts, ledger,
+                                    $"task:{task.Id}:household-cash:{context.Day.Value}",
+                                    context.Day.Value, home.EconomicAccountId, newEconomicAccountId,
+                                    cashShare, "household_split_asset", task.Id);
+                                if (!splitTransfer.Success)
+                                { reason = splitTransfer.RejectionReason ?? "分户资金划转失败"; return false; }
+                                accounts = splitTransfer.Accounts;
+                                ledger = splitTransfer.Entries;
+                            }
+                        }
+                    }
                     households[householdIndex] = home with
                     {
                         Population = home.Population - actors.Length,
@@ -248,7 +277,7 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                         ElderCount = cohortSplit.Elders,
                         LastTaxDay = context.Day.Value,
                         LastHarvestDay = 0,
-                        EconomicAccountId = null,
+                        EconomicAccountId = newEconomicAccountId,
                         ParentHouseholdId = home.Id
                     };
                     households.Add(newHome);
@@ -266,12 +295,14 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                     if (task.ParcelId is null || task.TargetOwnerId is null)
                     { reason = "土地转让任务缺少地块或受让家庭"; permanent = true; return false; }
                     var parcelIndex = land.FindIndex(item => item.Id == task.ParcelId);
-                    if (parcelIndex < 0 || !households.Any(item => item.Id == task.TargetOwnerId))
-                    { reason = "土地或受让家庭不存在"; permanent = true; return false; }
+                    if (parcelIndex < 0 || !households.Any(item =>
+                        item.Id == task.TargetOwnerId && item.RegionId == land[parcelIndex].RegionId))
+                    { reason = "土地或同地区受让家庭不存在"; permanent = true; return false; }
                     if (land[parcelIndex].ReservedByProjectId is not null)
                     { reason = "建设占用地块不能转让"; return false; }
-                    if (home is not null && land[parcelIndex].OwnerId != home.Id)
-                    { reason = "委托家庭不是地块登记权利人"; permanent = true; return false; }
+                    if (home is null || land[parcelIndex].Title != LandTitle.Private ||
+                        land[parcelIndex].OwnerId != home.Id)
+                    { reason = "土地转让必须由登记的私人地权家庭发起"; permanent = true; return false; }
                     land[parcelIndex] = land[parcelIndex] with { OwnerId = task.TargetOwnerId };
                     break;
 
