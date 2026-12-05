@@ -155,7 +155,7 @@ class _RelationshipPageState extends State<RelationshipPage> {
   }
 
   Widget _hero(PlayerCharacter player) {
-    final date = const WorldCalendar().dateAt(_day);
+    final date = WorldCalendar(eraName: _names.eraName).dateAt(_day);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
