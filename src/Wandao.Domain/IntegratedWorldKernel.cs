@@ -19,8 +19,12 @@ public sealed class IntegratedWorldKernel
         IntegratedWorldState initialState,
         IEnumerable<IWorldTickPhase<IntegratedWorldState>>? initialTickPhases = null)
     {
+        ArgumentNullException.ThrowIfNull(initialState);
         _coordinator = new WorldTransactionCoordinator<IntegratedWorldState>(
-            initialState, Array.Empty<IWorldIntentHandler<IntegratedWorldState>>());
+            initialState,
+            Array.Empty<IWorldIntentHandler<IntegratedWorldState>>(),
+            initialState.EventItems.Select(item => new WorldEvent(
+                item.Id, new WorldDay(item.Day), item.Type, item.SubjectId ?? "world", item.Summary)));
         _commands = new WorldTransactionEngine();
         TickPhases = Array.AsReadOnly((initialTickPhases ?? []).ToArray());
         if (TickPhases.Any(x => x is null || x.PhaseId == DayAdvancePhaseId) ||
@@ -73,9 +77,20 @@ public sealed class IntegratedWorldKernel
     {
         if (targetDay.Value != State.Society.Day + 1)
             return new(false, "world_day_not_next:" + State.Society.Day, State, Revision, []);
-        var missing = RequiredTickPhaseIds.Except(TickPhases.Select(x => x.PhaseId), StringComparer.Ordinal).ToArray();
-        if (missing.Length > 0)
-            return new(false, "world_tick_missing_required_phases:" + string.Join(",", missing), State, Revision, []);
+        var registeredIds = TickPhases.Select(x => x.PhaseId).ToHashSet(StringComparer.Ordinal);
+        var missing = RequiredTickPhaseIds.Except(registeredIds, StringComparer.Ordinal).ToArray();
+        var unsupported = registeredIds.Except(RequiredTickPhaseIds, StringComparer.Ordinal).ToArray();
+        if (missing.Length > 0 || unsupported.Length > 0)
+            return new(false,
+                "world_tick_phase_registration_invalid:missing=" + string.Join(",", missing) +
+                ";unsupported=" + string.Join(",", unsupported), State, Revision, []);
+        for (var index = 0; index < RequiredTickPhaseIds.Count; index++)
+        {
+            var phase = TickPhases.Single(x => x.PhaseId == RequiredTickPhaseIds[index]);
+            if (phase.Order != index ||
+                (index > 0 && !(phase.DependsOn ?? []).Contains(RequiredTickPhaseIds[index - 1], StringComparer.Ordinal)))
+                return new(false, "world_tick_stage_order_invalid:" + phase.PhaseId, State, Revision, []);
+        }
 
         var context = new WorldTickContext(tickId, targetDay, expectedRevision);
         var phases = TickPhases.ToList();
