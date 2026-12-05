@@ -70,6 +70,23 @@ public sealed class PopulationAgricultureEconomyPhaseTests
     }
 
     [Fact]
+    public void Population_ration_and_agriculture_harvest_deltas_merge_without_overwriting_each_other()
+    {
+        var initial = State(day: 89, grain: 100);
+        var context = new WorldTickContext("combined-grain-day", new WorldDay(90), 0);
+        var populationProposal = new PopulationDailyPhase().Propose(initial, context);
+        var agricultureProposal = new AgricultureDailyPhase().Propose(initial, context);
+
+        var afterPopulation = populationProposal.Apply(initial);
+        var afterAgriculture = agricultureProposal.Apply(afterPopulation);
+
+        Assert.Equal(90, afterPopulation.Society.Households.Single().Grain);
+        Assert.Equal(147, afterAgriculture.Society.Households.Single().Grain);
+        Assert.Equal(100, initial.Society.Households.Single().Grain);
+        Assert.Equal(90, afterAgriculture.Society.Households.Single().LastHarvestDay);
+    }
+
+    [Fact]
     public void Agriculture_phase_uses_registered_land_not_household_cached_area()
     {
         var initial = State(day: 89, grain: 0) with
