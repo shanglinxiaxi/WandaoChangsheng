@@ -30,7 +30,7 @@ public sealed class WorldTravelAndRestoreTests
             ],
             [
                 new WorldMapRoute("route-rh", "river", "hill", 2, RoadLevel: 3),
-                new WorldMapRoute("route-hl", "hill", "lake", 4, RoadLevel: 3)
+                new WorldMapRoute("route-hl", "hill", "lake", 8, RoadLevel: 3)
             ]);
         return new IntegratedWorldState(society, Map: map);
     }
