@@ -38,7 +38,7 @@ public static class WorldSaveCheckpointChain
 
     public static WorldSaveCheckpoint LatestOnly(IEnumerable<WorldSaveCheckpoint> checkpoints)
     {
-        ArgumentNullException.ThrowIfNull(checkpoints);
+        if (checkpoints is null) throw new ArgumentNullException(nameof(checkpoints));
         var ordered = checkpoints.OrderBy(item => item.Sequence).ToArray();
         if (ordered.Length == 0) throw new InvalidOperationException("没有可恢复的世界存档");
         for (var index = 0; index < ordered.Length; index++)
