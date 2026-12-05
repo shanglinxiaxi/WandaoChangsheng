@@ -11,7 +11,7 @@ public sealed record WorldSaveArchive(WorldSaveCheckpoint Checkpoint, Integrated
 /// Append-only local JSON checkpoint store. It writes only on in-game seven-day boundaries,
 /// atomically renames completed files, validates the entire chain and exposes only the latest save.
 /// </summary>
-public sealed class JsonWorldSaveStore
+public sealed class JsonWorldSaveStore : IWorldSaveStore
 {
     private readonly string _directory;
     private readonly SemaphoreSlim _gate = new(1, 1);
