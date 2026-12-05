@@ -40,11 +40,13 @@ class GameDatabase {
         await database.execute('''CREATE TABLE app_meta(
           key TEXT PRIMARY KEY, value TEXT NOT NULL)''');
         await _createCoreTables(database);
-        await _createWorldTables(database);\n        await _createSimulationTables(database);
+        await _createWorldTables(database);
+        await _createSimulationTables(database);
       },
       onUpgrade: (database, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createCoreTables(database);
-        if (oldVersion < 3) await _createWorldTables(database);\n        if (oldVersion < 4) await _createSimulationTables(database);
+        if (oldVersion < 3) await _createWorldTables(database);
+        if (oldVersion < 4) await _createSimulationTables(database);
       },
     );
     _database = db;
@@ -80,7 +82,8 @@ class GameDatabase {
       day INTEGER NOT NULL, event_type TEXT NOT NULL, payload TEXT NOT NULL,
       created_at TEXT NOT NULL, UNIQUE(world_id, action_id))''');
   }
-\n  Future<void> closeForTests() async {
+
+  Future<void> closeForTests() async {
     await _database?.close();
     _database = null;
     _opening = null;
