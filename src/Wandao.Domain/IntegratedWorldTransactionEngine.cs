@@ -306,7 +306,7 @@ public sealed class WorldTransactionEngine
     {
         var regions = state.Society.Regions.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
         if (state.Map is not null)
-            state.Map.Validate(regions);
+            state.Map.Validate(state.Society.Regions);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var person in state.Society.People)
             if (string.IsNullOrWhiteSpace(person.Id) || !ids.Add(person.Id))
