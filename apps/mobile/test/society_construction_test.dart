@@ -309,4 +309,15 @@ void main() {
     expect(suggestions, contains(SocietyBuildingType.fortress));
     expect(suggestions, isNot(contains(SocietyBuildingType.castle)));
   });
+  test('building blueprints reserve distinct physical land footprints', () {
+    const engine = SocietyConstructionEngine();
+    expect(engine.quote(SocietyBuildingType.granary).minimumLandArea, 2);
+    expect(engine.quote(SocietyBuildingType.workshop).minimumLandArea, 3);
+    expect(engine.quote(SocietyBuildingType.academy).minimumLandArea, 4);
+    expect(engine.quote(SocietyBuildingType.infirmary).minimumLandArea, 3);
+    expect(engine.quote(SocietyBuildingType.wall).minimumLandArea, 5);
+    expect(engine.quote(SocietyBuildingType.fortress).minimumLandArea, 12);
+    expect(engine.quote(SocietyBuildingType.castle).minimumLandArea, 20);
+  });
+
 }
