@@ -230,7 +230,7 @@ class IntegratedWorldState {
     this.health = const [],
     this.contractors = const [],
     this.events = const [],
-    this.schemaVersion = 2,
+    this.schemaVersion = 3,
     this.map = const WorldMapState(),
     this.economy = const WorldEconomyState(),
   });
@@ -811,8 +811,24 @@ class WorldTransactionEngine {
             if (ownerAccount == null || tenantAccount == null ||
                 ownerAccount.ownerId != parcel.ownerId ||
                 tenantAccount.regionId != parcel.regionId ||
+                parcel.regionId != intent.regionId ||
                 parcel.use != WorldLandUse.farmland || parcel.reservedByProjectId != null) {
               throw StateError('出租权、承租地区或地块用途不符合土地租赁条件');
+            }
+          }
+          if (action.action == WorldEconomyAction.registerEmployment) {
+            final person = people.where((item) => item.id == action.personId).firstOrNull;
+            final employer = economy.accounts.where((item) => item.id == action.accountId).firstOrNull;
+            if (person == null || !person.active || person.regionId != intent.regionId ||
+                employer == null || employer.regionId != intent.regionId ||
+                action.employerId == null || action.employerId!.isEmpty) {
+              throw StateError('雇佣登记要求人物与雇主账户位于同一地区且均有效');
+            }
+          }
+          if (action.action == WorldEconomyAction.endEmployment) {
+            final contract = economy.employment.where((item) => item.id == action.id && item.active).firstOrNull;
+            if (contract == null || contract.regionId != intent.regionId) {
+              throw StateError('待终止雇佣合同不属于当前地区');
             }
           }
           final economyResult = const WorldEconomyEngine().apply(
