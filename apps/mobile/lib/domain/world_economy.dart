@@ -343,6 +343,9 @@ class WorldEmploymentContract {
     required this.wagePerDay,
     this.active = true,
     this.endedDay,
+    this.employerAccountId,
+    this.employeeAccountId,
+    this.wageArrears = 0,
   });
 
   final String id;
@@ -352,16 +355,31 @@ class WorldEmploymentContract {
   final int wagePerDay;
   final bool active;
   final int? endedDay;
+  final String? employerAccountId;
+  final String? employeeAccountId;
+  final int wageArrears;
+
+  WorldEmploymentContract copyWith({int? wageArrears, bool? active, int? endedDay}) => WorldEmploymentContract(
+    id: id, personId: personId, employerId: employerId, regionId: regionId,
+    wagePerDay: wagePerDay, active: active ?? this.active,
+    endedDay: endedDay ?? this.endedDay,
+    employerAccountId: employerAccountId, employeeAccountId: employeeAccountId,
+    wageArrears: wageArrears ?? this.wageArrears,
+  );
 
   WorldEmploymentContract end(int day) => WorldEmploymentContract(
     id: id, personId: personId, employerId: employerId, regionId: regionId,
     wagePerDay: wagePerDay, active: false, endedDay: day,
+    employerAccountId: employerAccountId, employeeAccountId: employeeAccountId,
+    wageArrears: wageArrears,
   );
 
   Map<String, Object?> toJson() => {
     'id': id, 'personId': personId, 'employerId': employerId,
     'regionId': regionId, 'wagePerDay': wagePerDay,
     'active': active, 'endedDay': endedDay,
+    'employerAccountId': employerAccountId, 'employeeAccountId': employeeAccountId,
+    'wageArrears': wageArrears,
   };
 
   factory WorldEmploymentContract.fromJson(Map<String, dynamic> json) => WorldEmploymentContract(
@@ -369,6 +387,9 @@ class WorldEmploymentContract {
     employerId: json['employerId'] as String, regionId: json['regionId'] as String,
     wagePerDay: json['wagePerDay'] as int, active: json['active'] as bool? ?? true,
     endedDay: json['endedDay'] as int?,
+    employerAccountId: json['employerAccountId'] as String?,
+    employeeAccountId: json['employeeAccountId'] as String?,
+    wageArrears: json['wageArrears'] as int? ?? 0,
   );
 }
 
@@ -721,9 +742,15 @@ class WorldEconomyEngine {
         if (employment.any((item) => item.id == intent.id || (item.active && item.personId == intent.personId)) ) {
           throw StateError('雇佣合同编号重复或该人物已有有效雇佣关系');
         }
+        final employer = account(intent.accountId);
+        final employee = account(intent.counterpartyAccountId);
+        if (employer.id == employee.id || employer.regionId != employee.regionId) {
+          throw StateError('雇佣双方必须使用同地区的不同经济账户');
+        }
         employment.add(WorldEmploymentContract(
           id: intent.id, personId: intent.personId!, employerId: intent.employerId!,
-          regionId: account(intent.accountId).regionId, wagePerDay: intent.wagePerDay,
+          regionId: employer.regionId, wagePerDay: intent.wagePerDay,
+          employerAccountId: employer.id, employeeAccountId: employee.id,
         ));
         summaries.add('人物${intent.personId}已登记在${intent.employerId}任职，日薪${intent.wagePerDay}');
         break;
@@ -766,6 +793,7 @@ class WorldEconomyEngine {
     final orders = initial.orders.toList();
     final debts = initial.debts.toList();
     final leases = initial.leases.toList();
+    final employment = initial.employment.toList();
     final entries = initial.accountEntries.toList();
     final summaries = <String>[];
 
@@ -920,9 +948,39 @@ class WorldEconomyEngine {
       }
     }
 
+    for (var i = 0; i < employment.length; i++) {
+      final contract = employment[i];
+      if (!contract.active || contract.wagePerDay <= 0 ||
+          contract.employerAccountId == null || contract.employeeAccountId == null) {
+        continue;
+      }
+      final employer = getAccount(contract.employerAccountId!);
+      final employee = getAccount(contract.employeeAccountId!);
+      final due = contract.wagePerDay + contract.wageArrears;
+      if (employer.cash >= due) {
+        final employerAfter = employer.copyWith(cash: employer.cash - due);
+        final employeeAfter = employee.copyWith(cash: employee.cash + due);
+        putAccount(employerAfter);
+        putAccount(employeeAfter);
+        addCashEntry(employerAfter, -due, 'payroll_paid', contract.id);
+        addCashEntry(employeeAfter, due, 'wage_received', contract.id);
+        employment[i] = contract.copyWith(wageArrears: 0);
+        summaries.add('雇佣合同${contract.id}结算工资${due}');
+      } else {
+        employment[i] = contract.copyWith(wageArrears: due);
+        entries.add(WorldAccountEntry(
+          id: 'economy:$day:payroll-arrears:${entries.length}', day: day,
+          accountId: employer.id, category: 'payroll_arrears',
+          cashDelta: 0, cashBalanceAfter: employer.cash,
+          good: 'wage_debt', quantityDelta: due, referenceId: contract.id,
+        ));
+        summaries.add('雇佣合同${contract.id}工资逾期，累计欠薪${due}');
+      }
+    }
+
     final next = initial.copyWith(
       accounts: accounts, orders: orders, debts: debts, leases: leases,
-      accountEntries: entries,
+      accountEntries: entries, employment: employment,
     );
     validate(next);
     return WorldEconomyResult(next, List.unmodifiable(summaries));
