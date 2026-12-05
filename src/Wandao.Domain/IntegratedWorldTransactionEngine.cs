@@ -539,6 +539,8 @@ public sealed class WorldTransactionEngine
                 profile.DeathDay is not null && (profile.DeathDay < profile.BirthDay ||
                     profile.DeathDay > state.Society.Day + 1) ||
                 profile.DeathDay is null && profile.DeathCause is not null ||
+                profile.DeathDay is not null &&
+                    state.Society.People.Any(person => person.Id == profile.PersonId && person.Active) ||
                 profile.EducationLevel is < 0 or > 10 || profile.Health is < 0 or > 100 ||
                 profile.Fertility is < 0 or > 100 || profile.LastAgedDay < 0 ||
                 profile.LastAgedDay > state.Society.Day + 1 ||
@@ -568,7 +570,10 @@ public sealed class WorldTransactionEngine
                 contract.StartDay < 1 || contract.StartDay > state.Society.Day + 1 ||
                 contract.EndDay is not null && contract.EndDay < contract.StartDay ||
                 !Enum.IsDefined(contract.PrimarySkill) ||
-                !state.EconomicAccountItems.Any(account => account.Id == contract.EmployerAccountId))
+                !state.EconomicAccountItems.Any(account => account.Id == contract.EmployerAccountId) ||
+                state.Society.People.FirstOrDefault(person => person.Id == contract.PersonId)?.EconomicAccountId is null ||
+                !state.EconomicAccountItems.Any(account =>
+                    account.Id == state.Society.People.First(person => person.Id == contract.PersonId).EconomicAccountId))
                 throw new InvalidOperationException($"劳动合同无效：{contract.Id}");
         if (state.EmploymentContractItems.Where(contract => contract.Active)
             .GroupBy(contract => contract.PersonId, StringComparer.Ordinal).Any(group => group.Count() > 1))
