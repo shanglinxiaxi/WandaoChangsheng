@@ -90,11 +90,14 @@ public sealed class WorldKernelTests
             [new Phase("first", 1, [], 1)]);
 
         Assert.False(failed.Committed);
+        Assert.Equal(10, failed.State.Balance);
         Assert.Equal(10, kernel.State.Balance);
         Assert.Empty(kernel.State.Trace);
         Assert.Empty(kernel.EventLog);
         Assert.Equal(0, kernel.Revision);
         Assert.True(retry.Committed);
+        Assert.Equal(11, kernel.State.Balance);
+        Assert.Single(kernel.EventLog);
     }
 
     [Fact]
@@ -132,8 +135,8 @@ public sealed class WorldKernelTests
 
         var results = await Task.WhenAll(first, second);
 
-        Assert.Single(results.Where(x => x.Committed));
-        Assert.Single(results.Where(x => !x.Committed && x.RejectionReason == "world_revision_conflict"));
+        Assert.Single(results, x => x.Committed);
+        Assert.Single(results, x => !x.Committed && x.RejectionReason == "world_revision_conflict");
         Assert.Equal(11, kernel.State.Balance);
         Assert.Equal(1, kernel.Revision);
     }
