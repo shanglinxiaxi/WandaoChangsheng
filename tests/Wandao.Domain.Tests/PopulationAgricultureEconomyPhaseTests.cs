@@ -124,6 +124,7 @@ public sealed class PopulationAgricultureEconomyPhaseTests
         var phases = IntegratedWorldKernel.RequiredTickPhaseIds.Select((id, index) =>
             (IWorldTickPhase<IntegratedWorldState>)(id switch
             {
+                "environment" => new EnvironmentDailyPhase(),
                 "population" => new PopulationDailyPhase(),
                 "agriculture" => new AgricultureDailyPhase(),
                 "economy" => new EconomyDailyPhase(),
