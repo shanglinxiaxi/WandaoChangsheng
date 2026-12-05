@@ -217,14 +217,17 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                         actors.Length >= home.Population)
                     { reason = "分户人员必须属于原家庭且分户后原家庭仍有人口"; permanent = true; return false; }
                     var cohortSplit = SplitCohorts(home, actors.Length);
+                    var sourceChildren = Math.Clamp(home.ChildCount, 0, home.Population);
+                    var sourceElders = Math.Clamp(home.ElderCount, 0, home.Population - sourceChildren);
+                    var sourceAdults = home.Population - sourceChildren - sourceElders;
                     var grainSplit = (int)((long)home.Grain * actors.Length / Math.Max(1, home.Population));
                     households[householdIndex] = home with
                     {
                         Population = home.Population - actors.Length,
                         Grain = home.Grain - grainSplit,
-                        ChildCount = home.ChildCount - cohortSplit.Children,
-                        AdultCount = home.AdultCount - cohortSplit.Adults,
-                        ElderCount = home.ElderCount - cohortSplit.Elders
+                        ChildCount = sourceChildren - cohortSplit.Children,
+                        AdultCount = sourceAdults - cohortSplit.Adults,
+                        ElderCount = sourceElders - cohortSplit.Elders
                     };
                     var newHome = home with
                     {
@@ -332,6 +335,7 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
                 continue;
             }
 
+            foreach (var actorId in assignment.ActorIds) occupied.Add(actorId);
             if (TryExecute(task, out var reason, out var permanent))
             {
                 completed.Add(task.Id);
@@ -373,9 +377,7 @@ public sealed class TaskDailyPhase : IWorldSequentialTickPhase<IntegratedWorldSt
         {
             if (completed.Contains(task.Id)) continue;
             var existing = assignments.FindIndex(item => item.TaskId == task.Id);
-            if (existing >= 0 && assignments[existing].Status is
-                TaskAssignmentStatus.Assigned or TaskAssignmentStatus.InProgress or
-                TaskAssignmentStatus.Completed or TaskAssignmentStatus.Failed)
+            if (existing >= 0)
                 continue;
             if ((task.DependsOn ?? []).Any(dependency => !completed.Contains(dependency)))
                 continue;
