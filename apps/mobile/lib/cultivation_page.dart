@@ -92,10 +92,12 @@ class _CultivationPageState extends State<CultivationPage> {
         _loading = false;
       });
     } catch (error) {
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _loading = false;
         _message = '修行资料读取失败：$error';
-      });
+        });
+      }
     }
   }
 
@@ -105,12 +107,14 @@ class _CultivationPageState extends State<CultivationPage> {
     if (player == null || state == null || _busy) return;
     final updated = state.copyWith(autoCultivation: value);
     await _cultivation.save(player.id, updated);
-    if (mounted) setState(() {
+    if (mounted) {
+      setState(() {
       _state = updated;
       _message = value
           ? '已开启闭关放置：每推进一个世界日，自动进行一次四时辰修炼。'
           : '已关闭自动修炼。';
-    });
+      });
+    }
   }
 
   Future<void> _breakthrough() async {
