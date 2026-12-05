@@ -11,6 +11,7 @@ class NamingSettingsPage extends StatefulWidget {
 
 class _NamingSettingsPageState extends State<NamingSettingsPage> {
   final _repository = ProgressionNamesRepository();
+  final _era = TextEditingController(text: '万道纪元');
   List<TextEditingController> _realms = [];
   List<TextEditingController> _stages = [];
   List<TextEditingController> _grades = [];
@@ -27,6 +28,7 @@ class _NamingSettingsPageState extends State<NamingSettingsPage> {
 
   @override
   void dispose() {
+    _era.dispose();
     for (final list in [_realms, _stages, _grades, _ranks]) {
       for (final controller in list) {
         controller.dispose();
@@ -43,6 +45,7 @@ class _NamingSettingsPageState extends State<NamingSettingsPage> {
       final names = await _repository.load();
       if (!mounted) return;
       setState(() {
+        _era.text = names.eraName;
         _realms = _controllers(names.realmNames);
         _stages = _controllers(names.realmStageNames);
         _grades = _controllers(names.factionGradeNames);
@@ -67,6 +70,7 @@ class _NamingSettingsPageState extends State<NamingSettingsPage> {
     setState(() => _saving = true);
     try {
       final names = ProgressionNames(
+        eraName: _era.text.trim(),
         realmNames: _realms.map((item) => item.text.trim()).toList(),
         realmStageNames: _stages.map((item) => item.text.trim()).toList(),
         factionGradeNames: _grades.map((item) => item.text.trim()).toList(),
@@ -91,6 +95,11 @@ class _NamingSettingsPageState extends State<NamingSettingsPage> {
           children: [
             _hero(),
             const SizedBox(height: 12),
+            _panel(TextField(
+              controller: _era,
+              maxLength: 16,
+              decoration: const InputDecoration(labelText: '世界纪年名称'),
+            )),
             _group('人物境界', '从凡俗到仙位，独立于人物等级数值。', _realms),
             _group('境界阶段', '每个大境界内部的阶段名称。', _stages),
             _group('势力等级', '势力发展使用自己的等级序列，不与人物境界共用。', _grades),
