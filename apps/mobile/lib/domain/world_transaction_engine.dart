@@ -254,7 +254,7 @@ class IntegratedWorldState {
       IntegratedWorldState(
         schemaVersion: json['schemaVersion'] as int? ?? 1,
         society: SocietyWorldState.fromJson(
-          json['society'] as Map<String, dynamic>? ?? const {},
+          json['society'] as Map<String, dynamic>? ?? const <String, dynamic>{},
         ),
         land: (json['land'] as List? ?? const [])
             .map((item) => WorldLandParcel.fromJson(item as Map<String, dynamic>))
