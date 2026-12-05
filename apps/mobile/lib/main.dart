@@ -73,7 +73,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
 
   void _explore() {
     setState(() {
-      _current = _generator.generate(_seed++);
+      final seed = DateTime.now().microsecondsSinceEpoch & 0x7fffffff;
+      _current = _generator.generate(seed);
       _message = '你循着灵机踏入秘境，发现一方新的天地。';
     });
   }
