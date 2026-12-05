@@ -730,7 +730,8 @@ class WorldTransactionEngine {
                   (building.regionId == task.regionId || building.regionId == targetId) &&
                   (building.type == SocietyBuildingType.wall ||
                       building.type == SocietyBuildingType.fortress ||
-                      building.type == SocietyBuildingType.castle))
+                      building.type == SocietyBuildingType.castle ||
+                      building.type == SocietyBuildingType.city))
                   .fold<int>(0, (sum, building) =>
                       sum + building.level *
                           (building.type == SocietyBuildingType.wall ? 3 :
@@ -1120,7 +1121,8 @@ class WorldTransactionEngine {
                     building.regionId == task.targetRegionId) &&
                 (building.type == SocietyBuildingType.wall ||
                     building.type == SocietyBuildingType.fortress ||
-                    building.type == SocietyBuildingType.castle))
+                    building.type == SocietyBuildingType.castle ||
+                    building.type == SocietyBuildingType.city))
                 .fold<int>(0, (sum, building) =>
                     sum + building.level *
                         (building.type == SocietyBuildingType.wall ? 3 :
