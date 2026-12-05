@@ -380,6 +380,7 @@ class CoreGameRepository {
         throw StateError('世界日期无法对齐，事务已取消');
       }
 
+      final societyBeforeTick = society;
       const coupler = SocietyValleyCoupler();
       valley = coupler.projectSocietyToValley(valley, society);
       final actionResult = const ValleyWorldEngine().apply(
@@ -451,6 +452,84 @@ class CoreGameRepository {
         }),
         'created_at': now,
       });
+      Future<void> recordSocietyDelta(String resource, int delta) async {
+        if (delta == 0) return;
+        await txn.insert('world_resource_ledger', {
+          'world_id': worldId,
+          'action_id': tickId,
+          'actor_id': 'society-engine',
+          'resource': 'society:' + resource,
+          'delta': delta,
+          'day': valleyResult.state.day,
+          'created_at': now,
+        });
+      }
+
+      final beforeHouseholds = {
+        for (final item in societyBeforeTick.households) item.id: item,
+      };
+      final afterHouseholds = {
+        for (final item in societyResult.state.households) item.id: item,
+      };
+      for (final id in {...beforeHouseholds.keys, ...afterHouseholds.keys}) {
+        final before = beforeHouseholds[id];
+        final after = afterHouseholds[id];
+        await recordSocietyDelta('household:' + id + ':grain',
+            (after?.grain ?? 0) - (before?.grain ?? 0));
+        await recordSocietyDelta('household:' + id + ':population',
+            (after?.population ?? 0) - (before?.population ?? 0));
+        await recordSocietyDelta('household:' + id + ':farmland',
+            (after?.farmland ?? 0) - (before?.farmland ?? 0));
+        await recordSocietyDelta('household:' + id + ':children',
+            (after?.childCount ?? 0) - (before?.childCount ?? 0));
+        await recordSocietyDelta('household:' + id + ':adults',
+            (after?.adultCount ?? 0) - (before?.adultCount ?? 0));
+        await recordSocietyDelta('household:' + id + ':elders',
+            (after?.elderCount ?? 0) - (before?.elderCount ?? 0));
+      }
+
+      final beforeRegions = {
+        for (final item in societyBeforeTick.regions) item.id: item,
+      };
+      final afterRegions = {
+        for (final item in societyResult.state.regions) item.id: item,
+      };
+      for (final id in {...beforeRegions.keys, ...afterRegions.keys}) {
+        final before = beforeRegions[id];
+        final after = afterRegions[id];
+        await recordSocietyDelta('region:' + id + ':warehouse',
+            (after?.warehouse ?? 0) - (before?.warehouse ?? 0));
+        await recordSocietyDelta('region:' + id + ':field-grain',
+            (after?.fieldGrain ?? 0) - (before?.fieldGrain ?? 0));
+        await recordSocietyDelta('region:' + id + ':market',
+            (after?.market ?? 0) - (before?.market ?? 0));
+        await recordSocietyDelta('region:' + id + ':treasury',
+            (after?.treasury ?? 0) - (before?.treasury ?? 0));
+        await recordSocietyDelta('region:' + id + ':price',
+            (after?.price ?? 0) - (before?.price ?? 0));
+        await recordSocietyDelta('region:' + id + ':order',
+            (after?.order ?? 0) - (before?.order ?? 0));
+      }
+
+      final beforePeople = {
+        for (final item in societyBeforeTick.people) item.id: item,
+      };
+      final afterPeople = {
+        for (final item in societyResult.state.people) item.id: item,
+      };
+      for (final id in {...beforePeople.keys, ...afterPeople.keys}) {
+        final before = beforePeople[id];
+        final after = afterPeople[id];
+        await recordSocietyDelta('person:' + id + ':energy',
+            (after?.energy ?? 0) - (before?.energy ?? 0));
+        await recordSocietyDelta('person:' + id + ':experience',
+            (after?.experience ?? 0) - (before?.experience ?? 0));
+        await recordSocietyDelta('person:' + id + ':workload',
+            (after?.workload ?? 0) - (before?.workload ?? 0));
+        await recordSocietyDelta('person:' + id + ':skill',
+            (after?.skill ?? 0) - (before?.skill ?? 0));
+      }
+
       await txn.insert('world_action_receipts', {
         'action_id': tickId,
         'world_id': worldId,
