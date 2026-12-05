@@ -81,6 +81,67 @@ public sealed class TaskDailyPhaseTests
     }
 
     [Fact]
+    public void Dispatch_replaces_dead_or_unhealthy_requested_worker_with_best_available_qualified_worker()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(10,
+                [
+                    new Person("dead-farmer", "离岗农户", SocietyRole.Farmer, "river", "home", Active: false),
+                    new Person("healthy-farmer", "健康农户", SocietyRole.Farmer, "river", "home", Energy: 90)
+                ],
+                [new Household("home", "river", Population: 2, Grain: 20)],
+                [new Region("river", "河谷", FieldGrain: 5)],
+                [new SocietyTask("harvest", SocietyAction.Harvest, ["dead-farmer"], "river",
+                    HouseholdId: "home")], []),
+            PersonProfiles:
+            [
+                new PersonLifeProfile("dead-farmer", PersonSex.Male, 1, DeathDay: 5, DeathCause: "病故"),
+                new PersonLifeProfile("healthy-farmer", PersonSex.Male, 1, Health: 95)
+            ]);
+
+        var next = new TaskDailyPhase().ExecuteWithEvents(initial,
+            new WorldTickContext("adaptive-dispatch", new WorldDay(11), 0)).State;
+
+        Assert.Equal(["healthy-farmer"], next.TaskAssignmentItems.Single().ActorIds);
+        Assert.Equal(["healthy-farmer"], next.Society.Tasks.Single().ActorIds);
+        Assert.Equal(TaskAssignmentStatus.Assigned, next.TaskAssignmentItems.Single().Status);
+    }
+
+    [Fact]
+    public void Deferred_assignment_is_reassigned_after_original_worker_becomes_unavailable()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(10,
+                [
+                    new Person("old-worker", "旧农户", SocietyRole.Farmer, "river", "home", Active: false),
+                    new Person("replacement", "替补农户", SocietyRole.Farmer, "river", "home", Energy: 70)
+                ],
+                [new Household("home", "river", Population: 2, Grain: 20)],
+                [new Region("river", "河谷", FieldGrain: 5)],
+                [new SocietyTask("harvest", SocietyAction.Harvest, ["old-worker"], "river",
+                    HouseholdId: "home")], []),
+            PersonProfiles:
+            [
+                new PersonLifeProfile("old-worker", PersonSex.Male, 1, DeathDay: 5, DeathCause: "病故"),
+                new PersonLifeProfile("replacement", PersonSex.Male, 1, Health: 90)
+            ],
+            TaskAssignments:
+            [
+                new SocietyTaskAssignment("harvest", 9, ["old-worker"], TaskAssignmentStatus.Deferred)
+            ]);
+
+        var result = new TaskDailyPhase().ExecuteWithEvents(initial,
+            new WorldTickContext("retry-reassign", new WorldDay(11), 0));
+        var next = result.State;
+
+        Assert.Equal(["replacement"], next.TaskAssignmentItems.Single().ActorIds);
+        Assert.Equal(["replacement"], next.Society.Tasks.Single().ActorIds);
+        Assert.Equal(11, next.TaskAssignmentItems.Single().AssignedDay);
+        Assert.Contains(result.Events, item => item.EventType == "society_task_reassigned");
+        Assert.Empty(initial.TaskAssignmentItems.Where(item => item.ActorIds.Contains("replacement")));
+    }
+
+    [Fact]
     public void Task_dependency_cycle_is_rejected_before_any_assignment_is_proposed()
     {
         var initial = State([
