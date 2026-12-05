@@ -225,31 +225,51 @@ class _FactionPageState extends State<FactionPage> {
     }
     setState(() => busy = true);
     final controller = TextEditingController();
+    var selectedType = FactionType.sect;
     try {
-      final name = await showDialog<String>(
+      final confirmed = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('建立势力'),
-          content: TextField(
-            controller: controller,
-            maxLength: 16,
-            autofocus: true,
-            decoration: const InputDecoration(labelText: '自定义势力名称'),
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            title: const Text('建立势力'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: controller,
+                  maxLength: 16,
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: '自定义势力名称'),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<FactionType>(
+                  value: selectedType,
+                  decoration: const InputDecoration(labelText: '组织类型'),
+                  items: FactionType.values.map((type) => DropdownMenuItem(
+                    value: type, child: Text(_typeName(type)),
+                  )).toList(),
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => selectedType = value);
+                  },
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('取消')),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('建立')),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
-              child: const Text('建立')),
-          ],
         ),
       );
-      if (name == null || name.isEmpty) return;
+      final name = controller.text.trim();
+      if (confirmed != true || name.isEmpty) return;
       final id = 'faction-${DateTime.now().microsecondsSinceEpoch}';
       final created = Faction(
         id: id,
         name: name,
-        type: FactionType.sect,
+        type: selectedType,
         members: {
           character.id: FactionMember(
             characterId: character.id,
