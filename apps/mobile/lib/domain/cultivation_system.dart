@@ -109,6 +109,7 @@ class CultivationState {
     this.insightCount = 0,
     this.technique,
     this.techniques = const [],
+    this.autoCultivation = false,
   }) : assert(experience >= 0),
        assert(energy >= 0 && energy <= 100),
        assert(spiritStones >= 0),
@@ -128,6 +129,7 @@ class CultivationState {
   final int insightCount;
   final CultivationTechnique? technique;
   final List<CultivationTechnique> techniques;
+  final bool autoCultivation;
 
   CultivationState copyWith({
     int? experience,
@@ -141,6 +143,7 @@ class CultivationState {
     int? insightCount,
     CultivationTechnique? technique,
     List<CultivationTechnique>? techniques,
+    bool? autoCultivation,
   }) => CultivationState(
     experience: experience ?? this.experience,
     energy: energy ?? this.energy,
@@ -153,6 +156,7 @@ class CultivationState {
     insightCount: insightCount ?? this.insightCount,
     technique: technique ?? this.technique,
     techniques: techniques ?? this.techniques,
+    autoCultivation: autoCultivation ?? this.autoCultivation,
   );
 
   Map<String, Object?> toJson() => {
@@ -161,6 +165,7 @@ class CultivationState {
     'dailyExperience': dailyExperience, 'lastPracticeDay': lastPracticeDay,
     'insightCount': insightCount, 'technique': technique?.toJson(),
     'techniques': techniques.map((item) => item.toJson()).toList(),
+    'autoCultivation': autoCultivation,
   };
 
   factory CultivationState.fromJson(Map<String, dynamic> json) => CultivationState(
@@ -178,6 +183,7 @@ class CultivationState {
       ? CultivationTechnique.fromJson(json['technique'] as Map<String, dynamic>) : null,
     techniques: (json['techniques'] as List? ?? const [])
       .map((item) => CultivationTechnique.fromJson(item as Map<String, dynamic>)).toList(),
+    autoCultivation: json['autoCultivation'] as bool? ?? false,
   );
 }
 
