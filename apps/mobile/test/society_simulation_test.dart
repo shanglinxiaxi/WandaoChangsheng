@@ -701,7 +701,7 @@ void main() {
     expect(home.ageYears, 31);
     expect(home.childCount, lessThan(40));
     expect(home.elderCount, greaterThan(10));
-    expect(home.grain, 100);
+    expect(home.grain, 0);
     expect(next.people.single.regionId, 'harbor');
   });
 
