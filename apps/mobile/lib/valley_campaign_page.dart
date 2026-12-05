@@ -145,7 +145,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       final tickId = 'society-${state.day}-${DateTime.now().toUtc().microsecondsSinceEpoch}';
       final result = await _repository.settleWorldTick(
         tickId: tickId,
-        action: ValleyActionType.rest,
+        action: ValleyActionType.advanceDay,
         actorId: state.actorId,
         initialSocietyState: society,
       );
