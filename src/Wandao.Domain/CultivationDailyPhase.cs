@@ -117,13 +117,14 @@ public sealed class CultivationDailyPhase : IWorldSnapshotTickPhase<IntegratedWo
             IReadOnlyList<CultivationTechnique> techniques = rested.Techniques ?? [];
             if (technique is not null)
             {
-                improvedTechnique = technique with
+                var improved = technique with
                 {
                     Proficiency = Math.Clamp(
                         technique.Proficiency + hours * (insight ? 35 : 12), 0, 10_000)
                 };
-                techniques = techniques.Where(item => item.Id != improvedTechnique.Id)
-                    .Append(improvedTechnique).ToArray();
+                improvedTechnique = improved;
+                techniques = techniques.Where(item => item.Id != improved.Id)
+                    .Append(improved).ToArray();
             }
 
             updates[profile.PersonId] = rested with
