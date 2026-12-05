@@ -8,7 +8,7 @@ public enum SocietyRole { Farmer, Merchant, Carrier, Official }
 public enum SocietyAction { Harvest, Store, Transport, Trade, AssessTax, Relief, Rest, Migrate, SplitHousehold, TransferLand, TrainSkill }
 public enum SocietySkill { Agriculture, Commerce, Logistics, Governance, Medicine, Anatomy, Physiology, Herbalism, Acupuncture, PublicHealth, Construction, Fortification, Tactics, Engineering, Craftsmanship }
 public enum BuildingType { Granary, Workshop, Academy, Infirmary, Wall, Fortress, Castle, City }
-public enum WorldIntentType { StartConstruction, AdvanceConstruction, CommissionConstruction, RectifyConstruction, RepairBuilding, UpgradeBuilding, TransferLand, ChangeLandUse, ScheduleSocietyTask, AllocatePersonSkills, ManageEconomy }
+public enum DomainWorldIntentType { StartConstruction, AdvanceConstruction, CommissionConstruction, RectifyConstruction, RepairBuilding, UpgradeBuilding, TransferLand, ChangeLandUse, ScheduleSocietyTask, AllocatePersonSkills, ManageEconomy }
 
 public sealed record LandParcel(
     string Id, string RegionId, int Area, int Quality, string OwnerId,
@@ -95,8 +95,8 @@ public sealed record IntegratedWorldState(
     public IReadOnlyList<WorldEventRecord> EventItems => Events ?? [];
 }
 
-public sealed record WorldIntent(
-    string Id, WorldIntentType Type, string RegionId,
+public sealed record DomainWorldIntent(
+    string Id, DomainWorldIntentType Type, string RegionId,
     string RequesterId = "player", IReadOnlyList<string>? ActorIds = null,
     string? ProjectId = null, string? BuildingId = null, string? ParcelId = null,
     BuildingType? BuildingType = null, string? TargetOwnerId = null,
@@ -118,7 +118,7 @@ public sealed class WorldTransactionEngine
     public WorldTransactionResult Execute(
         IntegratedWorldState initial,
         string transactionId,
-        IReadOnlyList<WorldIntent> intents,
+        IReadOnlyList<DomainWorldIntent> intents,
         bool advanceDay = true)
     {
         ArgumentNullException.ThrowIfNull(initial);
@@ -149,7 +149,7 @@ public sealed class WorldTransactionEngine
         LandParcel ParcelById(string id) => land.FirstOrDefault(x => x.Id == id)
             ?? throw new InvalidOperationException($"地块不存在：{id}");
         void ReplaceParcel(LandParcel value) => land[land.FindIndex(x => x.Id == value.Id)] = value;
-        void AddEvent(WorldIntent intent, string type, string summary, string? subject = null)
+        void AddEvent(DomainWorldIntent intent, string type, string summary, string? subject = null)
         {
             events.Add(new WorldEventRecord(
                 $"{transactionId}:{intent.Id}:{type}:{events.Count}", day, type, summary,
@@ -172,7 +172,7 @@ public sealed class WorldTransactionEngine
 
             switch (intent.Type)
             {
-                case WorldIntentType.ScheduleSocietyTask:
+                case DomainWorldIntentType.ScheduleSocietyTask:
                 {
                     var task = intent.SocietyTask ?? throw new InvalidOperationException("任务意图缺少有效任务");
                     if (task.RegionId != intent.RegionId || task.ActorIds.Count == 0 ||
@@ -199,7 +199,7 @@ public sealed class WorldTransactionEngine
                     AddEvent(intent, "task_scheduled", $"任务 {task.Id} 已进入统一世界任务队列", task.Id);
                     break;
                 }
-                case WorldIntentType.AllocatePersonSkills:
+                case DomainWorldIntentType.AllocatePersonSkills:
                 {
                     if (intent.PersonId is null || intent.SkillAllocation is null ||
                         actorIds.Count != 1 || actorIds[0] != intent.PersonId)
@@ -210,7 +210,7 @@ public sealed class WorldTransactionEngine
                     AddEvent(intent, "person_skills_allocated", $"{people[index].Name} 的专项技能配置已更新");
                     break;
                 }
-                case WorldIntentType.TransferLand:
+                case DomainWorldIntentType.TransferLand:
                 {
                     if (intent.ParcelId is null || string.IsNullOrWhiteSpace(intent.TargetOwnerId))
                         throw new InvalidOperationException("土地转让缺少地块或受让人");
@@ -227,7 +227,7 @@ public sealed class WorldTransactionEngine
                     AddEvent(intent, "land_transferred", $"地块 {parcel.Id} 已转让给 {intent.TargetOwnerId}");
                     break;
                 }
-                case WorldIntentType.ChangeLandUse:
+                case DomainWorldIntentType.ChangeLandUse:
                 {
                     if (intent.ParcelId is null || intent.LandUse is null)
                         throw new InvalidOperationException("土地用途变更参数不足");
@@ -245,14 +245,14 @@ public sealed class WorldTransactionEngine
                     AddEvent(intent, "land_use_changed", $"地块 {parcel.Id} 用途变更为 {intent.LandUse}");
                     break;
                 }
-                case WorldIntentType.ManageEconomy:
+                case DomainWorldIntentType.ManageEconomy:
                     throw new NotSupportedException("经济意图将在 WorldEconomyEngine 的 C# 迁移提交中接入；当前不允许静默忽略");
-                case WorldIntentType.StartConstruction:
-                case WorldIntentType.AdvanceConstruction:
-                case WorldIntentType.CommissionConstruction:
-                case WorldIntentType.RectifyConstruction:
-                case WorldIntentType.RepairBuilding:
-                case WorldIntentType.UpgradeBuilding:
+                case DomainWorldIntentType.StartConstruction:
+                case DomainWorldIntentType.AdvanceConstruction:
+                case DomainWorldIntentType.CommissionConstruction:
+                case DomainWorldIntentType.RectifyConstruction:
+                case DomainWorldIntentType.RepairBuilding:
+                case DomainWorldIntentType.UpgradeBuilding:
                     throw new NotSupportedException($"建设意图 {intent.Type} 的 C# 施工规则尚未迁移，拒绝部分执行");
                 default:
                     throw new ArgumentOutOfRangeException(nameof(intent.Type));
