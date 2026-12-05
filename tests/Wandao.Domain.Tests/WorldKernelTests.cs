@@ -141,4 +141,40 @@ public sealed class WorldKernelTests
         Assert.Equal(11, kernel.State.Balance);
         Assert.Equal(1, kernel.Revision);
     }
+    [Fact]
+    public void Read_snapshot_and_constructor_isolate_mutable_input_collections()
+    {
+        var callerTrace = new[] { "stable" };
+        var kernel = new WorldTransactionCoordinator<TestState>(
+            new TestState(10, callerTrace), Array.Empty<IWorldIntentHandler<TestState>>());
+
+        callerTrace[0] = "caller-mutated";
+        var snapshot = kernel.ReadSnapshot();
+        ((string[])snapshot.State.Trace)[0] = "reader-mutated";
+
+        var current = kernel.ReadSnapshot();
+        Assert.Equal(0, snapshot.Revision);
+        Assert.Equal("stable", current.State.Trace[0]);
+    }
+
+    [Fact]
+    public void Duplicate_event_id_rejects_transaction_without_partial_commit()
+    {
+        var kernel = new WorldTransactionCoordinator<TestState>(
+            new TestState(10, []), Array.Empty<IWorldIntentHandler<TestState>>());
+        var firstEvent = new WorldEvent("event-once", new WorldDay(1), "changed", "world", "first");
+
+        var first = kernel.CommitSnapshot("event-tx-1", 0, new WorldDay(1),
+            state => (state with { Balance = 11 }, new[] { firstEvent }));
+        var duplicate = kernel.CommitSnapshot("event-tx-2", 1, new WorldDay(1),
+            state => (state with { Balance = 12 }, new[] { firstEvent }));
+
+        Assert.True(first.Committed);
+        Assert.False(duplicate.Committed);
+        Assert.Equal("invalid_or_duplicate_world_event", duplicate.RejectionReason);
+        Assert.Equal(11, kernel.State.Balance);
+        Assert.Equal(1, kernel.Revision);
+        Assert.Single(kernel.EventLog);
+    }
+
 }
