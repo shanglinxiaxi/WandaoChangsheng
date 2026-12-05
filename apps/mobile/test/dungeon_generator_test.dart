@@ -52,8 +52,8 @@ void main() {
     });
 
     test('fusion records lineage and combines resources', () {
-      final a = generator.generate(5);
-      final b = generator.generate(6);
+      final a = forge.preserve(generator.generate(5));
+      final b = forge.preserve(generator.generate(6));
       final fused = forge.fuse(a, b);
       expect(fused.parentIds, [a.id, b.id]);
       expect(fused.resources.toSet(), containsAll(a.resources));
