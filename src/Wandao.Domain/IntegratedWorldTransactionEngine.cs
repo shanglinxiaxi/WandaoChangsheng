@@ -387,6 +387,15 @@ public sealed class WorldTransactionEngine
         var regions = state.Society.Regions.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
         if (state.Map is not null)
             state.Map.Validate(state.Society.Regions);
+        if (state.Society.Day < 1 || state.Society.Version < 1 || state.Society.TaxCost < 1)
+            throw new InvalidOperationException("社会日期、版本或税务执行成本无效");
+        foreach (var region in state.Society.Regions)
+            if (string.IsNullOrWhiteSpace(region.Id) || string.IsNullOrWhiteSpace(region.Name) ||
+                region.Warehouse < 0 || region.Capacity < 0 || region.Warehouse > region.Capacity ||
+                region.Market < 0 || region.FieldGrain < 0 || region.BasePrice < 1 || region.Price < 1 ||
+                region.TransportCost < 1 || region.Treasury < 0 || region.Order is < 0 or > 100 ||
+                region.StorageProtection is < 0 or > 100)
+                throw new InvalidOperationException($"地区库存、价格、财政或环境参数无效：{region.Id}");
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var person in state.Society.People)
             if (string.IsNullOrWhiteSpace(person.Id) || !ids.Add(person.Id))
@@ -394,7 +403,10 @@ public sealed class WorldTransactionEngine
         ids.Clear();
         foreach (var home in state.Society.Households)
             if (string.IsNullOrWhiteSpace(home.Id) || !ids.Add(home.Id) ||
-                !regions.Contains(home.RegionId) || home.Population < 0 ||
+                !regions.Contains(home.RegionId) || home.Population < 0 || home.Grain < 0 ||
+                home.Farmland < 0 || home.CultivatedArea < 0 || home.TaxRate is < 0 or > 100 ||
+                home.AgeYears < 0 || home.LastHarvestDay < 0 || home.LastTaxDay < 0 ||
+                home.LandQuality is < 0 or > 100 ||
                 home.ChildCount < 0 || home.AdultCount < 0 || home.ElderCount < 0 ||
                 home.ChildCount + home.AdultCount + home.ElderCount > home.Population)
                 throw new InvalidOperationException($"家庭编号、人口结构或地区无效：{home.Id}");
