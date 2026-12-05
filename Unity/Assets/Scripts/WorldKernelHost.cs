@@ -134,6 +134,42 @@ namespace Wandao.UnityRuntime
         /// <summary>
         /// Explicitly submit a domain intent batch. UI code must not mutate state records directly.
         /// </summary>
+        public WorldKernelResult<IntegratedWorldState> StartTravel(
+            string transactionId, string travelId, System.Collections.Generic.IReadOnlyList<string> actorIds,
+            string originRegionId, string destinationRegionId)
+        {
+            EnsureReady();
+            var snapshot = _kernel.ReadSnapshot();
+            return _kernel.StartTravel(transactionId, snapshot.Revision,
+                new WorldDay(snapshot.State.Society.Day), travelId, actorIds,
+                originRegionId, destinationRegionId);
+        }
+
+        public WorldKernelResult<IntegratedWorldState> InterruptTravel(
+            string transactionId, string travelId, string reason)
+        {
+            EnsureReady();
+            var snapshot = _kernel.ReadSnapshot();
+            return _kernel.InterruptTravel(transactionId, snapshot.Revision,
+                new WorldDay(snapshot.State.Society.Day), travelId, reason);
+        }
+
+        public WorldKernelResult<IntegratedWorldState> ResumeTravel(string transactionId, string travelId)
+        {
+            EnsureReady();
+            var snapshot = _kernel.ReadSnapshot();
+            return _kernel.ResumeTravel(transactionId, snapshot.Revision,
+                new WorldDay(snapshot.State.Society.Day), travelId);
+        }
+
+        public WorldKernelResult<IntegratedWorldState> CancelTravel(string transactionId, string travelId)
+        {
+            EnsureReady();
+            var snapshot = _kernel.ReadSnapshot();
+            return _kernel.CancelTravel(transactionId, snapshot.Revision,
+                new WorldDay(snapshot.State.Society.Day), travelId);
+        }
+
         public WorldKernelResult<IntegratedWorldState> CommitIntents(
             string transactionId,
             WorldDay day,
