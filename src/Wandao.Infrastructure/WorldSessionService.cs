@@ -37,7 +37,7 @@ public sealed class WorldSessionService
         new(initialState, saveStore, revisionBase: 0);
 
     public static async Task<WorldSessionService> LoadLatestAsync(
-        JsonWorldSaveStore saveStore,
+        IWorldSaveStore saveStore,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(saveStore);
