@@ -2,15 +2,16 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 class GameDatabase {
-  GameDatabase._();
-  static final GameDatabase instance = GameDatabase._();
+  GameDatabase({this.testPath});
+  static final GameDatabase instance = GameDatabase();
+  final String? testPath;
   Database? _database;
 
   Future<Database> get database async {
     if (_database != null) return _database!;
-    final root = await getDatabasesPath();
+    final root = testPath == null ? await getDatabasesPath() : p.dirname(testPath!);
     final db = await openDatabase(
-      p.join(root, 'wandao_game.db'),
+      testPath ?? p.join(root, 'wandao_game.db'),
       version: 1,
       onConfigure: (db) async { await db.execute('PRAGMA foreign_keys = ON'); },
       onCreate: (db, version) async {
