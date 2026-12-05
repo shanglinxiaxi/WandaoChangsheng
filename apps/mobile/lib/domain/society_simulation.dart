@@ -40,7 +40,7 @@ class SocietyHousehold {
   final String? migrationTargetId;
   SocietyHousehold copyWith({int? population,int? grain,int? lastHarvestDay,String? regionId,String? ownerId,int? farmland,int? ageYears})=>
     SocietyHousehold(id:id,regionId:regionId??this.regionId,population:population??this.population,
-      grain:grain??this.grain,farmland:farmland,taxRate:taxRate,
+      grain:grain??this.grain,farmland:farmland??this.farmland,taxRate:taxRate,
       lastHarvestDay:lastHarvestDay??this.lastHarvestDay,ownerId:ownerId??this.ownerId,ageYears:ageYears??this.ageYears,migrationTargetId:migrationTargetId);
   Map<String,Object?> toJson()=>{'id':id,'regionId':regionId,'population':population,
     'grain':grain,'farmland':farmland,'taxRate':taxRate,'lastHarvestDay':lastHarvestDay,'ownerId':ownerId,'ageYears':ageYears,'migrationTargetId':migrationTargetId};
@@ -257,7 +257,7 @@ class SocietySimulationEngine {
         case SocietyAction.migrate:
           if(home==null||task.targetRegionId==null||!regions.containsKey(task.targetRegionId)){note='迁徙目标地区无效';break;}
           homes[home.id]=home.copyWith(regionId:task.targetRegionId);
-          note=home.id+'迁往 '+task.targetRegionId;ok=true;break;
+          note='${home.id}迁往 ${task.targetRegionId}';ok=true;break;
         case SocietyAction.splitHousehold:
           if(home==null||task.amount<=0||task.amount>=home.population||homes.containsKey(task.id)){note='家庭分化人数或新家庭编号无效';break;}
           homes[home.id]=home.copyWith(population:home.population-task.amount,grain:home.grain-(home.grain*task.amount~/home.population));
@@ -269,7 +269,7 @@ class SocietySimulationEngine {
           if(recipient==null){note='受让家庭不存在';break;}
           homes[home.id]=home.copyWith(farmland:home.farmland-task.amount);
           homes[recipient.id]=recipient.copyWith(farmland:recipient.farmland+task.amount);
-          note=home.id+'向 '+recipient.id+' 转让 '+task.amount+' 亩';ok=true;break;
+          note='${home.id}向 ${recipient.id} 转让 ${task.amount} 亩';ok=true;break;
       }
       if(ok) { completed.add(task.id); }
       if(ok) for(final actor in crew) {
@@ -287,9 +287,12 @@ class SocietySimulationEngine {
       final eaten=h.grain<h.population?h.grain:h.population;
       final shortage=h.population-eaten;
       var pop=h.population;
-      if(shortage>0) pop=(pop-(shortage+2)~/3).clamp(0,pop).toInt();
+      if(shortage>0) {
+        pop=(pop-(shortage+2)~/3).clamp(0,pop).toInt();
+      } else if(h.grain-eaten>=h.population*3&&state.day%90==0) {
+        pop+=h.population~/20;
+      }
       final aged=h.ageYears+(state.day%360==0?1:0);
-      else if(h.grain-eaten>=h.population*3&&state.day%90==0) pop+=h.population~/20;
       homes[h.id]=h.copyWith(grain:h.grain-eaten,population:pop,ageYears:aged);
       if(shortage>0)notes.add(h.id+':口粮短缺 '+shortage.toString());
     }
