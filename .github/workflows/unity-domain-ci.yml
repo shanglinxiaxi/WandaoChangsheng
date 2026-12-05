@@ -1,25 +1,38 @@
 name: Unity Domain CI
+
 on:
   push:
     branches: [feature/unified-csharp-world-kernel, feature/unity-2-5d-foundation]
-    paths: ['apps/domain/**', '.github/workflows/unity-domain-ci.yml']
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - '.github/workflows/unity-domain-ci.yml'
   pull_request:
-    paths: ['apps/domain/**', '.github/workflows/unity-domain-ci.yml']
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - '.github/workflows/unity-domain-ci.yml'
   workflow_dispatch:
+
+concurrency:
+  group: unity-domain-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
+
 jobs:
   domain-tests:
-    name: Pure C# domain tests
+    name: Canonical C# domain tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - run: dotnet restore apps/domain/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj
-        name: Restore
-      - run: dotnet build apps/domain/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj --no-restore --configuration Release
-        name: Build
-      - run: dotnet test apps/domain/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj --no-build --configuration Release --logger "trx;LogFileName=domain-tests.trx"
-        name: Test
+      - name: Restore
+        run: dotnet restore tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj
+      - name: Build
+        run: dotnet build tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj --no-restore --configuration Release
+      - name: Test
+        run: dotnet test tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj --no-build --configuration Release --logger "trx;LogFileName=domain-tests.trx"
