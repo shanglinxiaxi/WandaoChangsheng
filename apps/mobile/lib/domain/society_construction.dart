@@ -135,6 +135,18 @@ class SocietyConstructionResult {
   final String message;
 }
 
+class SocietyConstructionRepairResult {
+  const SocietyConstructionRepairResult({
+    required this.building,
+    required this.materialsAfter,
+    required this.treasuryAfter,
+  });
+
+  final SocietyBuilding building;
+  final Map<String, int> materialsAfter;
+  final int treasuryAfter;
+}
+
 class SocietyConstructionEngine {
   const SocietyConstructionEngine();
 
@@ -340,7 +352,7 @@ class SocietyConstructionEngine {
     );
   }
 
-  SocietyBuilding repair(
+  SocietyConstructionRepairResult repair(
     SocietyBuilding building, {
     required int repairSkill,
     required Map<String, int> materials,
@@ -353,12 +365,19 @@ class SocietyConstructionEngine {
         treasury < 5) {
       throw StateError('修缮材料或财政不足');
     }
-    return SocietyBuilding(
-      id: building.id,
-      regionId: building.regionId,
-      type: building.type,
-      level: building.level,
-      condition: (building.condition + 30).clamp(0, 100).toInt(),
+    final materialsAfter = Map<String, int>.from(materials)
+      ..['timber'] = materials['timber']! - 5
+      ..['stone'] = materials['stone']! - 5;
+    return SocietyConstructionRepairResult(
+      building: SocietyBuilding(
+        id: building.id,
+        regionId: building.regionId,
+        type: building.type,
+        level: building.level,
+        condition: (building.condition + 30).clamp(0, 100).toInt(),
+      ),
+      materialsAfter: Map.unmodifiable(materialsAfter),
+      treasuryAfter: treasury - 5,
     );
   }
 
