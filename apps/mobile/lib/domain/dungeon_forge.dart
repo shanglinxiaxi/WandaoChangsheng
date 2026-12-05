@@ -18,12 +18,12 @@ class DungeonForge {
   Dungeon fuse(Dungeon a, Dungeon b) {
     _ensureAvailable(a);
     _ensureAvailable(b);
+    if (a.id == b.id) {
+      throw ArgumentError('不能将同一个秘境与自身融合');
+    }
     if (a.disposition != DungeonDisposition.preserved ||
         b.disposition != DungeonDisposition.preserved) {
       throw StateError('只有已保留的秘境才能融合');
-    }
-    if (a.id == b.id) {
-      throw ArgumentError('不能将同一个秘境与自身融合');
     }
 
     final parents = [a.id, b.id]..sort();
