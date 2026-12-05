@@ -407,6 +407,55 @@ void main() {
     expect(result.state.land.single.reservedByProjectId, result.state.projects.single.id);
   });
 
+  test('strategic frontier receives a supply-base proposal before warehouse pressure', () {
+    const state = IntegratedWorldState(
+      society: SocietyWorldState(
+        households: [
+          SocietyHousehold(
+            id: 'frontier-family', regionId: 'frontier', population: 18, grain: 60,
+          ),
+        ],
+        regions: [
+          SocietyRegion(
+            id: 'frontier', name: '边疆屯垦', warehouse: 30,
+            capacity: 150, treasury: 40, order: 38,
+          ),
+        ],
+      ),
+      land: [
+        WorldLandParcel(
+          id: 'frontier-site', regionId: 'frontier', area: 20,
+          quality: 45, ownerId: 'player', use: WorldLandUse.wilderness,
+          title: WorldLandTitle.crown,
+        ),
+      ],
+      map: WorldMapState(
+        nodes: [
+          WorldMapNode(
+            id: 'frontier-node', regionId: 'frontier', name: '边疆屯垦',
+            x: 10, y: 90, strategicValue: 90,
+          ),
+        ],
+      ),
+      stocks: [
+        WorldResourceStock(regionId: 'frontier', items: {'timber': 20, 'stone': 10}),
+      ],
+      contractors: [
+        WorldContractor(
+          id: 'frontier-builders', regionId: 'frontier', name: '边军营造队',
+          skills: {'construction': 3}, availableLabor: 6,
+        ),
+      ],
+    );
+    final proposals = const WorldAutoPlanner().propose(
+      state,
+      requesterId: 'player',
+    );
+    expect(proposals, hasLength(1));
+    expect(proposals.single.intent.buildingType, SocietyBuildingType.granary);
+    expect(proposals.single.intent.delegated, isTrue);
+  });
+
   test('planner exposes both self-build and delegated options when both are viable', () {
     const state = IntegratedWorldState(
       society: SocietyWorldState(
