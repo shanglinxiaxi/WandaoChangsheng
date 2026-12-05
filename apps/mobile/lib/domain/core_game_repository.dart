@@ -884,7 +884,16 @@ class CoreGameRepository {
         limit: 1,
       );
       if (existing.isNotEmpty) {
-        throw StateError('该秘境已经保存，不能重复领取探索奖励');
+        final storedJson = jsonDecode(existing.single['payload'] as String);
+        if (storedJson is! Map<String, dynamic>) {
+          throw StateError('秘境存档损坏，不能结算探索奖励');
+        }
+        final storedDungeon = Dungeon.fromJson(storedJson);
+        if (storedDungeon.rewardClaimed ||
+            storedDungeon.disposition == DungeonDisposition.destroyed ||
+            storedDungeon.disposition == DungeonDisposition.consumed) {
+          throw StateError('该秘境已经结算或失效，不能重复领取探索奖励');
+        }
       }
       PlayerCharacter? updatedCharacter;
       if (characterId != null) {
@@ -913,9 +922,9 @@ class CoreGameRepository {
       }
       await txn.insert('world_archives', {
         'id': dungeon.id,
-        'payload': jsonEncode(dungeon.toJson()),
+        'payload': jsonEncode(dungeon.copyWith(rewardClaimed: true).toJson()),
         'updated_at': DateTime.now().toUtc().toIso8601String(),
-      });
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
       return updatedCharacter;
     });
   }
