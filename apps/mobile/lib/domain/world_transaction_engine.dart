@@ -1140,7 +1140,19 @@ class WorldTransactionEngine {
               summaries.add('${task.id}:道路中断或目的地区不可达，任务延期');
               continue;
             }
-                        final requiredTravelDays = ((route.travelCost + 1) ~/ 2)
+            final routeDefense = working.buildings.where((building) =>
+                route.regionIds.contains(building.regionId) &&
+                (building.type == SocietyBuildingType.wall ||
+                    building.type == SocietyBuildingType.fortress ||
+                    building.type == SocietyBuildingType.castle ||
+                    building.type == SocietyBuildingType.city))
+                .fold<int>(0, (sum, building) =>
+                    sum + building.level *
+                        (building.type == SocietyBuildingType.wall ? 3 :
+                            building.type == SocietyBuildingType.fortress ? 6 :
+                            building.type == SocietyBuildingType.castle ? 8 : 12) *
+                        building.condition ~/ 100);
+            final requiredTravelDays = ((route.travelCost + 1) ~/ 2)
                 .clamp(1, 999).toInt();
             final previousRequiredDays = task.routeCost <= 0
                 ? 0
