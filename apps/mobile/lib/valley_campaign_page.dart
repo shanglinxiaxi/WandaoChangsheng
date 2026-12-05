@@ -447,7 +447,7 @@ class _ValleyCampaignPageState extends State<ValleyCampaignPage> {
       health: health,
       contractors: contractors,
       events: current.events,
-      schemaVersion: current.schemaVersion,
+      schemaVersion: current.schemaVersion < 2 ? 2 : current.schemaVersion,
       map: WorldMapState(
         width: seed.map.width,
         height: seed.map.height,
