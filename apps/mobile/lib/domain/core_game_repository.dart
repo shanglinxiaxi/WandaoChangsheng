@@ -413,6 +413,7 @@ class CoreGameRepository {
           health: initialIntegratedState.health,
           contractors: initialIntegratedState.contractors,
           events: initialIntegratedState.events,
+          map: initialIntegratedState.map,
         );
       }
 
@@ -445,6 +446,7 @@ class CoreGameRepository {
           health: integrated.health,
           contractors: integrated.contractors,
           events: integrated.events,
+          map: integrated.map,
         );
         final reconciled = const WorldTransactionEngine().execute(
           initial: integrated,
@@ -490,6 +492,7 @@ class CoreGameRepository {
         health: integrated.health,
         contractors: integrated.contractors,
         events: integrated.events,
+        map: integrated.map,
       );
       final integratedBeforeSettlement = integrated;
       final integratedResult = const WorldTransactionEngine().execute(
@@ -1032,6 +1035,7 @@ class CoreGameRepository {
           contractors: current.contractors,
           events: current.events,
           schemaVersion: current.schemaVersion,
+          map: current.map,
         );
         await txn.insert('integrated_world_state', {
           'world_id': worldId,
@@ -1165,6 +1169,7 @@ class CoreGameRepository {
             health: initialState.health,
             contractors: initialState.contractors,
             events: initialState.events,
+            map: initialState.map,
           );
         }
       }
