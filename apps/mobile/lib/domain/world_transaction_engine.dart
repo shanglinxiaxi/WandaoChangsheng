@@ -1140,7 +1140,7 @@ class WorldTransactionEngine {
           (hasClinic ? 2 + medicineSkill ~/ 10 : 1);
       disease = disease.clamp(0, 100).toInt();
       if (disease >= 80 && home.population > 0) {
-        final deaths = (home.population ~/ 100).clamp(1, home.population).toInt();
+        final deaths = (home.population ~/ 1000).clamp(1, home.population).toInt();
         var children = home.childCount;
         var adults = home.adultCount;
         var elders = home.elderCount;
