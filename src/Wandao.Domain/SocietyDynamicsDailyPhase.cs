@@ -327,25 +327,25 @@ public sealed class SocietyDynamicsDailyPhase : IWorldSequentialTickPhase<Integr
         var regionChanges = snapshot.Society.Regions.ToDictionary(region => region.Id, region =>
         {
             var market = marketByRegion[region.Id];
-            var wagePressure = market.LaborSupply == 0 ? 0 :
-                (int)Math.Clamp((long)(market.Vacancies - market.Unemployment) * 2 /
-                    Math.Max(1, market.LaborSupply), -5, 5);
+            var wagePressure = (int)Math.Clamp((long)(market.Vacancies - market.Unemployment) * 2 /
+                Math.Max(1, market.LaborSupply), -5, 5);
             var netMigration = market.MigrationPressure;
             var inflow = recentPopulation(migration, region.Id, day, true);
             var outflow = recentPopulation(migration, region.Id, day, false);
             var landDemand = (int)Math.Clamp((long)inflow + market.Vacancies - outflow, 0L, 100000L);
             var landPriceIndex = Math.Clamp(region.LandPriceIndex +
-                Math.Clamp(netMigration / 10 + market.HousingDemand / 20, -5, 5), 25, 500);
+                Math.Clamp(netMigration / 2 + market.HousingDemand / 4, -5, 5), 25, 500);
             var housingPrice = Math.Clamp(region.HousingPrice +
-                Math.Clamp(netMigration / 5 + market.HousingDemand / 10, -5, 5), 10, 10000);
-            var orderDelta = (int)Math.Clamp((long)market.Vacancies - inflow, -50L, 30L) / 10;
+                Math.Clamp(netMigration + market.HousingDemand / 2, -5, 5), 10, 10000);
+            var orderDelta = (int)Math.Clamp((long)market.Vacancies - inflow, -5L, 3L);
             return region with
             {
                 HousingDemand = market.HousingDemand,
                 HousingPrice = housingPrice,
                 LandDemand = landDemand,
                 LandPriceIndex = landPriceIndex,
-                WageIndex = Math.Clamp(region.WageIndex + wagePressure, 25, 500),
+                WageIndex = Math.Clamp(region.WageIndex + wagePressure -
+                    Math.Clamp(netMigration / 2, -3, 3), 25, 500),
                 LaborSupply = market.LaborSupply,
                 LaborDemand = (int)Math.Clamp(
                     snapshot.LandItems.Where(parcel => parcel.RegionId == region.Id &&
