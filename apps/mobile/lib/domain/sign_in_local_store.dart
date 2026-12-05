@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'sign_in_milestone.dart';
-import 'sign_in_reward_catalog.dart';
 import 'sign_in_service.dart';
 import 'sign_in_state.dart';
 
