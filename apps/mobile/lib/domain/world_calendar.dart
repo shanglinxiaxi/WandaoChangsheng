@@ -6,7 +6,7 @@ class WorldDate {
   final int month;
   final int day;
   final String season;
-  String get display => '${eraName}·第${_chineseNumber(year)}年${_chineseNumber(month)}月${_chineseNumber(day)}日';
+  String get display => '$eraName·第${_chineseNumber(year)}年${_chineseNumber(month)}月${_chineseNumber(day)}日';
 }
 
 class WorldCalendar {
