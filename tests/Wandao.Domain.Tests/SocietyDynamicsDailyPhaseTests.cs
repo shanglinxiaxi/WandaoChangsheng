@@ -1,0 +1,228 @@
+using Wandao.Domain;
+using Xunit;
+
+namespace Wandao.Domain.Tests;
+
+public sealed class SocietyDynamicsDailyPhaseTests
+{
+    [Fact]
+    public void Daily_settlement_creates_individual_profiles_and_regional_labor_market_projection()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(7199,
+                [
+                    new Person("farmer", "农夫", SocietyRole.Farmer, "river", "home",
+                        Skills: new Dictionary<SocietySkill, int> { [SocietySkill.Agriculture] = 8 })
+                ],
+                [new Household("home", "river", Population: 5, Grain: 50, AgeYears: 30)],
+                [new Region("river", "河谷")], [], []),
+            Land: [new LandParcel("field", "river", 4, 80, "home")]);
+
+        var next = new SocietyDynamicsDailyPhase().Execute(initial,
+            new WorldTickContext("society-profiles", new WorldDay(7200), 0));
+
+        var profile = Assert.Single(next.PersonProfileItems);
+        Assert.Equal("farmer", profile.PersonId);
+        Assert.Equal(1, profile.BirthDay);
+        var market = Assert.Single(next.LaborMarketItems);
+        Assert.Equal(1, market.LaborSupply);
+        Assert.Equal(1, market.Unemployment);
+        Assert.Equal(8, next.Society.Regions.Single().LaborDemand);
+        Assert.Equal(0, initial.PersonProfileItems.Count);
+    }
+
+    [Fact]
+    public void Adult_marriage_forms_a_family_union_and_updates_both_person_profiles()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(7199,
+                [
+                    new Person("wife", "甲", SocietyRole.Farmer, "river", "home"),
+                    new Person("husband", "乙", SocietyRole.Farmer, "river", "home")
+                ],
+                [new Household("home", "river", Population: 2, Grain: 100)],
+                [new Region("river", "河谷")], [], []),
+            PersonProfiles:
+            [
+                new PersonLifeProfile("wife", PersonSex.Female, BirthDay: 1, Fertility: 100),
+                new PersonLifeProfile("husband", PersonSex.Male, BirthDay: 1, Fertility: 100)
+            ]);
+
+        var next = new SocietyDynamicsDailyPhase().Execute(initial,
+            new WorldTickContext("marriage-day", new WorldDay(7200), 0));
+
+        var union = Assert.Single(next.FamilyUnionItems);
+        Assert.Equal("wife", union.FirstPersonId);
+        Assert.Equal("husband", union.SecondPersonId);
+        Assert.Equal("husband", next.PersonProfileItems.Single(item => item.PersonId == "wife").SpouseId);
+        Assert.Equal("wife", next.PersonProfileItems.Single(item => item.PersonId == "husband").SpouseId);
+    }
+
+    [Fact]
+    public void Married_adult_couple_can_have_a_child_and_household_cohorts_remain_conserved()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(7199,
+                [
+                    new Person("mother", "母亲", SocietyRole.Farmer, "river", "home"),
+                    new Person("father", "父亲", SocietyRole.Farmer, "river", "home")
+                ],
+                [new Household("home", "river", Population: 2, Grain: 100, AdultCount: 2)],
+                [new Region("river", "河谷")], [], []),
+            PersonProfiles:
+            [
+                new PersonLifeProfile("mother", PersonSex.Female, 1, SpouseId: "father", Fertility: 100),
+                new PersonLifeProfile("father", PersonSex.Male, 1, SpouseId: "mother", Fertility: 100)
+            ],
+            FamilyUnions:
+            [
+                new FamilyUnion("union:mother:father:6840", "mother", "father", "home", 6840)
+            ]);
+
+        var next = new SocietyDynamicsDailyPhase().Execute(initial,
+            new WorldTickContext("birth-day", new WorldDay(7200), 0));
+
+        var child = Assert.Single(next.Society.People.Where(person => person.Id.StartsWith("person:birth:", StringComparison.Ordinal)));
+        var profile = next.PersonProfileItems.Single(item => item.PersonId == child.Id);
+        Assert.Equal("father", profile.FatherId);
+        Assert.Equal("mother", profile.MotherId);
+        var home = next.Society.Households.Single();
+        Assert.Equal(3, home.Population);
+        Assert.Equal(1, home.ChildCount);
+        Assert.Equal(2, home.AdultCount);
+        Assert.Equal(home.Population, home.ChildCount + home.AdultCount + home.ElderCount);
+    }
+
+    [Fact]
+    public void Death_transfers_positive_cash_inheritance_to_adult_child_and_updates_population()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(7199,
+                [
+                    new Person("parent", "长者", SocietyRole.Farmer, "river", "home",
+                        EconomicAccountId: "parent-cash"),
+                    new Person("child", "继承人", SocietyRole.Farmer, "river", "home",
+                        EconomicAccountId: "child-cash")
+                ],
+                [new Household("home", "river", Population: 2, Grain: 50, AdultCount: 2)],
+                [new Region("river", "河谷")], [], []),
+            EconomicAccounts:
+            [
+                new EconomicAccount("parent-cash", "parent", EconomicAccountKind.Household, "CNY", 40),
+                new EconomicAccount("child-cash", "child", EconomicAccountKind.Household, "CNY", 10)
+            ],
+            PersonProfiles:
+            [
+                new PersonLifeProfile("parent", PersonSex.Male, BirthDay: 1, Health: 0),
+                new PersonLifeProfile("child", PersonSex.Male, BirthDay: 1, FatherId: "parent")
+            ]);
+
+        var next = new SocietyDynamicsDailyPhase().Execute(initial,
+            new WorldTickContext("inheritance-day", new WorldDay(7200), 0));
+
+        Assert.False(next.Society.People.Single(person => person.Id == "parent").Active);
+        Assert.Equal(0, next.EconomicAccountItems.Single(account => account.Id == "parent-cash").Balance);
+        Assert.Equal(50, next.EconomicAccountItems.Single(account => account.Id == "child-cash").Balance);
+        Assert.Equal(40, Assert.Single(next.InheritanceRecordItems).Amount);
+        Assert.Equal(1, next.Society.Households.Single().Population);
+        Assert.Contains("person_died", next.EventItems.Select(item => item.Type));
+    }
+
+    [Fact]
+    public void Medical_treatment_consumes_medicine_and_improves_household_health()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(10, [], [new Household("home", "river")],
+                [new Region("river", "河谷")], [], []),
+            Stocks: [new ResourceStock("river", new Dictionary<string, int> { ["药品"] = 5 })],
+            Health: [new HealthRecord("home", DiseaseBurden: 80, Sanitation: 30)],
+            MedicalTreatments:
+            [
+                new MedicalTreatment("treat-1", "home", "river", "药品",
+                    Quantity: 2, DiseaseRelief: 10, SanitationRelief: 3, ScheduledDay: 11)
+            ]);
+
+        var next = new SocietyDynamicsDailyPhase().Execute(initial,
+            new WorldTickContext("medical-treatment", new WorldDay(11), 0));
+
+        Assert.Equal(60, next.HealthItems.Single().DiseaseBurden);
+        Assert.Equal(36, next.HealthItems.Single().Sanitation);
+        Assert.Equal(3, next.StockItems.Single().Items["药品"]);
+        Assert.Equal(MedicalTreatmentStatus.Completed, next.MedicalTreatmentItems.Single().Status);
+        Assert.Contains("medical_treatment_completed", next.EventItems.Select(item => item.Type));
+    }
+
+    [Fact]
+    public void Herbalism_and_workshops_convert_herbs_into_medicine_without_creating_input()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(10,
+                [new Person("herbalist", "药师", SocietyRole.Official, "river",
+                    Skills: new Dictionary<SocietySkill, int> { [SocietySkill.Herbalism] = 6 })],
+                [], [new Region("river", "河谷")], [], []),
+            Buildings: [new Building("workshop", "river", BuildingType.Workshop)],
+            Stocks: [new ResourceStock("river", new Dictionary<string, int> { ["药草"] = 10 })]);
+
+        var next = new SocietyDynamicsDailyPhase().Execute(initial,
+            new WorldTickContext("medicine-production", new WorldDay(11), 0));
+        var stock = next.StockItems.Single().Items;
+
+        Assert.Equal(0, stock["药草"]);
+        Assert.Equal(4, stock["药品"]);
+        Assert.Equal(10, stock["药草"] + stock["药品"] - 4);
+    }
+
+    [Fact]
+    public void Migration_records_feed_housing_prices_wages_and_market_demand()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(100, [],
+                [new Household("home", "coast")],
+                [new Region("river", "河谷"), new Region("coast", "海滨")], [], []),
+            MigrationRecords:
+            [
+                new MigrationRecord("move-1", "home", "river", "coast", 95, 5, 10, 3)
+            ]);
+
+        var next = new SocietyDynamicsDailyPhase().Execute(initial,
+            new WorldTickContext("migration-feedback", new WorldDay(101), 0));
+        var coast = next.Society.Regions.Single(region => region.Id == "coast");
+
+        Assert.Equal(5, coast.MigrationInflow);
+        Assert.Equal(5, coast.DemandBonus);
+        Assert.True(coast.HousingPrice > 100);
+        Assert.True(coast.HousingDemand > 0);
+        Assert.Equal(5, next.LaborMarketItems.Single(item => item.RegionId == "coast").MigrationPressure);
+    }
+
+    [Fact]
+    public void Existing_employment_contract_pays_wages_and_updates_labor_market()
+    {
+        var initial = new IntegratedWorldState(
+            new SocietyState(10,
+                [new Person("worker", "工人", SocietyRole.Farmer, "river",
+                    EconomicAccountId: "worker-cash")],
+                [new Household("home", "river")],
+                [new Region("river", "河谷")], [], []),
+            EconomicAccounts:
+            [
+                new EconomicAccount("employer", "工坊", EconomicAccountKind.Business, "CNY", 100),
+                new EconomicAccount("worker-cash", "worker", EconomicAccountKind.Household, "CNY", 0)
+            ],
+            PersonProfiles: [new PersonLifeProfile("worker", PersonSex.Male, 1)],
+            EmploymentContracts:
+            [
+                new EmploymentContract("job-1", "worker", "river", "employer", 5,
+                    SocietySkill.Agriculture, 1)
+            ]);
+
+        var next = new SocietyDynamicsDailyPhase().Execute(initial,
+            new WorldTickContext("payroll-day", new WorldDay(11), 0));
+
+        Assert.Equal(95, next.EconomicAccountItems.Single(account => account.Id == "employer").Balance);
+        Assert.Equal(5, next.EconomicAccountItems.Single(account => account.Id == "worker-cash").Balance);
+        Assert.Equal(1, next.LaborMarketItems.Single().Employed);
+        Assert.Equal(0, next.LaborMarketItems.Single().Unemployment);
+        Assert.Equal(1, next.EmploymentContractItems.Count(item => item.Active));
+    }
+}
