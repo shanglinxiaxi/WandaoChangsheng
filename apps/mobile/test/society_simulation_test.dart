@@ -292,6 +292,121 @@ void main() {
     expect(result.valley.state.order, region.order);
   });
 
+  test('regional harvest blocks a second household harvest in the same shared cycle', () async {
+    const initial = SocietyWorldState(day: 1,
+      people: [
+        SocietyPerson(id: 'farmer', name: '农户', role: SocietyRole.farmer, skill: 2),
+      ],
+      households: [
+        SocietyHousehold(id: 'h', regionId: 'river', population: 10, grain: 100, farmland: 2),
+      ],
+      regions: [
+        SocietyRegion(id: 'river', name: '河谷州', warehouse: 20, capacity: 100),
+      ],
+      tasks: [
+        SocietyTask(id: 'household-harvest', action: SocietyAction.harvest,
+          actorIds: ['farmer'], regionId: 'river', householdId: 'h'),
+      ]);
+    final result = await repository.settleWorldTick(
+      tickId: 'shared-harvest-cycle',
+      action: ValleyActionType.harvest,
+      initialSocietyState: initial,
+    );
+    expect(result.valley.state.fieldGrain, greaterThan(0));
+    expect(result.society.state.households.single.lastHarvestDay, 1);
+    expect(result.society.state.households.single.grain, 90);
+    expect(result.society.state.tasks.single.id, 'household-harvest');
+  });
+
+  test('household harvest blocks regional harvest on the next world tick', () async {
+    const initial = SocietyWorldState(day: 1,
+      people: [
+        SocietyPerson(id: 'farmer', name: '农户', role: SocietyRole.farmer, skill: 2),
+      ],
+      households: [
+        SocietyHousehold(id: 'h', regionId: 'river', population: 10, grain: 100, farmland: 2),
+      ],
+      regions: [
+        SocietyRegion(id: 'river', name: '河谷州', warehouse: 20, capacity: 100),
+      ],
+      tasks: [
+        SocietyTask(id: 'household-harvest', action: SocietyAction.harvest,
+          actorIds: ['farmer'], regionId: 'river', householdId: 'h'),
+      ]);
+    final first = await repository.settleWorldTick(
+      tickId: 'household-first-harvest',
+      action: ValleyActionType.advanceDay,
+      initialSocietyState: initial,
+    );
+    expect(first.valley.state.lastHarvestDay, 1);
+    await expectLater(
+      repository.settleWorldTick(
+        tickId: 'regional-second-harvest',
+        action: ValleyActionType.harvest,
+        initialSocietyState: first.society.state,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect((await repository.loadValleyWorldState()).day, 2);
+  });
+
+  test('regional tax collection blocks duplicate household tax assessment', () async {
+    const initial = SocietyWorldState(day: 1,
+      people: [
+        SocietyPerson(id: 'official', name: '书吏', role: SocietyRole.official),
+      ],
+      households: [
+        SocietyHousehold(id: 'h', regionId: 'river', population: 10, grain: 100, farmland: 2),
+      ],
+      regions: [
+        SocietyRegion(id: 'river', name: '河谷州', warehouse: 20, capacity: 100, treasury: 100),
+      ],
+      tasks: [
+        SocietyTask(id: 'household-tax', action: SocietyAction.assessTax,
+          actorIds: ['official'], regionId: 'river', householdId: 'h'),
+      ]);
+    final result = await repository.settleWorldTick(
+      tickId: 'shared-tax-cycle',
+      action: ValleyActionType.collectTax,
+      initialSocietyState: initial,
+    );
+    expect(result.society.state.households.single.lastTaxDay, 1);
+    expect(result.society.state.tasks.single.id, 'household-tax');
+    expect(result.valley.state.lastTaxDay, 1);
+  });
+
+  test('household tax assessment blocks regional tax collection on the next tick', () async {
+    const initial = SocietyWorldState(day: 1,
+      people: [
+        SocietyPerson(id: 'official', name: '书吏', role: SocietyRole.official),
+      ],
+      households: [
+        SocietyHousehold(id: 'h', regionId: 'river', population: 10, grain: 100, farmland: 2),
+      ],
+      regions: [
+        SocietyRegion(id: 'river', name: '河谷州', warehouse: 20, capacity: 100, treasury: 100),
+      ],
+      tasks: [
+        SocietyTask(id: 'household-tax', action: SocietyAction.assessTax,
+          actorIds: ['official'], regionId: 'river', householdId: 'h'),
+      ]);
+    final first = await repository.settleWorldTick(
+      tickId: 'household-first-tax',
+      action: ValleyActionType.advanceDay,
+      initialSocietyState: initial,
+    );
+    expect(first.valley.state.lastTaxDay, 1);
+    await expectLater(
+      repository.settleWorldTick(
+        tickId: 'regional-second-tax',
+        action: ValleyActionType.collectTax,
+        initialSocietyState: first.society.state,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect((await repository.loadValleyWorldState()).day, 2);
+  });
+
   test('world tick rolls back both domains when final receipt write fails', () async {
     final db = await database.database;
     await db.execute('''
