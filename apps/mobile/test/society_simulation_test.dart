@@ -146,6 +146,90 @@ void main() {
     expect(next.tasks.single.id,'later');
   });
 
+
+  test('merchant competition changes sale proceeds and local market price', () {
+    const state = SocietyWorldState(day: 10,
+      people: [
+        SocietyPerson(id: 'm1', name: '商人甲', role: SocietyRole.merchant, skill: 1),
+        SocietyPerson(id: 'm2', name: '商人乙', role: SocietyRole.merchant, skill: 5),
+      ],
+      regions: [
+        SocietyRegion(id: 'r', name: '河谷', market: 30, price: 12, competition: 3),
+      ],
+      tasks: [
+        SocietyTask(id: 'sell-a', action: SocietyAction.trade, actorIds: ['m1'], regionId: 'r', amount: 10),
+        SocietyTask(id: 'sell-b', action: SocietyAction.trade, actorIds: ['m2'], regionId: 'r', amount: 10),
+      ]);
+    final next = const SocietySimulationEngine().settleDay(state).state;
+    expect(next.regions.single.market, 10);
+    expect(next.regions.single.treasury, greaterThan(100));
+    expect(next.regions.single.price, lessThan(12));
+  });
+
+  test('priority and dependencies order cooperative tasks across days', () {
+    const state = SocietyWorldState(day: 90,
+      people: [SocietyPerson(id: 'f', name: '农户', role: SocietyRole.farmer)],
+      households: [SocietyHousehold(id: 'h', regionId: 'r', farmland: 2)],
+      regions: [SocietyRegion(id: 'r', name: '河谷')],
+      tasks: [
+        SocietyTask(id: 'store', action: SocietyAction.store, actorIds: ['f'],
+          regionId: 'r', householdId: 'h', priority: 99, dependsOn: ['harvest']),
+        SocietyTask(id: 'harvest', action: SocietyAction.harvest, actorIds: ['f'],
+          regionId: 'r', householdId: 'h', priority: 1),
+      ]);
+    final first = const SocietySimulationEngine().settleDay(state).state;
+    expect(first.completedTaskIds, contains('harvest'));
+    expect(first.tasks.single.id, 'store');
+    final second = const SocietySimulationEngine().settleDay(first).state;
+    expect(second.completedTaskIds, containsAll(['harvest', 'store']));
+    expect(second.tasks, isEmpty);
+  });
+
+  test('migration, household division and land transfer alter ownership and population distribution', () {
+    const state = SocietyWorldState(
+      people: [SocietyPerson(id: 'o', name: '官吏', role: SocietyRole.official)],
+      households: [
+        SocietyHousehold(id: 'a', regionId: 'river', population: 10, grain: 40, farmland: 8, ownerId: 'clan-a'),
+        SocietyHousehold(id: 'b', regionId: 'harbor', population: 3, grain: 10, farmland: 1, ownerId: 'clan-b'),
+      ],
+      regions: [
+        SocietyRegion(id: 'river', name: '河谷'),
+        SocietyRegion(id: 'harbor', name: '东港'),
+      ],
+      tasks: [
+        SocietyTask(id: 'move', action: SocietyAction.migrate, actorIds: ['o'], regionId: 'river', householdId: 'a', targetRegionId: 'harbor'),
+        SocietyTask(id: 'split', action: SocietyAction.splitHousehold, actorIds: ['o'], regionId: 'harbor', householdId: 'a', amount: 3, priority: 1),
+        SocietyTask(id: 'land', action: SocietyAction.transferLand, actorIds: ['o'], regionId: 'harbor', householdId: 'a', targetRegionId: 'b', amount: 2, priority: 2),
+      ]);
+    final next = const SocietySimulationEngine().settleDay(state).state;
+    expect(next.households.firstWhere((h) => h.id == 'a').regionId, 'harbor');
+    expect(next.households.firstWhere((h) => h.id == 'a').farmland, 6);
+    expect(next.households.firstWhere((h) => h.id == 'b').farmland, 3);
+    expect(next.households.any((h) => h.id == 'split'), isTrue);
+  });
+
+  test('long-running drought and fiscal stress remain bounded and deterministic', () {
+    const engine = SocietySimulationEngine();
+    var state = SocietyWorldState(day: 1, weatherSeed: 3, taxCost: 20,
+      people: [
+        SocietyPerson(id: 'f', name: '农户', role: SocietyRole.farmer),
+        SocietyPerson(id: 'o', name: '官吏', role: SocietyRole.official),
+      ],
+      households: [
+        SocietyHousehold(id: 'h', regionId: 'r', population: 12, grain: 12, farmland: 2, taxRate: 40),
+      ],
+      regions: [
+        SocietyRegion(id: 'r', name: '旱区', warehouse: 0, capacity: 30, market: 0, treasury: 0),
+      ]);
+    for (var i = 0; i < 720; i++) {
+      state = engine.settleDay(state).state;
+      expect(state.day, i + 2);
+      expect(state.households.every((h) => h.population >= 0 && h.grain >= 0 && h.farmland >= 0), isTrue);
+      expect(state.regions.every((r) => r.warehouse >= 0 && r.market >= 0 && r.treasury >= 0 && r.price >= 1), isTrue);
+    }
+    expect(state.day, 721);
+  });
+
   test('state JSON round trip preserves actors, land books, regions and tasks', () {
     const state=SocietyWorldState(
       people:[SocietyPerson(id:'m',name:'商人',role:SocietyRole.merchant)],
