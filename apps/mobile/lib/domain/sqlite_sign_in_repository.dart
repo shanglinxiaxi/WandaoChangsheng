@@ -9,6 +9,7 @@ import 'game_item.dart';
 import 'sign_in_milestone.dart';
 import 'sign_in_repository.dart';
 import 'sign_in_state.dart';
+import 'sign_in_reward_catalog.dart';
 import 'sign_in_service.dart';
 
 class SqliteSignInRepository implements SignInRepository {
@@ -45,14 +46,21 @@ class SqliteSignInRepository implements SignInRepository {
             claims is! List || claims.any((value) => value is! String)) {
           throw StateError('旧版签到存档字段异常，已保留原始数据。');
         }
+        final validMilestoneIds = SignInRewardCatalog.milestones
+            .map((milestone) => milestone.id).toSet();
+        final claimIds = claims.cast<String>();
+        if (claimIds.toSet().length != claimIds.length ||
+            claimIds.any((id) => !validMilestoneIds.contains(id))) {
+          throw StateError('旧版签到领取记录异常，已保留原始数据。');
+        }
         state = SignInState(
           totalDays: total,
           lastSignInDate: lastDate as String?,
-          claimedMilestoneIds: claims.cast<String>(),
+          claimedMilestoneIds: claimIds,
         );
         for (final entry in (decoded['inventory'] as Map).entries) {
           if (entry.key is! String || entry.value is! int ||
-              (entry.value as int) < 0 ||
+              (entry.value as int) < 0 || (entry.value as int) > 999999999 ||
               GameItemCatalog.get(entry.key as String) == null) {
             throw StateError('旧版奖励库存包含未知或无效物品，已保留原始数据。');
           }
