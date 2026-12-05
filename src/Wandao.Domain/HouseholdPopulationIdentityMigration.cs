@@ -5,7 +5,7 @@ public static class HouseholdPopulationIdentityMigration
     public static (IntegratedWorldState State, IReadOnlyList<WorldEvent> Events) Materialize(
         IntegratedWorldState source, int day, string tickId)
     {
-        ArgumentNullException.ThrowIfNull(source);
+        if (source is null) throw new ArgumentNullException(nameof(source));
         if (day < 1) throw new ArgumentOutOfRangeException(nameof(day));
         if (string.IsNullOrWhiteSpace(tickId)) throw new ArgumentException("结算编号不能为空", nameof(tickId));
 
