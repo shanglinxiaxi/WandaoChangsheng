@@ -27,15 +27,21 @@ Unity 适配层的文件系统根目录应由 Unity 提供的 `Application.persi
 
 ## 必须先解决的运行时兼容门槛
 
-当前 `Wandao.Domain.csproj` 和 `Wandao.Infrastructure.csproj` 目标为 `.NET 8`。Unity 项目不能被假定可直接加载任意 `.NET 8` 程序集；目标 Unity 版本及其 API Compatibility Level 必须先确定，并验证目标框架兼容性。
+Unity 6 LTS 兼容目标已确定：
 
-因此本次提交建立并测试了 Unity 可调用的会话边界，但没有伪称已生成可直接放入 Unity 的 DLL 或完成 Unity Editor/Android 构建。下一步先做兼容性迁移：
+- Unity API Compatibility Level：`.NET Standard 2.1`（Unity 6 默认配置）。
+- Unity 6 Roslyn 编译器语言版本为 C# 9.0；本项目领域程序集由 .NET SDK 单独编译，Unity 侧通过预编译托管程序集引用，不在 Unity 工程中直接编译 C# 12 源码。
+- `Wandao.Domain` 已迁移为 `.NET Standard 2.1`，并将 Unity 不支持的 `ArgumentNullException.ThrowIfNull` 替换为标准空值校验。
+- 领域层 record 只用于领域值对象，不交给 Unity 原生序列化器序列化；Unity 存档必须使用独立、显式、版本化 DTO。
+- `Wandao.Infrastructure` 暂时保留 `.NET 8`，其中 JSON 文件实现不作为 Unity 插件加载；后续将建立 Unity 平台存储实现。
 
-1. 明确项目使用的 Unity LTS/Unity 6 具体版本与 API Compatibility Level。
-2. 将领域层依赖收敛到 Unity 可支持的目标框架；处理语言特性与 BCL API 差异。
-3. 将文件存储接口与平台实现分离：Unity 端注入 `Application.persistentDataPath`，并采用目标 Unity 版本可用的 JSON/二进制序列化实现。
-4. 在普通 .NET 测试与 Unity Editor 测试中对同一组存档夹具做往返一致性验证。
-5. 最后接入场景导航与旅行页面；场景加载不能创建新人物或重置世界。
+本次迁移增加 `.NET Standard 2.1` 编译 CI 门槛，并继续运行现有 .NET 集成测试。这只证明领域程序集符合目标 API 配置的编译要求，不等于已在 Unity Editor 或 Android Player 中完成实际集成。下一步：
+
+1. 在 CI 中编译 `netstandard2.1` 领域程序集，并运行现有 .NET 集成测试。
+2. 建立 Unity 专用运行时桥接和 Unity 平台文件存储，路径注入 `Application.persistentDataPath`。
+3. 采用显式存档 DTO，避免依赖 Unity 原生序列化器处理 record、字典或复杂集合。
+4. 在 Unity Editor 中完成程序集导入、启动/读取/保存验证。
+5. 接入场景导航和旅行页面；场景加载不能创建新人物或重置世界。
 
 ## 验收不变量
 
