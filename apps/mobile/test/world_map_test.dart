@@ -66,6 +66,7 @@ void main() {
         regions: [
           SocietyRegion(id: 'river', name: '河谷', warehouse: 30, treasury: 200),
           SocietyRegion(id: 'harbor', name: '东港', capacity: 100),
+          SocietyRegion(id: 'north', name: '北林'),
         ],
       ),
       map: map,
