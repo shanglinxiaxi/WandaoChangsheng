@@ -116,7 +116,9 @@ class ValleyWorldEngine {
     required ValleyActionType action,
   }) {
     if (actionId.trim().isEmpty) throw ArgumentError('行动编号不能为空');
-    if (action != ValleyActionType.rest && state.actorEnergy < 1) {\n      throw StateError('精力不足，需先休整');\n    }
+    if (action != ValleyActionType.rest && state.actorEnergy < 1) {
+      throw StateError('精力不足，需先休整');
+    }
     late ValleyWorldState next;
     late String summary;
     final deltas = <ValleyResourceDelta>[];
