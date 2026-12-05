@@ -154,6 +154,7 @@ public sealed class PopulationAgricultureEconomyPhaseTests
                 "cultivation" => new CultivationDailyPhase(),
                 "society" => new SocietyDynamicsDailyPhase(),
                 "tasks" => new TaskDailyPhase(),
+                "travel" => new WorldTravelDailyPhase(),
                 _ => new NoOpPhase(id, index)
             })).ToArray();
         var initial = State(day: 89, grain: 1000, warehouse: 1000);
