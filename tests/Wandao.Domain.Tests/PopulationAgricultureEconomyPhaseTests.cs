@@ -50,6 +50,8 @@ public sealed class PopulationAgricultureEconomyPhaseTests
         var home = next.Society.Households.Single();
 
         Assert.Equal(6, home.Population);
+        Assert.Equal(1, home.ChildCount);
+        Assert.Equal(5, home.AdultCount);
         Assert.Equal(home.Population, home.ChildCount + home.AdultCount + home.ElderCount);
         Assert.Equal(0, home.Grain);
     }
@@ -65,6 +67,42 @@ public sealed class PopulationAgricultureEconomyPhaseTests
         var ordinaryDay = new AgricultureDailyPhase().Execute(initial,
             new WorldTickContext("t2", new WorldDay(91), 0));
         Assert.Equal(0, ordinaryDay.Society.Households.Single().Grain);
+    }
+
+    [Fact]
+    public void Agriculture_phase_uses_registered_land_not_household_cached_area()
+    {
+        var initial = State(day: 89, grain: 0) with
+        {
+            Society = State(day: 89, grain: 0).Society with
+            {
+                Households = [new Household("home", "river", Population: 10,
+                    Grain: 0, Farmland: 0, ChildCount: 2, AdultCount: 8,
+                    HasLandRight: false, CultivatedArea: 0)]
+            },
+            Land = [new LandParcel("field", "river", 2, 80, "home")]
+        };
+
+        var next = new AgricultureDailyPhase().Execute(initial,
+            new WorldTickContext("land-authority", new WorldDay(90), 0));
+
+        Assert.True(next.Society.Households.Single().Grain > 0);
+        Assert.Equal(0, initial.Society.Households.Single().Grain);
+    }
+
+    [Fact]
+    public void Agriculture_phase_does_not_harvest_land_reserved_by_construction()
+    {
+        var initial = State(day: 89, grain: 0) with
+        {
+            Land = [new LandParcel("field", "river", 2, 80, "home",
+                ReservedByProjectId: "project-1")]
+        };
+
+        var next = new AgricultureDailyPhase().Execute(initial,
+            new WorldTickContext("reserved-land", new WorldDay(90), 0));
+
+        Assert.Equal(0, next.Society.Households.Single().Grain);
     }
 
     [Fact]
