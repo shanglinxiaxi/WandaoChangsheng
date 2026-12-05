@@ -1,0 +1,328 @@
+using System.Collections.ObjectModel;
+
+namespace Wandao.Domain;
+
+public enum LandUse { Farmland, Residential, Market, Industry, Education, Healthcare, Defense, ConstructionSite, Wilderness }
+public enum LandTitle { Private, Communal, Crown }
+public enum SocietyRole { Farmer, Merchant, Carrier, Official }
+public enum SocietyAction { Harvest, Store, Transport, Trade, AssessTax, Relief, Rest, Migrate, SplitHousehold, TransferLand, TrainSkill }
+public enum SocietySkill { Agriculture, Commerce, Logistics, Governance, Medicine, Anatomy, Physiology, Herbalism, Acupuncture, PublicHealth, Construction, Fortification, Tactics, Engineering, Craftsmanship }
+public enum BuildingType { Granary, Workshop, Academy, Infirmary, Wall, Fortress, Castle, City }
+public enum WorldIntentType { StartConstruction, AdvanceConstruction, CommissionConstruction, RectifyConstruction, RepairBuilding, UpgradeBuilding, TransferLand, ChangeLandUse, ScheduleSocietyTask, AllocatePersonSkills, ManageEconomy }
+
+public sealed record LandParcel(
+    string Id, string RegionId, int Area, int Quality, string OwnerId,
+    LandUse Use = LandUse.Farmland, LandTitle Title = LandTitle.Private,
+    int Irrigation = 0, string? ReservedByProjectId = null);
+
+public sealed record ResourceStock(string RegionId, IReadOnlyDictionary<string, int> Items);
+public sealed record HealthRecord(string HouseholdId, int DiseaseBurden = 10, int Sanitation = 50, int Nutrition = 60, int LastOutbreakDay = 0);
+public sealed record Contractor(string Id, string RegionId, string Name, IReadOnlyDictionary<string, int> Skills, int AvailableLabor, int Reputation = 50, bool Active = true);
+public sealed record WorldEventRecord(string Id, int Day, string Type, string Summary, string? SubjectId = null);
+
+public sealed record Person(
+    string Id, string Name, SocietyRole Role, string RegionId = "river",
+    string? HouseholdId = null, int Skill = 1, int Energy = 10, int Experience = 0,
+    int Level = 1, bool Active = true, int Workload = 0,
+    IReadOnlyDictionary<SocietySkill, int>? Skills = null)
+{
+    public int SkillRank(SocietySkill skill) => Skills?.GetValueOrDefault(skill) ?? 0;
+    public Person AllocateSkills(IReadOnlyDictionary<SocietySkill, int> allocation)
+    {
+        var budget = 3 + Level * 2 + Experience / 5;
+        if (allocation.Any(x => x.Value < 0 || x.Value > 100) || allocation.Values.Sum() > budget)
+            throw new InvalidOperationException("技能类别、等级或技能点预算不合法");
+        return this with { Skills = new ReadOnlyDictionary<SocietySkill, int>(new Dictionary<SocietySkill, int>(allocation)) };
+    }
+}
+
+public sealed record Household(
+    string Id, string RegionId, int Population = 5, int Grain = 20,
+    int Farmland = 2, int TaxRate = 10, int LastHarvestDay = 0,
+    int LastTaxDay = 0, string OwnerId = "household", int AgeYears = 30,
+    int ChildCount = 0, int AdultCount = 0, int ElderCount = 0,
+    int LandQuality = 50, int CultivatedArea = 2, bool HasLandRight = true);
+
+public sealed record Region(
+    string Id, string Name, int Warehouse = 100, int Capacity = 200,
+    int Market = 0, int FieldGrain = 0, int BasePrice = 10, int Price = 10,
+    int TransportCost = 2, int Treasury = 100, int Order = 60,
+    int DemandBonus = 0, int Competition = 1, int StorageProtection = 0,
+    int ConstructionDemand = 0);
+
+public sealed record SocietyTask(
+    string Id, SocietyAction Action, IReadOnlyList<string> ActorIds,
+    string RegionId, string? HouseholdId = null, string? TargetRegionId = null,
+    int Amount = 1, int Priority = 0, IReadOnlyList<string>? DependsOn = null,
+    SocietySkill? TrainingSkill = null, int RouteCost = 0, int RouteToll = 0,
+    int RouteDanger = 0, int TravelDays = 0);
+
+public sealed record Building(string Id, string RegionId, BuildingType Type, int Level = 1, int Condition = 100);
+public sealed record ConstructionProject(
+    string Id, string RegionId, BuildingType Type, int Progress = 0,
+    bool Delegated = false, IReadOnlyDictionary<SocietySkill, int>? ContractorSkills = null,
+    bool MaterialsCommitted = false, string? LandParcelId = null,
+    string? ContractorId = null, IReadOnlyList<string>? WorkerIds = null,
+    int ContractTotal = 0, int ContractPaid = 0, int QualityScore = 100,
+    bool Defaulted = false, int ContractStartDay = 0, int ContractDueDay = 0,
+    int? DefaultedDay = null, int PenaltyAmount = 0,
+    int RectificationAttempts = 0, bool RectificationRequired = false,
+    bool QualityAccepted = false);
+
+public sealed record SocietyState(
+    int Day, IReadOnlyList<Person> People, IReadOnlyList<Household> Households,
+    IReadOnlyList<Region> Regions, IReadOnlyList<SocietyTask> Tasks,
+    IReadOnlyList<string> CompletedTaskIds, int WeatherSeed = 1,
+    int TaxCost = 1, int Version = 1, int CouplingVersion = 1);
+
+public sealed record IntegratedWorldState(
+    SocietyState Society,
+    IReadOnlyList<LandParcel>? Land = null,
+    IReadOnlyList<Building>? Buildings = null,
+    IReadOnlyList<ConstructionProject>? Projects = null,
+    IReadOnlyList<ResourceStock>? Stocks = null,
+    IReadOnlyList<HealthRecord>? Health = null,
+    IReadOnlyList<Contractor>? Contractors = null,
+    IReadOnlyList<WorldEventRecord>? Events = null,
+    int SchemaVersion = 3)
+{
+    public IReadOnlyList<LandParcel> LandItems => Land ?? [];
+    public IReadOnlyList<Building> BuildingItems => Buildings ?? [];
+    public IReadOnlyList<ConstructionProject> ProjectItems => Projects ?? [];
+    public IReadOnlyList<ResourceStock> StockItems => Stocks ?? [];
+    public IReadOnlyList<HealthRecord> HealthItems => Health ?? [];
+    public IReadOnlyList<Contractor> ContractorItems => Contractors ?? [];
+    public IReadOnlyList<WorldEventRecord> EventItems => Events ?? [];
+}
+
+public sealed record WorldIntent(
+    string Id, WorldIntentType Type, string RegionId,
+    string RequesterId = "player", IReadOnlyList<string>? ActorIds = null,
+    string? ProjectId = null, string? BuildingId = null, string? ParcelId = null,
+    BuildingType? BuildingType = null, string? TargetOwnerId = null,
+    LandUse? LandUse = null, bool Delegated = false, string? ContractorId = null,
+    bool Authorized = false, int Amount = 1, string? PersonId = null,
+    IReadOnlyDictionary<SocietySkill, int>? SkillAllocation = null,
+    SocietyTask? SocietyTask = null);
+
+public sealed record WorldTransactionResult(IntegratedWorldState State, IReadOnlyList<string> Summaries);
+
+/// <summary>
+/// First direct C# port of the original Dart WorldTransactionEngine command layer.
+/// State is copied into private mutable working collections; the input snapshot is never mutated.
+/// Daily society/economy settlement and delegated contract payment are intentionally kept out of
+/// this first slice and will be ported as their own deterministic subsystems.
+/// </summary>
+public sealed class WorldTransactionEngine
+{
+    public WorldTransactionResult Execute(
+        IntegratedWorldState initial,
+        string transactionId,
+        IReadOnlyList<WorldIntent> intents,
+        bool advanceDay = true)
+    {
+        ArgumentNullException.ThrowIfNull(initial);
+        if (string.IsNullOrWhiteSpace(transactionId))
+            throw new ArgumentException("世界事务编号不能为空", nameof(transactionId));
+
+        Validate(initial);
+        if (intents.Select(x => x.Id).Distinct(StringComparer.Ordinal).Count() != intents.Count)
+            throw new InvalidOperationException("事务内意图编号重复");
+
+        var people = initial.Society.People.ToList();
+        var households = initial.Society.Households.ToList();
+        var regions = initial.Society.Regions.ToList();
+        var tasks = initial.Society.Tasks.ToList();
+        var land = initial.LandItems.ToList();
+        var buildings = initial.BuildingItems.ToList();
+        var projects = initial.ProjectItems.ToList();
+        var stocks = initial.StockItems.ToList();
+        var contractors = initial.ContractorItems.ToList();
+        var events = initial.EventItems.ToList();
+        var summaries = new List<string>();
+        var day = initial.Society.Day;
+
+        Region RegionById(string id) => regions.FirstOrDefault(x => x.Id == id)
+            ?? throw new InvalidOperationException($"地区不存在：{id}");
+        LandParcel ParcelById(string id) => land.FirstOrDefault(x => x.Id == id)
+            ?? throw new InvalidOperationException($"地块不存在：{id}");
+        ResourceStock StockByRegion(string id) => stocks.FirstOrDefault(x => x.RegionId == id)
+            ?? throw new InvalidOperationException($"地区材料库存未初始化：{id}");
+        void ReplaceRegion(Region value) => regions[regions.FindIndex(x => x.Id == value.Id)] = value;
+        void ReplaceParcel(LandParcel value) => land[land.FindIndex(x => x.Id == value.Id)] = value;
+        void ReplaceStock(ResourceStock value) => stocks[stocks.FindIndex(x => x.RegionId == value.RegionId)] = value;
+        void AddEvent(WorldIntent intent, string type, string summary, string? subject = null)
+        {
+            events.Add(new WorldEventRecord(
+                $"{transactionId}:{intent.Id}:{type}:{events.Count}", day, type, summary,
+                subject ?? intent.ProjectId ?? intent.BuildingId ?? intent.ParcelId ?? intent.PersonId));
+            summaries.Add(summary);
+        }
+
+        foreach (var intent in intents)
+        {
+            var region = RegionById(intent.RegionId);
+            var actorIds = intent.ActorIds ?? [];
+            if (actorIds.Distinct(StringComparer.Ordinal).Count() != actorIds.Count)
+                throw new InvalidOperationException("同一人员不能在一项意图中重复计数");
+            var crew = actorIds.Select(id => people.FirstOrDefault(p => p.Id == id)
+                ?? throw new InvalidOperationException($"人物不存在：{id}")).ToList();
+            if (crew.Any(p => p.RegionId != intent.RegionId))
+                throw new InvalidOperationException("施工、验收或土地操作人员必须位于目标地区");
+            var skills = Enum.GetValues<SocietySkill>().ToDictionary(
+                skill => skill, skill => crew.Sum(person => person.SkillRank(skill)));
+
+            switch (intent.Type)
+            {
+                case WorldIntentType.ScheduleSocietyTask:
+                {
+                    var task = intent.SocietyTask ?? throw new InvalidOperationException("任务意图缺少有效任务");
+                    if (task.RegionId != intent.RegionId || task.ActorIds.Count == 0 ||
+                        !task.ActorIds.Order().SequenceEqual(actorIds.Order()))
+                        throw new InvalidOperationException("任务意图缺少有效任务、地区或人员");
+                    if (tasks.Any(x => x.Id == task.Id) || initial.Society.CompletedTaskIds.Contains(task.Id))
+                        throw new InvalidOperationException($"任务编号已存在或已完成：{task.Id}");
+                    foreach (var actorId in task.ActorIds)
+                    {
+                        var person = people.FirstOrDefault(x => x.Id == actorId);
+                        if (person is null || !person.Active || person.RegionId != task.RegionId ||
+                            person.Energy <= 0 || (task.Action == SocietyAction.TrainSkill && person.Energy < 2))
+                            throw new InvalidOperationException($"任务人员不在岗或不属于任务地区：{actorId}");
+                    }
+                    var dependencies = task.DependsOn ?? [];
+                    if (dependencies.Any(id => !tasks.Any(x => x.Id == id) &&
+                                               !initial.Society.CompletedTaskIds.Contains(id)))
+                        throw new InvalidOperationException($"任务存在未登记的前置依赖：{task.Id}");
+                    if (task.Action == SocietyAction.TransferLand)
+                        throw new InvalidOperationException("土地权属必须通过地块事务转让，不能直接修改家庭耕地数字");
+                    if (task.Action is SocietyAction.Transport or SocietyAction.Migrate)
+                        throw new InvalidOperationException("跨地区任务必须先由地图路由服务计算路线；路线迁移将在地图子系统接入时完成");
+                    tasks.Add(task);
+                    AddEvent(intent, "task_scheduled", $"任务 {task.Id} 已进入统一世界任务队列", task.Id);
+                    break;
+                }
+                case WorldIntentType.AllocatePersonSkills:
+                {
+                    if (intent.PersonId is null || intent.SkillAllocation is null ||
+                        actorIds.Count != 1 || actorIds[0] != intent.PersonId)
+                        throw new InvalidOperationException("技能配置意图缺少唯一人物或技能分配");
+                    var index = people.FindIndex(x => x.Id == intent.PersonId);
+                    if (index < 0) throw new InvalidOperationException($"技能配置人物不存在：{intent.PersonId}");
+                    people[index] = people[index].AllocateSkills(intent.SkillAllocation);
+                    AddEvent(intent, "person_skills_allocated", $"{people[index].Name} 的专项技能配置已更新");
+                    break;
+                }
+                case WorldIntentType.TransferLand:
+                {
+                    if (intent.ParcelId is null || string.IsNullOrWhiteSpace(intent.TargetOwnerId))
+                        throw new InvalidOperationException("土地转让缺少地块或受让人");
+                    var parcel = ParcelById(intent.ParcelId);
+                    if (parcel.RegionId != intent.RegionId)
+                        throw new InvalidOperationException("地块不属于当前转让地区");
+                    if (!households.Any(x => x.Id == intent.TargetOwnerId && x.RegionId == parcel.RegionId))
+                        throw new InvalidOperationException("土地受让人必须是同一地区的已登记家庭");
+                    if (parcel.OwnerId != intent.RequesterId || parcel.Title != LandTitle.Private)
+                        throw new InvalidOperationException("只有登记权利人可以转让私人土地");
+                    if (parcel.ReservedByProjectId is not null)
+                        throw new InvalidOperationException("建设中的土地不能转让");
+                    ReplaceParcel(parcel with { OwnerId = intent.TargetOwnerId });
+                    AddEvent(intent, "land_transferred", $"地块 {parcel.Id} 已转让给 {intent.TargetOwnerId}");
+                    break;
+                }
+                case WorldIntentType.ChangeLandUse:
+                {
+                    if (intent.ParcelId is null || intent.LandUse is null)
+                        throw new InvalidOperationException("土地用途变更参数不足");
+                    var parcel = ParcelById(intent.ParcelId);
+                    if (parcel.RegionId != intent.RegionId)
+                        throw new InvalidOperationException("地块不属于当前用途变更地区");
+                    var authorized = parcel.OwnerId == intent.RequesterId ||
+                        (parcel.Title != LandTitle.Private && intent.Authorized);
+                    if (!authorized) throw new InvalidOperationException("土地用途变更缺少权属或审批");
+                    if (parcel.ReservedByProjectId is not null)
+                        throw new InvalidOperationException("建设占用地块不能变更用途");
+                    if (intent.LandUse == LandUse.Farmland && parcel.Quality < 20)
+                        throw new InvalidOperationException("地力低于20，不能直接登记为耕地");
+                    ReplaceParcel(parcel with { Use = intent.LandUse });
+                    AddEvent(intent, "land_use_changed", $"地块 {parcel.Id} 用途变更为 {intent.LandUse}");
+                    break;
+                }
+                case WorldIntentType.ManageEconomy:
+                    throw new NotSupportedException("经济意图将在 WorldEconomyEngine 的 C# 迁移提交中接入；当前不允许静默忽略");
+                case WorldIntentType.StartConstruction:
+                case WorldIntentType.AdvanceConstruction:
+                case WorldIntentType.CommissionConstruction:
+                case WorldIntentType.RectifyConstruction:
+                case WorldIntentType.RepairBuilding:
+                case WorldIntentType.UpgradeBuilding:
+                    throw new NotSupportedException($"建设意图 {intent.Type} 的 C# 施工规则尚未迁移，拒绝部分执行");
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(intent.Type));
+            }
+        }
+
+        var state = new IntegratedWorldState(
+            initial.Society with { People = people.AsReadOnly(), Regions = regions.AsReadOnly(), Tasks = tasks.AsReadOnly() },
+            land.AsReadOnly(), buildings.AsReadOnly(), projects.AsReadOnly(), stocks.AsReadOnly(),
+            initial.HealthItems, contractors.AsReadOnly(), events.AsReadOnly(), initial.SchemaVersion);
+        SyncLand(state);
+        Validate(state);
+        return new WorldTransactionResult(state, summaries.AsReadOnly());
+    }
+
+    private static IntegratedWorldState SyncLand(IntegratedWorldState state)
+    {
+        if (state.LandItems.Count == 0) return state;
+        var households = state.Society.Households.Select(home =>
+        {
+            var owned = state.LandItems.Where(x => x.OwnerId == home.Id && x.RegionId == home.RegionId).ToList();
+            if (owned.Count == 0)
+                return home with { Farmland = 0, CultivatedArea = 0, HasLandRight = false, LandQuality = 50 };
+            var farms = owned.Where(x => x.Use == LandUse.Farmland).ToList();
+            var area = farms.Sum(x => x.Area);
+            var quality = area == 0 ? 50 : farms.Sum(x => x.Area * Math.Clamp(x.Quality + x.Irrigation / 4, 0, 100)) / area;
+            return home with { Farmland = area, CultivatedArea = area, LandQuality = quality, HasLandRight = true };
+        }).ToList();
+        return state with { Society = state.Society with { Households = households.AsReadOnly() } };
+    }
+
+    private static void Validate(IntegratedWorldState state)
+    {
+        var regions = state.Society.Regions.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var person in state.Society.People)
+            if (string.IsNullOrWhiteSpace(person.Id) || !ids.Add(person.Id))
+                throw new InvalidOperationException($"人物编号为空或重复：{person.Id}");
+        ids.Clear();
+        foreach (var home in state.Society.Households)
+            if (string.IsNullOrWhiteSpace(home.Id) || !ids.Add(home.Id) ||
+                !regions.Contains(home.RegionId) || home.Population < 0 ||
+                home.ChildCount < 0 || home.AdultCount < 0 || home.ElderCount < 0 ||
+                home.ChildCount + home.AdultCount + home.ElderCount > home.Population)
+                throw new InvalidOperationException($"家庭编号、人口结构或地区无效：{home.Id}");
+        ids.Clear();
+        foreach (var parcel in state.LandItems)
+            if (string.IsNullOrWhiteSpace(parcel.Id) || !ids.Add(parcel.Id) ||
+                !regions.Contains(parcel.RegionId) || string.IsNullOrWhiteSpace(parcel.OwnerId) ||
+                parcel.Area <= 0 || parcel.Quality is < 0 or > 100 || parcel.Irrigation is < 0 or > 100)
+                throw new InvalidOperationException($"地块编号、权属、面积、地力或灌溉参数无效：{parcel.Id}");
+        ids.Clear();
+        foreach (var building in state.BuildingItems)
+            if (string.IsNullOrWhiteSpace(building.Id) || !ids.Add(building.Id) ||
+                !regions.Contains(building.RegionId) || building.Level < 1 || building.Condition is < 0 or > 100)
+                throw new InvalidOperationException($"建筑数据无效：{building.Id}");
+        ids.Clear();
+        foreach (var project in state.ProjectItems)
+            if (string.IsNullOrWhiteSpace(project.Id) || !ids.Add(project.Id) ||
+                !regions.Contains(project.RegionId) || project.Progress is < 0 or > 100 ||
+                project.ContractPaid < 0 || project.ContractPaid > project.ContractTotal)
+                throw new InvalidOperationException($"建设项目数据无效：{project.Id}");
+        foreach (var stock in state.StockItems)
+            if (!regions.Contains(stock.RegionId) || stock.Items.Values.Any(x => x < 0))
+                throw new InvalidOperationException($"材料库存数据无效：{stock.RegionId}");
+        foreach (var task in state.Society.Tasks)
+            if (!regions.Contains(task.RegionId) || task.Amount < 0 ||
+                task.ActorIds.Distinct(StringComparer.Ordinal).Count() != task.ActorIds.Count)
+                throw new InvalidOperationException($"社会任务数据无效：{task.Id}");
+    }
+}
