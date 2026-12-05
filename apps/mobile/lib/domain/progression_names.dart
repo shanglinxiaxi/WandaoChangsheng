@@ -7,14 +7,12 @@ class ProgressionNames {
     this.realmStageNames = const ['初期', '中期', '后期', '圆满'],
     this.factionGradeNames = const ['草创', '初立', '立足', '有名', '雄踞', '圣地', '至尊'],
     this.factionRankNames = const ['弟子', '执事', '长老', '副宗主', '宗主'],
-  }) : assert(realmNames.length == 10), assert(realmStageNames.length == 4),
-       assert(factionGradeNames.length == 7), assert(factionRankNames.length == 5);
+  });
   final String eraName;
   final List<String> realmNames;
   final List<String> realmStageNames;
   final List<String> factionGradeNames;
   final List<String> factionRankNames;
-  int realmIndex(String name) => realmNames.indexOf(name).clamp(0, realmNames.length - 1);
   String realm(int index) => _at(realmNames, index, '未定义境界');
   int realmIndex(String name) {
     final custom = realmNames.indexOf(name);
