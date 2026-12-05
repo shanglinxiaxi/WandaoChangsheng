@@ -46,7 +46,7 @@ class _TechniqueWorkshopPageState extends State<TechniqueWorkshopPage> {
     try {
       final characters = await _characters.loadCharacters();
       if (characters.isEmpty) {
-        if (mounted) setState(() => _loading = false);
+        if (mounted) { setState(() => _loading = false); }
         return;
       }
       final player = characters.first;
@@ -130,9 +130,9 @@ class _TechniqueWorkshopPageState extends State<TechniqueWorkshopPage> {
         _message = result.summary;
       });
     } catch (error) {
-      if (mounted) setState(() => _message = '功法创作未完成：$error');
+      if (mounted) { setState(() => _message = '功法创作未完成：$error'); }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) { setState(() => _busy = false); }
     }
   }
 
@@ -178,9 +178,9 @@ class _TechniqueWorkshopPageState extends State<TechniqueWorkshopPage> {
             : '功法层次与熟练度提升，但现有缺陷尚未满足修复条件。';
       });
     } catch (error) {
-      if (mounted) setState(() => _message = '功法完善失败：$error');
+      if (mounted) { setState(() => _message = '功法完善失败：$error'); }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) { setState(() => _busy = false); }
     }
   }
 
@@ -198,9 +198,9 @@ class _TechniqueWorkshopPageState extends State<TechniqueWorkshopPage> {
         _message = '当前修炼功法已切换为「${technique.name}」。';
       });
     } catch (error) {
-      if (mounted) setState(() => _message = '切换功法失败：$error');
+      if (mounted) { setState(() => _message = '切换功法失败：$error'); }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) { setState(() => _busy = false); }
     }
   }
 
