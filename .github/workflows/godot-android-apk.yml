@@ -1,0 +1,220 @@
+name: Godot Android APK
+
+"on":
+  push:
+    branches: [main, feature/godot-android-migration]
+    paths:
+      - 'Godot/**'
+      - 'src/**'
+      - 'tests/**'
+      - '.github/workflows/godot-android-apk.yml'
+      - '.github/workflows/domain-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Godot/**'
+      - 'src/**'
+      - 'tests/**'
+      - '.github/workflows/godot-android-apk.yml'
+      - '.github/workflows/domain-ci.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: godot-android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    name: Build Godot Android ARM64 APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Confirm workflow scheduler and source tree
+        run: |
+          set -euo pipefail
+          test -f Godot/project.godot
+          test -f Godot/WandaoChangsheng.Godot.csproj
+          grep -F 'project/assembly_name="WandaoChangsheng.Godot"' Godot/project.godot
+          test -f Godot/export_presets.cfg
+
+      - name: Setup .NET SDKs
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=${ANDROID_HOME}" >> "${GITHUB_ENV}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_HOME}" >> "${GITHUB_ENV}"
+          echo "${ANDROID_HOME}/platform-tools" >> "${GITHUB_PATH}"
+          SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "${SDKMANAGER}"
+          set +o pipefail
+          yes | "${SDKMANAGER}" --licenses >/dev/null
+          set -o pipefail
+          "${SDKMANAGER}" --install "platform-tools" "platforms;android-36" "build-tools;36.1.0" "ndk;29.0.14206865" "cmake;3.10.2.4988404"
+
+      - name: Verify Android toolchain compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "${ANDROID_HOME}/platforms/android-36"
+          test -x "${ANDROID_HOME}/build-tools/36.1.0/aapt"
+          test -x "${ANDROID_HOME}/build-tools/36.1.0/apksigner"
+          test -x "${ANDROID_HOME}/platform-tools/adb"
+          NDK_REVISION="$(sed -n 's/^Pkg.Revision = //p' "${ANDROID_HOME}/ndk/29.0.14206865/source.properties")"
+          test "${NDK_REVISION}" = "29.0.14206865"
+          java -version
+          dotnet --version
+
+      - name: Run domain tests
+        run: dotnet test tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj --configuration Release
+
+      - name: Install Godot 4.7.2 .NET editor and export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="4.7.2"
+          mkdir -p "${RUNNER_TEMP}/godot" "${HOME}/.local/share/godot/export_templates/${VERSION}.stable.mono"
+          curl -L --fail --retry 3 "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_mono_linux_x86_64.zip" -o "${RUNNER_TEMP}/godot/godot.zip"
+          unzip -q "${RUNNER_TEMP}/godot/godot.zip" -d "${RUNNER_TEMP}/godot/editor"
+          GODOT_BIN="$(find "${RUNNER_TEMP}/godot/editor" -type f -name 'Godot_v*' | head -n 1)"
+          test -n "${GODOT_BIN}"
+          chmod +x "${GODOT_BIN}"
+          echo "GODOT_BIN=${GODOT_BIN}" >> "${GITHUB_ENV}"
+          curl -L --fail --retry 3 "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_mono_export_templates.tpz" -o "${RUNNER_TEMP}/godot/templates.tpz"
+          unzip -q "${RUNNER_TEMP}/godot/templates.tpz" -d "${RUNNER_TEMP}/godot/templates-unpacked"
+          TEMPLATE_DIR="${RUNNER_TEMP}/godot/templates-unpacked/templates"
+          test -d "${TEMPLATE_DIR}"
+          cp -a "${TEMPLATE_DIR}/." "${HOME}/.local/share/godot/export_templates/${VERSION}.stable.mono/"
+          test -s "${HOME}/.local/share/godot/export_templates/${VERSION}.stable.mono/android_debug.apk"
+          test -s "${HOME}/.local/share/godot/export_templates/${VERSION}.stable.mono/android_release.apk"
+
+      - name: Generate Godot C# solution for export
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd Godot
+          dotnet new sln --name "万道长生" --format sln --force
+          dotnet sln "万道长生.sln" add WandaoChangsheng.Godot.csproj
+          dotnet sln "万道长生.sln" list
+
+      - name: Restore and compile Godot project
+        run: |
+          dotnet restore Godot/WandaoChangsheng.Godot.csproj
+          dotnet build Godot/WandaoChangsheng.Godot.csproj --configuration Debug --no-restore
+
+      - name: Import Godot project
+        run: |
+          "${GODOT_BIN}" --headless --editor --path Godot --quit
+
+      - name: Verify Android C# publish payload independently
+        shell: bash
+        run: |
+          set -euo pipefail
+          PUBLISH_DIR="${RUNNER_TEMP}/godot-publish-android-arm64"
+          rm -rf "${PUBLISH_DIR}"
+          dotnet publish Godot/WandaoChangsheng.Godot.csproj \
+            --configuration ExportDebug \
+            --runtime android-arm64 \
+            --self-contained true \
+            -p:GodotTargetPlatform=android \
+            --output "${PUBLISH_DIR}" \
+            --verbosity normal
+          test -s "${PUBLISH_DIR}/WandaoChangsheng.Godot.dll"
+          test -s "${PUBLISH_DIR}/WandaoChangsheng.Godot.deps.json"
+          test -s "${PUBLISH_DIR}/WandaoChangsheng.Godot.runtimeconfig.json"
+          test -s "${PUBLISH_DIR}/Wandao.Domain.dll"
+          test -s "${PUBLISH_DIR}/Wandao.Infrastructure.dll"
+          echo "Android ARM64 managed publish payload verified."
+
+      - name: Create debug keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -v -keystore "${RUNNER_TEMP}/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=${RUNNER_TEMP}/debug.keystore" >> "${GITHUB_ENV}"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "${GITHUB_ENV}"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "${GITHUB_ENV}"
+
+      - name: Export APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          APK="artifacts/WandaoChangsheng-Godot-Android.apk"
+          EXPORT_LOG="${RUNNER_TEMP}/godot-android-export.log"
+          "${GODOT_BIN}" --verbose --headless --path Godot --install-android-build-template --export-debug "Android" "../${APK}" 2>&1 | tee "${EXPORT_LOG}"
+          if grep -Eq "ERROR: Export \.NET Project|Failed to build project|no solution file exists" "${EXPORT_LOG}"; then
+            echo "Godot reported a managed C# export failure."
+            exit 1
+          fi
+          test -s "${APK}"
+
+      - name: Verify APK package, signature, minimum API and ARM64 payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="artifacts/WandaoChangsheng-Godot-Android.apk"
+          test -s "${APK}"
+          test "$(stat -c%s "${APK}")" -gt 1048576
+          BADGING="$("${ANDROID_HOME}/build-tools/36.1.0/aapt" dump badging "${APK}")"
+          echo "${BADGING}" | grep -F "package: name='com.wandao.changsheng'"
+          echo "${BADGING}" | grep -F "sdkVersion:'26'"
+          echo "${BADGING}" | grep -F "targetSdkVersion:'36'"
+          "${ANDROID_HOME}/build-tools/36.1.0/apksigner" verify --verbose "${APK}"
+          unzip -t "${APK}" >/dev/null
+          unzip -Z1 "${APK}" > "${RUNNER_TEMP}/apk-files.txt"
+          grep -Eq '^lib/arm64-v8a/[^/]+\.so$' "${RUNNER_TEMP}/apk-files.txt"
+          if grep -Eq '^lib/(armeabi-v7a|x86|x86_64)/' "${RUNNER_TEMP}/apk-files.txt"; then
+            echo "Unexpected non-ARM64 native payload found."
+            exit 1
+          fi
+          sha256sum "${APK}"
+          echo "APK package, signature, minimum API 26, target API 36 and ARM64 payload verified."
+
+      - name: Collect Godot managed build diagnostics
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE="${HOME}/.local/share/godot/mono/build_logs"
+          TARGET="artifacts/godot-build-logs"
+          mkdir -p "${TARGET}"
+          if [ -d "${SOURCE}" ]; then
+            cp -R "${SOURCE}/." "${TARGET}/"
+          fi
+
+      - name: Upload Godot managed build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Wandao-Godot-managed-build-logs
+          path: artifacts/godot-build-logs/**
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WandaoChangsheng-Godot-Android-ARM64
+          path: artifacts/WandaoChangsheng-Godot-Android.apk
+          if-no-files-found: error
+          retention-days: 30

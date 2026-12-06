@@ -9,6 +9,7 @@ enum ValleyActionType {
   buildGranary,
   relief,
   rest,
+  advanceDay,
 }
 
 class ValleyWorldState {
@@ -192,6 +193,11 @@ class ValleyActionResult {
 class ValleyWorldEngine {
   const ValleyWorldEngine();
 
+  ValleyWorldState advanceDateForReconciliation(ValleyWorldState state) {
+    if (state.day < 1) throw StateError('河谷日期无效，无法执行日期修复');
+    return state.copyWith(day: state.day + 1);
+  }
+
   ValleyActionResult apply(
     ValleyWorldState state, {
     required String actionId,
@@ -201,7 +207,7 @@ class ValleyWorldEngine {
     if (actionId.trim().isEmpty) throw ArgumentError('行动编号不能为空');
     final actingId = actorId ?? state.actorId;
     if (actingId != state.actorId) throw StateError('行动者不属于当前河谷州主事档案');
-    if (action != ValleyActionType.rest && state.actorEnergy < 1) {
+    if (action != ValleyActionType.rest && action != ValleyActionType.advanceDay && state.actorEnergy < 1) {
       throw StateError('行动精力不足，请先休整');
     }
     late ValleyWorldState next;
@@ -211,8 +217,8 @@ class ValleyWorldEngine {
     switch (action) {
       case ValleyActionType.harvest:
         if (state.farmland == 0) throw StateError('没有可耕作土地');
-        if (state.lastHarvestDay > 0 && state.day - state.lastHarvestDay < 30) {
-          throw StateError('距离上次收获不足一个生产周期');
+        if (state.lastHarvestDay > 0 && state.day - state.lastHarvestDay < 90) {
+          throw StateError('距离上次收获不足一个生产季度');
         }
         if (state.fieldGrain > 0) throw StateError('田间仍有未入仓粮食，请先安排入仓');
         final produced = state.farmland * (8 + state.actorSkill);
@@ -273,8 +279,8 @@ class ValleyWorldEngine {
         summary = '售出市场粮食 $sold 石，按当前价格收入 $revenue 两';
         break;
       case ValleyActionType.collectTax:
-        if (state.lastTaxDay > 0 && state.day - state.lastTaxDay < 30) {
-          throw StateError('本期税粮已经征收，需等待下一征收周期');
+        if (state.lastTaxDay > 0 && state.day - state.lastTaxDay < 90) {
+          throw StateError('本季度税粮已经征收，需等待下一征收周期');
         }
         final tax = (state.population + 19) ~/ 20;
         if (tax <= 0) throw StateError('当前人口不足以形成税粮');
@@ -321,6 +327,10 @@ class ValleyWorldEngine {
           ..add(const ValleyResourceDelta('order', 10));
         summary = '拨款 15 两并发放粮食 $reliefGrain 石，地方秩序改善';
         break;
+      case ValleyActionType.advanceDay:
+        next = state;
+        summary = '世界时间推进一日，社会系统同步结算';
+        break;
       case ValleyActionType.rest:
         final restored = (state.actorEnergy + 5).clamp(0, 10).toInt();
         if (restored == state.actorEnergy) throw StateError('精力充沛，无需休整');
@@ -330,7 +340,9 @@ class ValleyWorldEngine {
     }
 
     next = next.copyWith(day: state.day + 1);
-    final step = state.tutorialStep < 6 ? state.tutorialStep + 1 : 6;
+    final step = action == ValleyActionType.advanceDay
+        ? state.tutorialStep
+        : (state.tutorialStep < 6 ? state.tutorialStep + 1 : 6);
     next = next.copyWith(tutorialStep: step);
     return ValleyActionResult(
       state: next,

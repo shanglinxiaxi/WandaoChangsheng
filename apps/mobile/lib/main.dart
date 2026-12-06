@@ -4,19 +4,28 @@ import 'package:flutter/material.dart';
 import 'domain/dungeon.dart';
 import 'domain/dungeon_forge.dart';
 import 'domain/dungeon_generator.dart';
-import 'domain/archive_library.dart';
-import 'domain/civilization_chronicle.dart';
-import 'domain/philosophy.dart';
 import 'domain/battle_arena.dart';
 import 'domain/battle_reward_ledger.dart';
+import 'domain/battle_history_repository.dart';
 import 'sign_in_page.dart';
 import 'inventory_page.dart';
 import 'beginner_guide_page.dart';
 import 'core_pages.dart';
 import 'domain/core_game_repository.dart';
 import 'domain/character.dart';
+import 'domain/world_transaction_engine.dart';
+import 'domain/world_calendar.dart';
+import 'domain/progression_names.dart';
+import 'domain/progression_names_repository.dart';
+import 'domain/cultivation_service.dart';
 import 'beginner_journey_page.dart';
 import 'valley_campaign_page.dart';
+import 'cultivation_page.dart';
+import 'update_page.dart';
+import 'market_page.dart';
+import 'dungeon_adventure_page.dart';
+import 'relationship_page.dart';
+import 'naming_settings_page.dart';
 
 void main() => runApp(const WandaoApp());
 
@@ -59,6 +68,9 @@ class _ChroniclePageState extends State<ChroniclePage> {
   final _forge = const DungeonForge();
   final List<Dungeon> _archives = [];
   PlayerCharacter? _player;
+  IntegratedWorldState? _integratedState;
+  int _worldDay = 1;
+  ProgressionNames _names = const ProgressionNames();
   Dungeon? _current;
   bool _loadingWorld = true;
   bool _savingWorldAction = false;
@@ -76,9 +88,13 @@ class _ChroniclePageState extends State<ChroniclePage> {
       final results = await Future.wait([
         _repository.loadDungeons(),
         _repository.loadCharacters(),
+        _repository.loadIntegratedWorldState(),
+        ProgressionNamesRepository().load(),
       ]);
       final saved = results[0] as List<Dungeon>;
       final characters = results[1] as List<PlayerCharacter>;
+      final integrated = results[2] as IntegratedWorldState;
+      final names = results[3] as ProgressionNames;
       if (!mounted) return;
       setState(() {
         _archives
@@ -86,7 +102,12 @@ class _ChroniclePageState extends State<ChroniclePage> {
           ..addAll(saved.where(
             (item) => item.disposition == DungeonDisposition.preserved,
           ));
+        _current = saved.where((item) =>
+          item.disposition == DungeonDisposition.unexplored && item.entered && !item.rewardClaimed).lastOrNull;
         _player = characters.isEmpty ? null : characters.first;
+        _integratedState = integrated;
+        _worldDay = integrated.society.day;
+        _names = names;
         _loadingWorld = false;
       });
     } catch (error) {
@@ -96,6 +117,47 @@ class _ChroniclePageState extends State<ChroniclePage> {
           _message = '读取本地世界存档失败：$error';
         });
       }
+    }
+  }
+
+  Future<void> _advanceDay() async {
+    if (_loadingWorld || _savingWorldAction) return;
+    setState(() => _savingWorldAction = true);
+    try {
+      final initial = _integratedState ?? await _repository.loadIntegratedWorldState();
+      final result = await _repository.executeIntegratedWorldTick(
+        tickId: 'player-day-${DateTime.now().microsecondsSinceEpoch}',
+        initialState: initial,
+        intents: const [],
+        advanceDay: true,
+      );
+      var summary = result.summaries.isEmpty
+          ? '世界时间已推进。'
+          : result.summaries.join('；');
+      final characters = await _repository.loadCharacters();
+      PlayerCharacter? updatedPlayer;
+      if (characters.isNotEmpty) {
+        try {
+          updatedPlayer = await CultivationService().processWorldDay(
+            player: characters.first,
+            day: result.state.society.day,
+          );
+          if (updatedPlayer != null) summary += ' 自动闭关修炼已结算。';
+        } catch (error) {
+          summary += ' 自动修炼结算稍后重试：$error';
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _integratedState = result.state;
+        _worldDay = result.state.society.day;
+        if (updatedPlayer != null) _player = updatedPlayer;
+        _message = summary;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _message = '世界时间推进失败：$error');
+    } finally {
+      if (mounted) setState(() => _savingWorldAction = false);
     }
   }
 
@@ -114,38 +176,30 @@ class _ChroniclePageState extends State<ChroniclePage> {
     });
   }
 
-  Future<void> _preserve() async {
+  Future<void> _enterDungeon() async {
     final dungeon = _current;
-    if (dungeon == null || _loadingWorld || _savingWorldAction) return;
-    setState(() => _savingWorldAction = true);
-    try {
-      final preserved = _forge.preserve(dungeon);
-      final updatedCharacter =
-          await _repository.preserveDungeonAndReward(
-        preserved,
-        characterId: _player?.id,
-        experienceReward: 30,
-      );
-      var rewardMessage = '秘境已纳入本地世界档案。';
-      if (updatedCharacter != null) {
-        _player = updatedCharacter;
-        rewardMessage += ' 主角获得 30 修为。';
-      } else {
-        rewardMessage += ' 当前没有主角存档，因此未发放人物修为。';
-      }
-      if (!mounted) return;
-      setState(() {
-        _archives.add(preserved);
+    final player = _player;
+    if (dungeon == null || player == null || _loadingWorld || _savingWorldAction) return;
+    final updated = await Navigator.of(context).push<Dungeon>(
+      MaterialPageRoute<Dungeon>(
+        builder: (_) => DungeonAdventurePage(dungeon: dungeon, player: player),
+      ),
+    );
+    if (!mounted || updated == null) return;
+    final characters = await _repository.loadCharacters();
+    setState(() {
+      _player = characters.isEmpty ? null : characters.first;
+      if (updated.rewardClaimed) {
+        _archives.removeWhere((item) => item.id == updated.id);
+        _archives.add(updated);
         _current = null;
-        _message = rewardMessage;
-      });
-    } catch (error) {
-      if (mounted) {
-        setState(() => _message = '保留失败，当前秘境仍可继续处理：$error');
+      } else {
+        _current = updated;
       }
-    } finally {
-      if (mounted) setState(() => _savingWorldAction = false);
-    }
+      _message = updated.rewardClaimed
+          ? '秘境探索完成，档案已保存。'
+          : '已离开秘境，探索进度已保留。';
+    });
   }
 
   Future<void> _destroy() async {
@@ -171,11 +225,17 @@ class _ChroniclePageState extends State<ChroniclePage> {
       ),
     );
     if (confirmed != true || !mounted || _current?.id != dungeon.id) return;
-    setState(() {
-      _forge.destroy(dungeon);
-      _current = null;
-      _message = '已放弃「${dungeon.name}」。本次未产生资源回收或人物奖励。';
-    });
+    try {
+      final destroyed = _forge.destroy(dungeon);
+      await _repository.saveDungeon(destroyed);
+      if (!mounted) return;
+      setState(() {
+        _current = null;
+        _message = '已放弃「${dungeon.name}」。本次未产生资源回收或人物奖励。';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _message = '放弃秘境失败：$error');
+    }
   }
 
   Future<void> _fuse() async {
@@ -256,10 +316,12 @@ class _ChroniclePageState extends State<ChroniclePage> {
           padding: const EdgeInsets.all(18),
           children: [
             const Text(
-              '万界纪年 · 源初篇',
+              '万道长生 · 修行世界',
               style: TextStyle(color: Color(0xFFD7BD88), letterSpacing: 2),
             ),
             const SizedBox(height: 12),
+            _worldTimePanel(),
+            const SizedBox(height: 14),
             _panel(
               child: _loadingWorld
                   ? const Center(child: CircularProgressIndicator())
@@ -269,77 +331,84 @@ class _ChroniclePageState extends State<ChroniclePage> {
                         const Text('当前修行者', style: TextStyle(color: Colors.white60)),
                         const SizedBox(height: 6),
                         Text(
-                          _player == null
-                              ? '尚未创建角色'
-                              : '${_player!.realm} · ${_player!.title}',
+                          _player == null ? '尚未创建角色' : '${_names.realm(_names.realmIndex(_player!.realm))} · ${_player!.title}',
                           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 14),
                         LinearProgressIndicator(
-                          value: _player == null
-                              ? 0
-                              : (_player!.experience / _player!.experienceToNextLevel)
-                                  .clamp(0.0, 1.0),
+                          value: _player == null ? 0 : (_player!.experience / _player!.experienceToNextLevel).clamp(0.0, 1.0),
                           minHeight: 6,
                         ),
                         const SizedBox(height: 8),
                         Text(
                           _player == null
-                              ? '创建角色后，这里会显示真实成长数据。世界档案 ${_archives.length}'
-                              : '等级 ${_player!.level} · 修为 ${_player!.experience}/${_player!.experienceToNextLevel} · 属性点 ${_player!.unspentAttributePoints} · 世界档案 ${_archives.length}',
+                              ? '创建角色后，这里会显示真实成长数据。秘境档案 ${_archives.length}'
+                              : '年龄 ${_player!.ageAtWorldDay(_worldDay)}岁 · 等级 ${_player!.level} · 修为 ${_player!.experience}/${_player!.experienceToNextLevel} · 属性点 ${_player!.unspentAttributePoints} · 秘境档案 ${_archives.length}',
                           style: const TextStyle(color: Colors.white70),
                         ),
                       ],
                     ),
             ),
-            const SizedBox(height: 14),
-            _signInEntry(),
-            const SizedBox(height: 10),
-            _inventoryEntry(),
-            const SizedBox(height: 10),
-            _journeyEntry(),
-            const SizedBox(height: 10),
-            _historyCampaignEntry(),
-            const SizedBox(height: 10),
+            const SizedBox(height: 18),
+            _sectionHeader('修行与人物', '成长、功法、关系与师承'),
             _characterEntry(),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
+            _cultivationEntry(),
+            const SizedBox(height: 8),
+            _relationshipEntry(),
+            const SizedBox(height: 18),
+            _sectionHeader('行囊与交易', '物品使用、礼包开启、区域市场'),
+            _inventoryEntry(),
+            const SizedBox(height: 8),
+            _marketEntry(),
+            const SizedBox(height: 8),
+            _signInEntry(),
+            const SizedBox(height: 18),
+            _sectionHeader('探索与征战', '秘境、遗迹、演武与跨界挑战'),
+            _journeyEntry(),
+            const SizedBox(height: 8),
+            _battleEntry(),
+            const SizedBox(height: 18),
+            _sectionHeader('势力与世界', '组织经营、地区发展与世界事务'),
             _factionEntry(),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
+            _historyCampaignEntry(),
+            const SizedBox(height: 18),
+            _sectionHeader('系统', '玩法指引与版本更新'),
             _guideEntry(),
+            const SizedBox(height: 8),
+            _namingEntry(),
+            const SizedBox(height: 8),
+            _updateEntry(),
+            const SizedBox(height: 8),
+            _namingEntry(),
             const SizedBox(height: 12),
-            _panel(
-              child: Text(_message, style: const TextStyle(fontSize: 16, height: 1.7)),
-            ),
+            _panel(child: Text(_message, style: const TextStyle(fontSize: 15, height: 1.6))),
             const SizedBox(height: 14),
             if (dungeon != null)
               _panel(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      dungeon.name,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFFD7BD88),
-                      ),
-                    ),
+                    Text(dungeon.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFFD7BD88))),
                     const SizedBox(height: 8),
                     Text('生态：${dungeon.ecology}'),
                     Text('危险度：${dungeon.danger} / 10'),
+                    Text('探索进度：${dungeon.exploredStages} / 5'),
                     Text('资源：${dungeon.resources.join('、')}'),
                     const SizedBox(height: 14),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        FilledButton(
-                          onPressed: _loadingWorld || _savingWorldAction ? null : _preserve,
-                          child: const Text('保留秘境'),
+                        FilledButton.icon(
+                          onPressed: _loadingWorld || _savingWorldAction ? null : _enterDungeon,
+                          icon: const Icon(Icons.explore),
+                          label: Text(dungeon.entered ? '继续探索' : '进入秘境'),
                         ),
                         OutlinedButton(
                           onPressed: _loadingWorld || _savingWorldAction ? null : _destroy,
-                          child: const Text('摧毁核心'),
+                          child: const Text('放弃秘境'),
                         ),
                       ],
                     ),
@@ -359,36 +428,90 @@ class _ChroniclePageState extends State<ChroniclePage> {
               label: const Text('融合最近两处已保存秘境'),
             ),
             const SizedBox(height: 18),
-            _battleEntry(),
-            const SizedBox(height: 12),
-            _knowledgeSection(),
-            const SizedBox(height: 18),
-            Text(
-              '世界档案（${_archives.length}）',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
+            Text('世界档案（${_archives.length}）', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             if (_archives.isEmpty)
-              const Text(
-                '尚无保存的秘境。探索并保留一处世界，便会在此留下记录。',
-                style: TextStyle(color: Colors.white54),
-              )
+              const Text('尚无保存的秘境。完成核心探索后，秘境会进入世界档案。', style: TextStyle(color: Colors.white54))
             else
-              ..._archives.reversed.map(
-                (item) => _panel(
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(item.name),
-                    subtitle: Text('${item.ecology} · 危险度 ${item.danger}'),
-                    trailing: const Icon(Icons.bookmark_added_outlined),
-                  ),
+              ..._archives.reversed.map((item) => _panel(
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(item.name),
+                  subtitle: Text('${item.ecology} · 危险度 ${item.danger} · 已探索 ${item.exploredStages}/5层'),
+                  trailing: const Icon(Icons.bookmark_added_outlined),
                 ),
-              ),
-          ],
+              )),
+          ]
         ),
       ),
     );
   }
+
+  Widget _sectionHeader(String title, String subtitle) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Container(
+              width: 3,
+              height: 28,
+              decoration: BoxDecoration(
+                color: const Color(0xFFD7BD88),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                  Text(subtitle, style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _cultivationEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.self_improvement, color: Color(0xFFD7BD88)),
+          title: const Text('修行 · 洞府问道'),
+          subtitle: const Text('打坐吐纳、根骨加成、功法熟练、聚灵阵与顿悟'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const CultivationPage()),
+          ),
+        ),
+      );
+
+  Widget _namingEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.translate, color: Color(0xFFD7BD88)),
+          title: const Text('世界称谓 · 自定义名称'),
+          subtitle: const Text('人物境界、境界阶段、势力等级与职位名称'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const NamingSettingsPage()),
+          ),
+        ),
+      );
+
+  Widget _updateEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.system_update_alt, color: Color(0xFFD7BD88)),
+          title: const Text('更新与公告'),
+          subtitle: const Text('查看版本记录、系统调整与开发进度'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const UpdatePage()),
+          ),
+        ),
+      );
 
   Widget _signInEntry() => _panel(
         child: ListTile(
@@ -399,6 +522,19 @@ class _ChroniclePageState extends State<ChroniclePage> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const SignInPage()),
+          ),
+        ),
+      );
+
+  Widget _marketEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.storefront_outlined, color: Color(0xFFD7BD88)),
+          title: const Text('万界交易 · 河谷集市'),
+          subtitle: const Text('发布买卖订单、查看订单簿、管理账户与交易流水'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const MarketPage()),
           ),
         ),
       );
@@ -437,8 +573,8 @@ class _ChroniclePageState extends State<ChroniclePage> {
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.account_balance_outlined,
               color: Color(0xFFD7BD88)),
-          title: const Text('史海长河 · 万朝纪元'),
-          subtitle: const Text('常驻篇章试玩：河谷州·丰年与仓廪'),
+          title: Text('世界 · ${_names.regionName('river')}'),
+          subtitle: Text('${_names.regionName('river')}的人口、土地、市场、财政与建设共同演化'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -461,6 +597,19 @@ class _ChroniclePageState extends State<ChroniclePage> {
             );
             await _loadArchives();
           },
+        ),
+      );
+
+  Widget _relationshipEntry() => _panel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.people_alt_outlined, color: Color(0xFFD7BD88)),
+          title: const Text('人物关系 · 人情世故'),
+          subtitle: const Text('交谈、切磋、协助与冲突，关系随经历发展'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const RelationshipPage()),
+          ),
         ),
       );
 
@@ -505,77 +654,40 @@ class _ChroniclePageState extends State<ChroniclePage> {
         ),
       );
 
-  Widget _knowledgeSection() => Column(
+  Widget _worldTimePanel() {
+    final date = WorldCalendar(eraName: _names.eraName).dateAt(_worldDay);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF3B382B), Color(0xFF1C2028), Color(0xFF171A20)],
+        ),
+        border: Border.all(color: const Color(0xFF8E774C).withValues(alpha: .55)),
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('华夏典籍与万文明鉴',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          _panel(
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('华夏藏书 · 核心典籍'),
-              subtitle: const Text('以中国思想与文献传统为主轴'),
-              children: ArchiveLibrary.chineseCore.take(6).map((book) {
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(book.title),
-                  subtitle: Text('${book.category}\n${book.gameUse}'),
-                  isThreeLine: true,
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _panel(
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('诸子思想 · 治世与修身'),
-              subtitle: const Text('每条道路都有收益，也有代价'),
-              children: PhilosophySystem.doctrines.map((doctrine) {
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(doctrine.name),
-                  subtitle: Text('${doctrine.principle}\n得：${doctrine.benefit}\n失：${doctrine.cost}'),
-                  isThreeLine: true,
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _panel(
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('华夏历史主线'),
-              subtitle: const Text('从商周到秦汉，按时代理解制度演变'),
-              children: CivilizationChronicle.chineseMainline.map((era) {
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(era.name),
-                  subtitle: Text('${era.periodLabel}\n${era.development}\n知识遗产：${era.knowledgeLegacy}'),
-                  isThreeLine: true,
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _panel(
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('四大文明比较档案'),
-              subtitle: const Text('两河、埃及、印度河与古印度；与中国主线对照'),
-              children: CivilizationChronicle.comparisonCultures.map((era) {
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(era.name),
-                  subtitle: Text('${era.periodLabel}\n${era.development}\n史料边界：${era.confidenceNote}'),
-                  isThreeLine: true,
-                );
-              }).toList(),
+          const Text('天地纪年', style: TextStyle(color: Color(0xFFD9C18D), letterSpacing: 2)),
+          const SizedBox(height: 6),
+          Text(date.display, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          Text('${date.season}季 · 世界第$_worldDay日', style: const TextStyle(color: Colors.white60)),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _loadingWorld || _savingWorldAction ? null : _advanceDay,
+              icon: const Icon(Icons.wb_sunny_outlined),
+              label: const Text('推进一日 · 结算世界事务'),
             ),
           ),
         ],
-      );
+      ),
+    );
+  }
 
   Widget _panel({required Widget child}) => Material(
         color: const Color(0xFF1D202A),
@@ -601,11 +713,37 @@ class BattlePage extends StatefulWidget {
 class _BattlePageState extends State<BattlePage> {
   final _arena = const BattleArena();
   final _rewardLedger = BattleRewardLedger();
+  final _historyRepository = BattleHistoryRepository();
+  List<SavedBattleRecord> _history = const [];
+  int _worldDay = 1;
+  bool _saving = false;
   BattleRewardQuote? _rewardQuote;
   BattleTactic _tactic = BattleTactic.flanking;
   int _stage = 1;
   int _attempt = 0;
   BattleResult? _result;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      final results = await Future.wait([
+        _historyRepository.load(),
+        CoreGameRepository().loadIntegratedWorldState(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _history = results[0] as List<SavedBattleRecord>;
+        _worldDay = (results[1] as IntegratedWorldState).society.day;
+      });
+    } catch (_) {
+      // A damaged history projection must not block the battle simulator.
+    }
+  }
 
   static const _army = BattleSide(
     name: '玩家演武队',
@@ -617,25 +755,48 @@ class _BattlePageState extends State<BattlePage> {
     ],
   );
 
-  void _startBattle() {
-    setState(() {
-      _attempt++;
-      _result = _arena.resolve(
-        seed: 20261205 + _attempt,
-        stage: _stage,
-        player: BattleSide(
-          name: _army.name,
-          units: _army.units,
-          tactic: _tactic,
-        ),
-      );
-      _rewardQuote = _result!.outcome == BattleOutcome.victory
-          ? _rewardLedger.recordVictory(
-              stage: _stage,
-              baseReward: _result!.reward,
-            )
-          : null;
-    });
+  Future<void> _startBattle() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final attempt = _attempt + 1;
+    final result = _arena.resolve(
+      seed: DateTime.now().microsecondsSinceEpoch ^ attempt,
+      stage: _stage,
+      player: BattleSide(
+        name: _army.name,
+        units: _army.units,
+        tactic: _tactic,
+      ),
+    );
+    final quote = result.outcome == BattleOutcome.victory
+        ? _rewardLedger.recordVictory(stage: _stage, baseReward: result.reward)
+        : null;
+    final record = SavedBattleRecord(
+      id: 'battle:$_worldDay:$attempt:${result.seed}',
+      day: _worldDay,
+      result: result,
+      playerTactic: _tactic,
+    );
+    if (mounted) {
+      setState(() {
+        _attempt = attempt;
+        _result = result;
+        _rewardQuote = quote;
+      });
+    }
+    try {
+      await _historyRepository.append(record);
+      final history = await _historyRepository.load();
+      if (mounted) setState(() => _history = history);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('战斗已完成，但战报未能写入本机存档：$error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   String _outcomeLabel(BattleOutcome outcome) {
@@ -698,9 +859,9 @@ class _BattlePageState extends State<BattlePage> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
-                      onPressed: _startBattle,
+                      onPressed: _saving ? null : _startBattle,
                       icon: const Icon(Icons.sports_martial_arts),
-                      label: const Text('开始智能推演'),
+                      label: Text(_saving ? '正在推演并保存战报…' : '开始智能推演'),
                     ),
                   ),
                 ],
@@ -730,9 +891,27 @@ class _BattlePageState extends State<BattlePage> {
                       const Text('本次奖励：0 演武点（失败或平局）'),
                     const Divider(),
                     const Text('战斗记录', style: TextStyle(fontWeight: FontWeight.bold)),
-                    ...result.log.map((entry) => Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 5),
-                          child: Text('第${entry.round}回合 · ${entry.description}'),
+                    ...result.log.map((entry) => Container(
+                          margin: const EdgeInsets.symmetric(vertical: 5),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF20232B),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFF393B42)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(children: [
+                                Text('第${entry.round}回合', style: const TextStyle(color: Color(0xFFE0C991), fontWeight: FontWeight.bold)),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text(entry.actor, style: const TextStyle(color: Colors.white70))),
+                                Text('伤害 ${entry.damage}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                              ]),
+                              const SizedBox(height: 5),
+                              Text(_localizedBattleDescription(entry.description), style: const TextStyle(height: 1.45)),
+                            ],
+                          ),
                         )),
                     const SizedBox(height: 8),
                     OutlinedButton(
@@ -745,13 +924,59 @@ class _BattlePageState extends State<BattlePage> {
             ),
           ],
           const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          const Text('历次战报', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          if (_history.isEmpty)
+            const Text('尚无战斗记录。每次推演完成后，结果与逐回合战报会写入本地存档。', style: TextStyle(color: Colors.white60))
+          else
+            ..._history.take(20).map((record) => Card(
+              child: ExpansionTile(
+                title: Text('第${record.day}日 · 第${record.result.stage}重 · ${_outcomeLabel(record.result.outcome)}'),
+                subtitle: Text('我方${_tacticName(record.playerTactic)} · 敌方${_tacticName(record.result.enemyTactic)} · ${record.result.rounds}回合'),
+                children: [
+                  ListTile(
+                    title: Text('我方余力 ${record.result.playerRemainingHealth} · 敌方余力 ${record.result.enemyRemainingHealth}'),
+                    subtitle: Text('演武点奖励 ${record.result.reward}'),
+                  ),
+                  ...record.result.log.map((entry) => ListTile(
+                    dense: true,
+                    title: Text('第${entry.round}回合 · ${entry.actor}'),
+                    subtitle: Text(_localizedBattleDescription(entry.description)),
+                    trailing: Text('-${entry.damage}'),
+                  )),
+                ],
+              ),
+            )),
+          const SizedBox(height: 8),
           const Text(
-            '奖励规则：同一层级重复胜利逐步递减；每第五次胜利获得一次全额豁免。当前记录仅在本页面会话内有效，正式存档持久化将在后续接入。',
-            style: TextStyle(color: Colors.white60),
+            '战报包含世界纪日、挑战层级、双方战术、回合伤害与结算结果，最多保留最近 100 场。',
+            style: TextStyle(color: Colors.white60, fontSize: 12),
           ),
         ],
       ),
     );
+  }
+
+  String _localizedBattleDescription(String source) {
+    var text = source;
+    const replacements = {
+      'assault': '强攻',
+      'defense': '固守',
+      'flanking': '侧翼迂回',
+      'ambush': '伏击',
+      'formation': '阵法推进',
+    };
+    for (final entry in replacements.entries) {
+      text = text.replaceAll(entry.key, entry.value);
+    }
+    if (text.contains('发动攻势') && !text.contains('我方采用')) {
+      text = '我方发动攻势，$text';
+    }
+    if (text.contains('组织反击') && !text.contains('敌方采用')) {
+      text = '敌方组织反击，$text';
+    }
+    return text;
   }
 
   String _tacticName(BattleTactic tactic) {
@@ -761,11 +986,11 @@ class _BattlePageState extends State<BattlePage> {
       case BattleTactic.defense:
         return '固守';
       case BattleTactic.flanking:
-        return '侧翼';
+        return '侧翼迂回';
       case BattleTactic.ambush:
         return '伏击';
       case BattleTactic.formation:
-        return '阵法';
+        return '阵法推进';
     }
   }
 }

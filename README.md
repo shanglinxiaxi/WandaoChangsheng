@@ -1,6 +1,6 @@
 # 万道长生
 
-一款以 Android 为优先平台、面向离线单机体验的文字类多世界养成 RPG。iOS 暂缓，待 Android 核心循环稳定后再评估。
+一款以 Android 为优先平台、面向离线单机体验的文字类多世界养成 RPG。客户端统一采用 Godot 4.7.2 .NET + C#。
 
 ## 游戏形态
 
@@ -21,9 +21,16 @@
 
 本篇是常驻大型篇章，属于可选扩展世界；本体基础成长、存档、教程和主线不会被拆入 DLC。详见 [DLC 世界设计与研究规范](docs/HISTORY_DLC_WORLD_DESIGN.md)。
 
-## 技术方向
+## 技术架构
 
-当前 Android 优先，Flutter + Dart；纯 Dart 领域层负责游戏规则，Flutter 负责竖屏交互，SQLite 提供本地持久化。iOS 暂缓。
+- **客户端：** Godot 4.7.2 stable（.NET edition），C#，Android ARM64 优先。
+- **领域层：** `src/Wandao.Domain`，纯 C# 权威世界状态、事务和每日结算，不依赖引擎。
+- **基础设施：** `src/Wandao.Infrastructure`，本地 JSON 存档、版本校验、世界会话服务和初始世界种子。
+- **表现层：** Godot 场景、地图、触控 UI、动画与资源加载。
+- **存档：** 本地离线优先，按游戏内七日建立检查点；保留哈希校验、追加链、原子写入和失败重试。
+- **渲染：** 目标为 2.5D 国风世界表现（等距/斜俯视地图、城池建筑、分层人物与经营 UI）。
+
+旧 Flutter 原型保留在 `apps/mobile/`，仅用于玩法与数据迁移参考，不再作为正式客户端，不参与正式构建或交付；Flutter CI 已停用。Unity 客户端代码已从 Godot 迁移分支移除。当前正式技术路线见 [架构说明](docs/ARCHITECTURE.md) 和 [Godot 引擎迁移方案](docs/GODOT_MIGRATION.md)。
 
 ## 开发原则
 
@@ -36,9 +43,9 @@
 
 ## 当前开发情况
 
-当前为 Android 开发原型，已具备人物/势力基础模型、部分 SQLite 持久化、秘境规则原型和新手指南。九州史海尚处于研究与系统设计阶段，未进入可玩实现。人物、势力、主线、世界模拟和 DLC 机制仍需持续完善。
+Godot 客户端已接入统一 `IntegratedWorldKernel`、跨地区旅行和七日检查点存档适配。河谷州/青岭州是当前可操作垂直切片；人物、家庭、地区、经济账本、市场、财政、修行与任务等规则继续由领域内核统一结算。完整《史海长河·万朝纪元》仍在研发中，订单簿与自动套利、人口生命周期、地块产权制度、任务自动改派/重试和完整 2.5D 场景仍需持续完善。
 
-GitHub Actions：分析、测试、Android debug APK 构建与 artifact 上传通过，不代表真实设备安装验收。请查看 [Actions](https://github.com/shanglinxiaxi/WandaoChangsheng/actions) 获取最新构建状态。
+GitHub Actions 负责 C# 领域测试、Godot 工程编译和 Android ARM64 debug APK 云构建。只有 CI 成功且 APK Artifact 上传、包名/签名/API/ABI 校验通过，才计为构建成功；Godot C# Android 导出仍需真机验收。
 
 ## 主要文档
 
@@ -47,4 +54,5 @@ GitHub Actions：分析、测试、Android debug APK 构建与 artifact 上传�
 - [本体与 DLC 策略](docs/BASE_GAME_AND_DLC_STRATEGY.md)
 - [核心人物与势力架构](docs/CORE_GAMEPLAY_ARCHITECTURE.md)
 - [核心玩法逻辑不变量](docs/CORE_GAMEPLAY_LOGIC_INVARIANTS.md)
+- [Godot 引擎迁移方案](docs/GODOT_MIGRATION.md)
 - [史海长河 DLC 世界设计](docs/HISTORY_DLC_WORLD_DESIGN.md)

@@ -79,4 +79,87 @@ class GameInventoryRepository {
       });
     });
   }
+  Future<Map<String, int>> openBundle({
+    required String itemId,
+    required String sourceId,
+  }) async {
+    final contents = GameItemCatalog.bundleContents[itemId];
+    if (contents == null || contents.isEmpty) {
+      throw StateError('该物品不是可开启的礼包');
+    }
+    if (sourceId.trim().isEmpty) throw ArgumentError('礼包开启编号不能为空');
+    await seedCatalog();
+    final db = await _database.database;
+    return db.transaction((txn) async {
+      final prior = await txn.query(
+        'inventory_ledger',
+        where: 'item_id = ? AND source_type = ? AND source_id = ?',
+        whereArgs: [itemId, 'bundle_open', sourceId],
+        limit: 1,
+      );
+      if (prior.isNotEmpty) return const <String, int>{};
+
+      final bundleRows = await txn.query(
+        'inventory',
+        columns: ['quantity'],
+        where: 'item_id = ?',
+        whereArgs: [itemId],
+        limit: 1,
+      );
+      final bundleCount = bundleRows.isEmpty ? 0 : bundleRows.single['quantity'] as int;
+      if (bundleCount < 1) throw StateError('礼包数量不足');
+
+      for (final reward in contents.entries) {
+        final itemRows = await txn.query(
+          'items',
+          where: 'id = ?',
+          whereArgs: [reward.key],
+          limit: 1,
+        );
+        if (itemRows.isEmpty) throw StateError('礼包奖励物品不存在：${reward.key}');
+        final currentRows = await txn.query(
+          'inventory',
+          columns: ['quantity'],
+          where: 'item_id = ?',
+          whereArgs: [reward.key],
+          limit: 1,
+        );
+        final current = currentRows.isEmpty ? 0 : currentRows.single['quantity'] as int;
+        final next = current + reward.value;
+        final stackLimit = itemRows.single['stack_limit'] as int;
+        if (next < 0 || next > 999999999 || next > stackLimit * 100000) {
+          throw StateError('礼包奖励超出物品堆叠上限：${reward.key}');
+        }
+        await txn.insert(
+          'inventory',
+          {'item_id': reward.key, 'quantity': next},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+        await txn.insert('inventory_ledger', {
+          'item_id': reward.key,
+          'delta': reward.value,
+          'source_type': 'bundle_reward',
+          'source_id': '$sourceId:${reward.key}',
+          'note': '开启${GameItemCatalog.get(itemId)?.name ?? itemId}获得',
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        });
+      }
+
+      await txn.insert(
+        'inventory',
+        {'item_id': itemId, 'quantity': bundleCount - 1},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      await txn.insert('inventory_ledger', {
+        'item_id': itemId,
+        'delta': -1,
+        'source_type': 'bundle_open',
+        'source_id': sourceId,
+        'note': '开启礼包',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      return Map.unmodifiable(contents);
+    });
+  }
+
 }

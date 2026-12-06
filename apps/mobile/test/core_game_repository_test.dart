@@ -213,14 +213,21 @@ void main() {
     expect((await repository.loadDungeons()).single.id, fused.id);
   });
 
+  test('reading an absent valley world returns defaults without persisting a placeholder', () async {
+    final state = await repository.loadValleyWorldState();
+    expect(state.day, 1);
+    final db = await database.database;
+    expect(await db.query('valley_world_state'), isEmpty);
+  });
+
   test('database schema upgrade preserves existing inventory and sign-in data', () async {
     final db = await database.database;
     final version = await db.getVersion();
-    expect(version, 5);
+    expect(version, 8);
     final tables = await db.rawQuery(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
     );
     final names = tables.map((row) => row['name']).toSet();
-    expect(names, containsAll(['items', 'inventory', 'sign_in_state', 'characters', 'factions', 'world_archives', 'valley_world_state', 'world_action_receipts', 'world_resource_ledger', 'world_events']));
+    expect(names, containsAll(['items', 'inventory', 'sign_in_state', 'characters', 'factions', 'world_archives', 'valley_world_state', 'world_action_receipts', 'world_resource_ledger', 'world_events', 'integrated_world_state', 'integrated_world_tick_receipts']));
   });
 }

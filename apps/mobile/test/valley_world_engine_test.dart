@@ -85,7 +85,7 @@ void main() {
     expect(relief.state.order, 69);
   });
 
-  test('production and tax cannot be repeated within one 30-day cycle', () {
+  test('production and tax cannot be repeated within one 90-day quarter', () {
     const engine = ValleyWorldEngine();
     final harvested = engine.apply(
       const ValleyWorldState(),
@@ -158,6 +158,19 @@ void main() {
     );
   });
 
+  test('neutral advance-day action progresses time at full energy without tutorial reward', () {
+    const state = ValleyWorldState(actorEnergy: 10, tutorialStep: 2);
+    final result = const ValleyWorldEngine().apply(
+      state,
+      actionId: 'neutral-day',
+      action: ValleyActionType.advanceDay,
+    );
+    expect(result.state.day, 2);
+    expect(result.state.actorEnergy, 10);
+    expect(result.state.tutorialStep, 2);
+    expect(result.deltas, isEmpty);
+  });
+
   test('failed action does not consume energy or advance time', () {
     const engine = ValleyWorldEngine();
     const initial = ValleyWorldState();
@@ -220,9 +233,9 @@ void main() {
     expect(await repository.loadValleyEvents(), isEmpty);
   });
 
-  test('schema v6 preserves legacy tables and adds actor attribution', () async {
+  test('schema v8 preserves legacy tables and adds integrated world transactions', () async {
     final db = await database.database;
-    expect(await db.getVersion(), 6);
+    expect(await db.getVersion(), 8);
     final rows = await db.rawQuery(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
     );
