@@ -15,6 +15,7 @@ public sealed class WorldSession
 {
     private readonly UnityWorldSaveStore _store;
     private readonly IntegratedWorldKernel _kernel;
+    private long _revisionBase;
 
     public IntegratedWorldKernel Kernel => _kernel;
     public IntegratedWorldState State => _kernel.ReadSnapshot().State;
@@ -24,9 +25,18 @@ public sealed class WorldSession
         var saveRoot = Path.Combine(OS.GetUserDataDir(), "Wandao", "WorldSaves");
         _store = new UnityWorldSaveStore(saveRoot);
 
-        var initialState = _store.HasAnyCheckpoints
-            ? _store.LoadLatest().State
-            : CreateInitialWorld();
+        IntegratedWorldState initialState;
+        if (_store.HasAnyCheckpoints)
+        {
+            var archive = _store.LoadLatest();
+            initialState = archive.State;
+            _revisionBase = archive.Checkpoint.WorldRevision;
+        }
+        else
+        {
+            initialState = CreateInitialWorld();
+            _revisionBase = 0;
+        }
 
         _kernel = new IntegratedWorldKernel(initialState);
     }
@@ -44,7 +54,15 @@ public sealed class WorldSession
         {
             // The world tick is already committed. A save failure is surfaced to the UI;
             // retrying a checkpoint must never replay the same world day.
-            _store.SaveIfDue(result.State, snapshot.Revision + 1);
+            try
+            {
+                _store.SaveIfDue(result.State, _revisionBase + snapshot.Revision + 1);
+                LastSaveError = null;
+            }
+            catch (Exception exception)
+            {
+                LastSaveError = exception.Message;
+            }
         }
 
         return result;
@@ -83,6 +101,25 @@ public sealed class WorldSession
             snapshot.Revision,
             new WorldDay(snapshot.State.Society.Day),
             travelId);
+    }
+
+    public string? LastSaveError { get; private set; }
+
+    public bool RetryCheckpoint()
+    {
+        var day = new WorldDay(State.Society.Day);
+        if (!WorldSaveSchedule.IsCheckpointDay(day)) return false;
+        try
+        {
+            _store.SaveIfDue(State, _revisionBase + _kernel.Revision);
+            LastSaveError = null;
+            return true;
+        }
+        catch (Exception exception)
+        {
+            LastSaveError = exception.Message;
+            return false;
+        }
     }
 
     public string SaveLocation => Path.Combine(OS.GetUserDataDir(), "Wandao", "WorldSaves");
