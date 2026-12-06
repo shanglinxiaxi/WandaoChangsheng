@@ -51,7 +51,9 @@ jobs:
           SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           test -x "${SDKMANAGER}"
           echo "SDKMANAGER=${SDKMANAGER}" >> "${GITHUB_ENV}"
+          set +o pipefail
           yes | "${SDKMANAGER}" --licenses >/dev/null
+          set -o pipefail
           "${SDKMANAGER}" --install "platform-tools" "platforms;android-35" "build-tools;35.0.1" "ndk;28.1.13356709"
 
       - name: Run domain tests
