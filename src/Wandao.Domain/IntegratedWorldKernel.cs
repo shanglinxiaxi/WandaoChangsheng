@@ -128,6 +128,49 @@ public sealed class IntegratedWorldKernel
     }
 
     /// <summary>
+    /// Changes background cultivation through the same atomic world transaction boundary.
+    /// The scene layer never writes cultivation profiles directly.
+    /// </summary>
+    public WorldKernelResult<IntegratedWorldState> SetAutoCultivation(
+        string transactionId,
+        long expectedRevision,
+        WorldDay day,
+        string personId,
+        bool enabled)
+    {
+        return _coordinator.CommitSnapshot(transactionId, expectedRevision, day, candidate =>
+        {
+            if (day.Value != candidate.Society.Day)
+                throw new InvalidOperationException("自动修炼设置只能在当前世界日提交");
+            if (candidate.Society.People.All(person =>
+                person.Id != personId || !person.Active))
+                throw new InvalidOperationException("只有当前存活人物可以设置自动修炼");
+            var profile = candidate.CultivationProfileItems.FirstOrDefault(item =>
+                item.PersonId == personId)
+                ?? throw new InvalidOperationException("修行档案不存在：" + personId);
+            if (profile.AutoCultivation == enabled)
+                throw new InvalidOperationException("自动修炼已经处于目标状态");
+
+            var updatedProfile = profile with { AutoCultivation = enabled };
+            var eventId = "cultivation:auto:" + transactionId;
+            var description = enabled
+                ? $"人物 {personId} 已开启自动修炼，日常仍受精力和每日修为上限约束"
+                : $"人物 {personId} 已暂停自动修炼";
+            var worldEvent = new WorldEvent(
+                eventId, day, enabled ? "auto_cultivation_enabled" : "auto_cultivation_disabled",
+                personId, description);
+            var next = candidate with
+            {
+                CultivationProfiles = candidate.CultivationProfileItems.Select(item =>
+                    item.PersonId == personId ? updatedProfile : item).ToArray(),
+                Events = candidate.EventItems.Append(new WorldEventRecord(
+                    eventId, day.Value, worldEvent.EventType, description, personId)).ToArray()
+            };
+            return (next, (IReadOnlyList<WorldEvent>)[worldEvent]);
+        });
+    }
+
+    /// <summary>
     /// Performs a deterministic, explicitly requested cultivation breakthrough.
     /// The profile, consumed energy/spirit stones and event commit atomically.
     /// </summary>

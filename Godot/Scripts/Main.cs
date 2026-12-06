@@ -11,7 +11,9 @@ public partial class Main : Control
     private Label _dayLabel = null!;
     private Label _personLabel = null!;
     private Label _regionLabel = null!;
+    private Label _cultivationLabel = null!;
     private Label _statusLabel = null!;
+    private Button _cultivationButton = null!;
     private bool _busy;
     private const string DemoTravelId = "travel-founder-river-ridge";
 
@@ -56,13 +58,16 @@ public partial class Main : Control
         _dayLabel = new Label();
         _personLabel = new Label();
         _regionLabel = new Label();
+        _cultivationLabel = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _statusLabel = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         root.AddChild(_dayLabel);
         root.AddChild(_personLabel);
         root.AddChild(_regionLabel);
+        root.AddChild(_cultivationLabel);
         root.AddChild(_statusLabel);
 
         AddButton(root, "推进一日 · 统一世界结算", AdvanceOneDay);
+        _cultivationButton = AddButton(root, "暂停自动修炼", ToggleAutoCultivation);
         AddButton(root, "前往青岭州", StartTravel);
         AddButton(root, "中断旅行", InterruptTravel);
         AddButton(root, "恢复旅行", ResumeTravel);
@@ -77,7 +82,7 @@ public partial class Main : Control
         RefreshWorldView("已从本地存档恢复，或创建了首次世界。");
     }
 
-    private static void AddButton(VBoxContainer root, string text, Action action)
+    private static Button AddButton(VBoxContainer root, string text, Action action)
     {
         var button = new Button
         {
@@ -87,6 +92,7 @@ public partial class Main : Control
         };
         button.Pressed += action;
         root.AddChild(button);
+        return button;
     }
 
     private async void AdvanceOneDay()
@@ -196,6 +202,69 @@ public partial class Main : Control
         }
     }
 
+    private async void ToggleAutoCultivation()
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var state = _session.ReadSnapshot().State;
+            var person = state.Society.People.First(item => item.Active);
+            var profile = state.CultivationProfileItems.First(item => item.PersonId == person.Id);
+            var result = await _session.SetAutoCultivationAsync(person.Id, !profile.AutoCultivation);
+            RefreshWorldView(result.Committed
+                ? (profile.AutoCultivation ? "已暂停自动修炼。" : "已开启自动修炼。")
+                : "自动修炼设置未提交：" + result.RejectionReason);
+        }
+        catch (Exception exception)
+        {
+            RefreshWorldView("自动修炼设置失败：" + exception.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string RealmName(CultivationRealm realm) => realm switch
+    {
+        CultivationRealm.Mortal => "凡人",
+        CultivationRealm.QiRefining => "炼气",
+        CultivationRealm.Foundation => "筑基",
+        CultivationRealm.GoldenCore => "金丹",
+        CultivationRealm.NascentSoul => "元婴",
+        CultivationRealm.SpiritTransformation => "化神",
+        CultivationRealm.VoidRefinement => "炼虚",
+        CultivationRealm.Integration => "合体",
+        CultivationRealm.Mahayana => "大乘",
+        CultivationRealm.Immortal => "仙人",
+        _ => "未知境界"
+    };
+
+    private async void ToggleAutoCultivation()
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var state = _session.ReadSnapshot().State;
+            var person = state.Society.People.First(item => item.Active);
+            var profile = state.CultivationProfileItems.First(item => item.PersonId == person.Id);
+            var result = await _session.SetAutoCultivationAsync(person.Id, !profile.AutoCultivation);
+            RefreshWorldView(result.Committed
+                ? (profile.AutoCultivation ? "已暂停自动修炼。" : "已开启自动修炼。")
+                : "自动修炼设置未提交：" + result.RejectionReason);
+        }
+        catch (Exception exception)
+        {
+            RefreshWorldView("自动修炼设置失败：" + exception.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
     private void RefreshWorldView(string message)
     {
         var snapshot = _session.ReadSnapshot();
@@ -208,6 +277,15 @@ public partial class Main : Control
         _regionLabel.Text = region is null
             ? "地区：未找到人物所在地区"
             : $"地区：{region.Name} · 家庭人口：{household.Population} · 家庭粮食：{household.Grain}";
+        var cultivation = state.CultivationProfileItems.FirstOrDefault(item => item.PersonId == person.Id);
+        _cultivationLabel.Text = cultivation is null
+            ? "修行：暂无修行档案"
+            : $"修行：{RealmName(cultivation.Realm)} · 阶段 {cultivation.RealmStage + 1} · 修为 {cultivation.RealmProgress}" +
+              $"\n根骨 {cultivation.Constitution} · 悟性 {cultivation.Comprehension} · 精力 {cultivation.Energy}/100" +
+              $" · 灵石 {cultivation.SpiritStones}\n功法：{cultivation.Technique?.Name ?? "未装备"}" +
+              $" · 自动修炼：{(cultivation.AutoCultivation ? "开启" : "暂停")}";
+        if (cultivation is not null)
+            _cultivationButton.Text = cultivation.AutoCultivation ? "暂停自动修炼" : "开启自动修炼";
         _statusLabel.Text = _session.LastSaveError is null
             ? message
             : message + "\n存档错误：" + _session.LastSaveError;
