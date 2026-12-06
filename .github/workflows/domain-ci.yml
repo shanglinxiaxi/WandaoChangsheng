@@ -1,0 +1,50 @@
+name: World Domain CI
+
+on:
+  push:
+    branches: [main, feature/unity-world-save-travel, feature/godot-android-migration]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'Godot/**'
+      - '.github/workflows/domain-ci.yml'
+  pull_request:
+    branches: [main, feature/unity-world-save-travel]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'Godot/**'
+      - '.github/workflows/domain-ci.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: world-domain-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  domain-tests:
+    name: Canonical C# domain tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore
+        run: dotnet restore tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj
+      - name: Build
+        run: dotnet build tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj --no-restore --configuration Release
+      - name: Engine-neutral domain compatibility build
+        run: dotnet build src/Wandao.Domain/Wandao.Domain.csproj --no-restore --configuration Release -f netstandard2.1
+      - name: Publish engine-neutral domain assembly
+        uses: actions/upload-artifact@v4
+        with:
+          name: Wandao.Domain-netstandard2.1
+          path: src/Wandao.Domain/bin/Release/netstandard2.1/Wandao.Domain.dll
+          if-no-files-found: error
+          retention-days: 30
+      - name: Test
+        run: dotnet test tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj --no-build --configuration Release --logger "trx;LogFileName=domain-tests.trx"
