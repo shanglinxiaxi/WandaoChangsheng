@@ -187,7 +187,7 @@ public partial class Main : Control
         _cultivationToggle.Text=cultivation?.AutoCultivation==true?"暂停自动修炼":"开启自动修炼";
         _cultivationToggle.Disabled=_busy || cultivation is null;
         var required=cultivation is null?int.MaxValue:100+(int)cultivation.Realm*150+cultivation.RealmStage*100;
-        _breakthrough.Disabled=_busy || cultivation is null || cultivation.RealmProgress<required || cultivation.Energy<40 || cultivation.SpiritStones<3;
+        _breakthrough.Disabled=_busy || cultivation is null || cultivation.RealmProgress<required || cultivation.Energy<40 || cultivation.SpiritStones<3 || s.EventItems.Any(e=>e.Id==$"cultivation:breakthrough:{p.Id}:{s.Society.Day}");
         var trip=s.WorldTravelItems.FirstOrDefault(x=>x.Id=="travel-founder-river-ridge");
         _travel.Disabled=_busy || trip is not null && trip.Status is WorldTravelStatus.Traveling or WorldTravelStatus.Interrupted;
         _interrupt.Disabled=_busy || trip?.Status!=WorldTravelStatus.Traveling;
