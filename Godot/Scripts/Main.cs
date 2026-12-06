@@ -9,7 +9,7 @@ public partial class Main : Control
 {
     private WorldSession _session = null!;
     private Label _day = null!, _region = null!, _person = null!, _cultivation = null!, _notice = null!;
-    private Button _advance = null!, _travel = null!, _interrupt = null!, _resume = null!, _retry = null!, _cultivationToggle = null!;
+    private Button _advance = null!, _travel = null!, _interrupt = null!, _resume = null!, _retry = null!, _cultivationToggle = null!, _breakthrough = null!;
     private bool _busy;
 
     public override async void _Ready()
@@ -50,6 +50,7 @@ public partial class Main : Control
         actions.AddThemeConstantOverride("h_separation",10); actions.AddThemeConstantOverride("v_separation",10); page.AddChild(actions);
         _advance = Action(actions,"闭关一日",AdvanceDay);
         _cultivationToggle = Action(actions,"暂停自动修炼",ToggleCultivation);
+        _breakthrough = Action(actions,"尝试突破",AttemptBreakthrough);
         _travel = Action(actions,"前往青岭州",StartTravel);
         _interrupt = Action(actions,"中断远行",InterruptTravel);
         _resume = Action(actions,"继续远行",ResumeTravel);
@@ -140,6 +141,21 @@ public partial class Main : Control
         } catch(Exception ex){Refresh("修炼设置失败："+ex.Message);} finally{Busy(false);}
     }
 
+    private async void AttemptBreakthrough()
+    {
+        if(_busy)return; Busy(true);
+        try {
+            var state=_session.ReadSnapshot().State;
+            var person=state.Society.People.First(x=>x.Active);
+            var result=await _session.AttemptBreakthroughAsync(person.Id,Random.Shared.Next(100));
+            Refresh(result.Committed
+                ? result.State.CultivationProfileItems.First(x=>x.PersonId==person.Id).Realm!=state.CultivationProfileItems.First(x=>x.PersonId==person.Id).Realm ||
+                  result.State.CultivationProfileItems.First(x=>x.PersonId==person.Id).RealmStage!=state.CultivationProfileItems.First(x=>x.PersonId==person.Id).RealmStage
+                    ? "突破成功，境界已提升。" : "突破未成，已按规则扣除精力与灵石并损失部分修为。"
+                : "暂不能突破："+result.RejectionReason);
+        } catch(Exception ex){Refresh("突破失败："+ex.Message);} finally{Busy(false);}
+    }
+
     private async void RetrySave()
     {
         if(_busy)return; Busy(true);
@@ -151,7 +167,7 @@ public partial class Main : Control
     {
         _busy=value;
         if(_advance is null)return;
-        _advance.Disabled=value; _travel.Disabled=value; _interrupt.Disabled=value; _resume.Disabled=value; _retry.Disabled=value; _cultivationToggle.Disabled=value;
+        _advance.Disabled=value; _travel.Disabled=value; _interrupt.Disabled=value; _resume.Disabled=value; _retry.Disabled=value; _cultivationToggle.Disabled=value; _breakthrough.Disabled=value;
         if(!value)Refresh(_notice.Text);
     }
 
@@ -170,6 +186,8 @@ public partial class Main : Control
         var cultivation=s.CultivationProfileItems.FirstOrDefault(x=>x.PersonId==p.Id);
         _cultivationToggle.Text=cultivation?.AutoCultivation==true?"暂停自动修炼":"开启自动修炼";
         _cultivationToggle.Disabled=_busy || cultivation is null;
+        var required=cultivation is null?int.MaxValue:100+(int)cultivation.Realm*150+cultivation.RealmStage*100;
+        _breakthrough.Disabled=_busy || cultivation is null || cultivation.RealmProgress<required || cultivation.Energy<40 || cultivation.SpiritStones<3;
         var trip=s.WorldTravelItems.FirstOrDefault(x=>x.Id=="travel-founder-river-ridge");
         _travel.Disabled=_busy || trip is not null && trip.Status is WorldTravelStatus.Traveling or WorldTravelStatus.Interrupted;
         _interrupt.Disabled=_busy || trip?.Status!=WorldTravelStatus.Traveling;
