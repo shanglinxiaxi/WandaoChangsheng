@@ -99,10 +99,10 @@ jobs:
         run: |
           set -euo pipefail
           cd Godot
-          dotnet new sln --name WandaoChangsheng --format sln --force
-          dotnet sln WandaoChangsheng.sln add WandaoChangsheng.Godot.csproj
-          test -s WandaoChangsheng.sln
-          dotnet sln WandaoChangsheng.sln list
+          dotnet new sln --name "万道长生" --format sln --force
+          dotnet sln "万道长生.sln" add WandaoChangsheng.Godot.csproj
+          test -s "万道长生.sln"
+          dotnet sln "万道长生.sln" list
 
       - name: Restore and compile Godot project
         run: |
@@ -137,7 +137,9 @@ jobs:
           BADGING="$("${ANDROID_HOME}/build-tools/35.0.1/aapt" dump badging "${APK}")"
           echo "${BADGING}" | grep -F "package: name='com.wandao.changsheng'"
           "${ANDROID_HOME}/build-tools/35.0.1/aapt" dump xmltree "${APK}" AndroidManifest.xml > "${RUNNER_TEMP}/manifest-tree.txt"
-          grep -Eq "minSdkVersion.*(0x1a|26)" "${RUNNER_TEMP}/manifest-tree.txt"
+          grep -q "minSdkVersion" "${RUNNER_TEMP}/manifest-tree.txt"
+          grep -A2 "minSdkVersion" "${RUNNER_TEMP}/manifest-tree.txt"
+          grep -Eq "minSdkVersion.*(0x1a|26)|minSdkVersion.*(type 0x10).*0x1a" "${RUNNER_TEMP}/manifest-tree.txt"
           "${ANDROID_HOME}/build-tools/35.0.1/apksigner" verify --verbose "${APK}"
           unzip -Z1 "${APK}" > "${RUNNER_TEMP}/apk-files.txt"
           grep -Eq '^lib/arm64-v8a/[^/]+\.so$' "${RUNNER_TEMP}/apk-files.txt"
