@@ -22,7 +22,7 @@
 
 GitHub Actions 工作流：**Godot Android APK**。
 
-采用 Godot 4.7.2 对应的官方预编译 Android 导出模板，不启用自定义 Gradle 工程。工具链固定检查 Java 17、Android Platform/Build Tools 35、NDK 28.1.13356709。APK 必须验证包名、签名、最低 API 26 和 ARM64 ABI 后才上传 Artifact。
+使用 Godot 4.7.2 对应的官方 `android_source.zip` 安装 Gradle 模板。由于预编译 APK 模板不能通过普通 preset 字段可靠地提高 minSdk，正式导出启用 Gradle，并显式设置 `gradle_build/min_sdk=26`。工具链检查 Java 17、Android Platform 35/36、Build Tools 36.0.0、NDK 28.1.13356709。APK 必须从 Manifest 实测包名、minSdk 26、签名和 ARM64 ABI 后才上传 Artifact。
 
 ## 当前验证边界
 
