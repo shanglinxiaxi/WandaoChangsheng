@@ -3,17 +3,17 @@ using System.IO;
 using System.Linq;
 using Godot;
 using Wandao.Domain;
-using Wandao.UnityRuntime.Persistence;
+using Wandao.Infrastructure;
 
 namespace Wandao.GodotClient;
 
 /// <summary>
-/// Godot composition root for the one authoritative IntegratedWorldKernel.
-/// Domain state is never copied into scene-owned mutable models.
+/// Godot composition root for the authoritative, engine-independent world kernel.
+/// Local persistence is provided by the platform-neutral infrastructure layer.
 /// </summary>
 public sealed class WorldSession
 {
-    private readonly UnityWorldSaveStore _store;
+    private readonly JsonWorldSaveStore _store;
     private readonly IntegratedWorldKernel _kernel;
     private long _revisionBase;
 
@@ -23,12 +23,14 @@ public sealed class WorldSession
     public WorldSession()
     {
         var saveRoot = Path.Combine(OS.GetUserDataDir(), "Wandao", "WorldSaves");
-        _store = new UnityWorldSaveStore(saveRoot);
+        _store = new JsonWorldSaveStore(saveRoot);
 
         IntegratedWorldState initialState;
-        if (_store.HasAnyCheckpoints)
+        var hasCheckpoints = Directory.Exists(saveRoot) &&
+            Directory.GetFiles(saveRoot, "checkpoint-*.json").Length > 0;
+        if (hasCheckpoints)
         {
-            var archive = _store.LoadLatest();
+            var archive = _store.LoadLatestAsync().GetAwaiter().GetResult();
             initialState = archive.State;
             _revisionBase = archive.Checkpoint.WorldRevision;
         }
@@ -52,11 +54,12 @@ public sealed class WorldSession
 
         if (result.Committed && WorldSaveSchedule.IsCheckpointDay(nextDay))
         {
-            // The world tick is already committed. A save failure is surfaced to the UI;
-            // retrying a checkpoint must never replay the same world day.
+            // The tick is committed before persistence. A failed checkpoint is retried
+            // independently and must never replay an already committed world day.
             try
             {
-                _store.SaveIfDue(result.State, _revisionBase + snapshot.Revision + 1);
+                _store.SaveIfDueAsync(result.State, _revisionBase + snapshot.Revision + 1)
+                    .GetAwaiter().GetResult();
                 LastSaveError = null;
             }
             catch (Exception exception)
@@ -111,9 +114,10 @@ public sealed class WorldSession
         if (!WorldSaveSchedule.IsCheckpointDay(day)) return false;
         try
         {
-            _store.SaveIfDue(State, _revisionBase + _kernel.Revision);
+            var checkpoint = _store.SaveIfDueAsync(State, _revisionBase + _kernel.Revision)
+                .GetAwaiter().GetResult();
             LastSaveError = null;
-            return true;
+            return checkpoint is not null;
         }
         catch (Exception exception)
         {
