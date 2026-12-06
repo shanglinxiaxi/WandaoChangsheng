@@ -191,7 +191,9 @@ public partial class Main : Control
         var c=s.CultivationProfileItems.FirstOrDefault(x=>x.PersonId==p.Id);
         var trip=s.WorldTravelItems.LastOrDefault(x=>x.ActorIds.Contains(p.Id)&&x.Status is WorldTravelStatus.Traveling or WorldTravelStatus.Interrupted);
         _day.Text=$"第 {s.Society.Day} 日  ·  世界修订 {snap.Revision}\n七日检查点自动保存";
-        _region.Text=region is null?"地区资料缺失":$"{region.Name}  ·  粮仓 {region.Warehouse}/{region.Capacity}  ·  市价 {region.Price}\n财政 {region.Treasury}  ·  治安 {region.Order}  ·  家庭人口 {home?.Population??0}\n旅程状态：{(trip is null ? "无" : trip.Status==WorldTravelStatus.Traveling ? "途中" : "已暂停")} {(trip is null ? "" : trip.OriginRegionId+" → "+trip.DestinationRegionId+" · 剩余 "+trip.RemainingLegDays+" 日)}";
+        var tripStatus = trip is null ? "无" : trip.Status == WorldTravelStatus.Traveling ? "途中" : "已暂停";
+        var tripRoute = trip is null ? "" : $"{trip.OriginRegionId} → {trip.DestinationRegionId} · 剩余 {trip.RemainingLegDays} 日";
+        _region.Text=region is null?"地区资料缺失":$"{region.Name}  ·  粮仓 {region.Warehouse}/{region.Capacity}  ·  市价 {region.Price}\n财政 {region.Treasury}  ·  治安 {region.Order}  ·  家庭人口 {home?.Population??0}\n旅程状态：{tripStatus} {tripRoute}";
         _person.Text=$"{p.Name}  ·  等级 {p.Level}  ·  经验 {p.Experience}  ·  精力 {p.Energy}/100\n家庭 {home?.Id??"无"}  ·  身份 {p.Role}";
         _cultivation.Text=c is null?"尚未建立修行档案":$"境界 {c.Realm} · 阶段 {c.RealmStage} · 修为 {c.RealmProgress}\n根骨 {c.Constitution} · 悟性 {c.Comprehension} · 灵石 {c.SpiritStones}\n功法 {c.Technique?.Name??"尚未习得"} · 自动修行 {(c.AutoCultivation?"开启":"关闭")}";
         var cultivation=s.CultivationProfileItems.FirstOrDefault(x=>x.PersonId==p.Id);
