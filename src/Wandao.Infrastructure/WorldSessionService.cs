@@ -3,8 +3,8 @@ using Wandao.Domain;
 namespace Wandao.Infrastructure;
 
 /// <summary>
-/// Application boundary between a Unity client and the authoritative C# world kernel.
-/// Unity scenes and views must consume this service rather than own persistent world state.
+/// Application boundary between a game client and the authoritative C# world kernel.
+/// Godot scenes and views must consume this service rather than own persistent world state.
 /// </summary>
 public sealed class WorldSessionService
 {
