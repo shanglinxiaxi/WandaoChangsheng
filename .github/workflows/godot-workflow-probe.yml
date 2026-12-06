@@ -1,0 +1,13 @@
+name: Godot Workflow Parse Probe
+
+"on":
+  push:
+    branches:
+      - feature/godot-android-migration
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prove runner starts
+        run: echo "GitHub Actions workflow parsed and runner started."
