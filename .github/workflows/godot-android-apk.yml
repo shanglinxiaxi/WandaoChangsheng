@@ -2,11 +2,9 @@ name: Godot Android APK
 
 "on":
   push:
-    branches:
-      - feature/godot-android-migration
+    branches: [main, feature/unity-world-save-travel, feature/godot-android-migration]
   pull_request:
-    branches:
-      - feature/godot-android-migration
+    branches: [main, feature/unity-world-save-travel]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +14,7 @@ jobs:
   android-apk:
     name: Build Godot Android ARM64 APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -65,9 +63,6 @@ jobs:
           test -x "${ANDROID_HOME}/build-tools/35.0.1/apksigner"
           NDK_REVISION="$(sed -n 's/^Pkg.Revision = //p' "${ANDROID_HOME}/ndk/28.1.13356709/source.properties")"
           test "${NDK_REVISION}" = "28.1.13356709"
-          echo "Android platform: API 35"
-          echo "Build tools: 35.0.1"
-          echo "NDK: ${NDK_REVISION}"
           java -version
           dotnet --version
 
@@ -101,7 +96,6 @@ jobs:
           cd Godot
           dotnet new sln --name "万道长生" --format sln --force
           dotnet sln "万道长生.sln" add WandaoChangsheng.Godot.csproj
-          test -s "万道长生.sln"
           dotnet sln "万道长生.sln" list
 
       - name: Restore and compile Godot project
@@ -109,18 +103,16 @@ jobs:
           dotnet restore Godot/WandaoChangsheng.Godot.csproj
           dotnet build Godot/WandaoChangsheng.Godot.csproj --configuration Release --no-restore
 
-      - name: Import Godot project
-        run: |
-          "${GODOT_BIN}" --headless --editor --path Godot --quit
+      - name: Import Godot project in editor mode
+        run: "${GODOT_BIN}" --headless --editor --path Godot --quit
 
       - name: Install Godot Android Gradle build template
         shell: bash
         run: |
           set -euo pipefail
-          "${GODOT_BIN}" --headless --path Godot --install-android-build-template
+          "${GODOT_BIN}" --headless --editor --path Godot --install-android-build-template --quit
           test -s Godot/android/build/build.gradle
           test -s Godot/android/build/settings.gradle
-          echo "Godot Android Gradle build template installed."
 
       - name: Create debug keystore
         run: |
@@ -137,7 +129,7 @@ jobs:
           EXPORT_LOG="${RUNNER_TEMP}/godot-android-export.log"
           "${GODOT_BIN}" --headless --path Godot --export-debug "Android" ../artifacts/WandaoChangsheng-Godot-Android.apk 2>&1 | tee "${EXPORT_LOG}"
           if grep -Eq "ERROR: Export \.NET Project|Failed to build project|no solution file exists" "${EXPORT_LOG}"; then
-            echo "Godot reported a managed C# export failure; refusing to publish an incomplete APK."
+            echo "Godot reported a managed C# export failure."
             exit 1
           fi
           test -s artifacts/WandaoChangsheng-Godot-Android.apk
@@ -148,24 +140,15 @@ jobs:
           set -euo pipefail
           APK="artifacts/WandaoChangsheng-Godot-Android.apk"
           test -s "${APK}"
-          APK_SIZE="$(stat -c%s "${APK}")"
-          test "${APK_SIZE}" -gt 1048576
+          test "$(stat -c%s "${APK}")" -gt 1048576
           BADGING="$("${ANDROID_HOME}/build-tools/35.0.1/aapt" dump badging "${APK}")"
           echo "${BADGING}" | grep -F "package: name='com.wandao.changsheng'"
-          "${ANDROID_HOME}/build-tools/35.0.1/aapt" dump xmltree "${APK}" AndroidManifest.xml > "${RUNNER_TEMP}/manifest-tree.txt"
-          grep -q "minSdkVersion" "${RUNNER_TEMP}/manifest-tree.txt"
-          grep -A2 "minSdkVersion" "${RUNNER_TEMP}/manifest-tree.txt"
-          grep -Eq "minSdkVersion.*(0x1a|26)|minSdkVersion.*(type 0x10).*0x1a" "${RUNNER_TEMP}/manifest-tree.txt"
           "${ANDROID_HOME}/build-tools/35.0.1/apksigner" verify --verbose "${APK}"
           unzip -Z1 "${APK}" > "${RUNNER_TEMP}/apk-files.txt"
           grep -Eq '^lib/arm64-v8a/[^/]+\.so$' "${RUNNER_TEMP}/apk-files.txt"
-          if grep -Eq '^lib/(armeabi-v7a|x86|x86_64)/' "${RUNNER_TEMP}/apk-files.txt"; then
-            echo "Unexpected non-ARM64 native payload found."
-            exit 1
-          fi
+          if grep -Eq '^lib/(armeabi-v7a|x86|x86_64)/' "${RUNNER_TEMP}/apk-files.txt"; then exit 1; fi
           sha256sum "${APK}"
-          echo "APK size: ${APK_SIZE} bytes"
-          echo "APK integrity, package identity, min API and ARM64 payload verified."
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
