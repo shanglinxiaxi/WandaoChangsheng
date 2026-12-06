@@ -189,6 +189,7 @@ public partial class Main : Control
         var home=s.Society.Households.FirstOrDefault(x=>x.Id==p.HouseholdId);
         var region=s.Society.Regions.FirstOrDefault(x=>x.Id==p.RegionId);
         var c=s.CultivationProfileItems.FirstOrDefault(x=>x.PersonId==p.Id);
+        var trip=s.WorldTravelItems.LastOrDefault(x=>x.ActorIds.Contains(p.Id)&&x.Status is WorldTravelStatus.Traveling or WorldTravelStatus.Interrupted);
         _day.Text=$"第 {s.Society.Day} 日  ·  世界修订 {snap.Revision}\n七日检查点自动保存";
         _region.Text=region is null?"地区资料缺失":$"{region.Name}  ·  粮仓 {region.Warehouse}/{region.Capacity}  ·  市价 {region.Price}\n财政 {region.Treasury}  ·  治安 {region.Order}  ·  家庭人口 {home?.Population??0}\n旅程状态：{(trip is null ? "无" : trip.Status==WorldTravelStatus.Traveling ? "途中" : "已暂停")} {(trip is null ? "" : trip.OriginRegionId+" → "+trip.DestinationRegionId+" · 剩余 "+trip.RemainingLegDays+" 日)}";
         _person.Text=$"{p.Name}  ·  等级 {p.Level}  ·  经验 {p.Experience}  ·  精力 {p.Energy}/100\n家庭 {home?.Id??"无"}  ·  身份 {p.Role}";
@@ -198,7 +199,6 @@ public partial class Main : Control
         _cultivationToggle.Disabled=_busy || cultivation is null;
         var required=cultivation is null?int.MaxValue:100+(int)cultivation.Realm*150+cultivation.RealmStage*100;
         _breakthrough.Disabled=_busy || cultivation is null || cultivation.RealmProgress<required || cultivation.Energy<40 || cultivation.SpiritStones<3 || s.EventItems.Any(e=>e.Id==$"cultivation:breakthrough:{p.Id}:{s.Society.Day}");
-        var trip=s.WorldTravelItems.LastOrDefault(x=>x.ActorIds.Contains(p.Id)&&x.Status is WorldTravelStatus.Traveling or WorldTravelStatus.Interrupted);
         _travel.Text=p.RegionId=="river"?"前往青岭州":"返回河谷州";
         _travel.Disabled=_busy || trip is not null || p.RegionId is not ("river" or "ridge");
         _interrupt.Disabled=_busy || trip?.Status!=WorldTravelStatus.Traveling;
