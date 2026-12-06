@@ -120,6 +120,26 @@ jobs:
         run: |
           "${GODOT_BIN}" --headless --editor --path Godot --quit
 
+      - name: Verify Android C# publish payload independently
+        shell: bash
+        run: |
+          set -euo pipefail
+          PUBLISH_DIR="${RUNNER_TEMP}/godot-publish-android-arm64"
+          rm -rf "${PUBLISH_DIR}"
+          dotnet publish Godot/WandaoChangsheng.Godot.csproj \
+            --configuration ExportDebug \
+            --runtime android-arm64 \
+            --self-contained true \
+            -p:GodotTargetPlatform=android \
+            --output "${PUBLISH_DIR}" \
+            --verbosity normal
+          test -s "${PUBLISH_DIR}/WandaoChangsheng.Godot.dll"
+          test -s "${PUBLISH_DIR}/WandaoChangsheng.Godot.deps.json"
+          test -s "${PUBLISH_DIR}/WandaoChangsheng.Godot.runtimeconfig.json"
+          test -s "${PUBLISH_DIR}/Wandao.Domain.dll"
+          test -s "${PUBLISH_DIR}/Wandao.Infrastructure.dll"
+          echo "Android ARM64 managed publish payload verified."
+
       - name: Create debug keystore
         shell: bash
         run: |
@@ -136,7 +156,7 @@ jobs:
           mkdir -p artifacts
           APK="artifacts/WandaoChangsheng-Godot-Android.apk"
           EXPORT_LOG="${RUNNER_TEMP}/godot-android-export.log"
-          "${GODOT_BIN}" --headless --path Godot --export-debug "Android" "../${APK}" 2>&1 | tee "${EXPORT_LOG}"
+          "${GODOT_BIN}" --verbose --headless --path Godot --export-debug "Android" "../${APK}" 2>&1 | tee "${EXPORT_LOG}"
           if grep -Eq "ERROR: Export \.NET Project|Failed to build project|no solution file exists" "${EXPORT_LOG}"; then
             echo "Godot reported a managed C# export failure."
             exit 1
@@ -163,6 +183,15 @@ jobs:
           fi
           sha256sum "${APK}"
           echo "APK package, signature, minimum API 26 and ARM64 payload verified."
+
+      - name: Upload Godot managed build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Wandao-Godot-managed-build-logs
+          path: Godot/.godot/mono/logs/**
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
