@@ -99,9 +99,10 @@ jobs:
         run: |
           set -euo pipefail
           cd Godot
-          dotnet new sln --name "万道长生" --force
-          dotnet sln "万道长生.sln" add WandaoChangsheng.Godot.csproj
-          test -s "万道长生.sln"
+          dotnet new sln --name WandaoChangsheng --format sln --force
+          dotnet sln WandaoChangsheng.sln add WandaoChangsheng.Godot.csproj
+          test -s WandaoChangsheng.sln
+          dotnet sln WandaoChangsheng.sln list
 
       - name: Restore and compile Godot project
         run: |
