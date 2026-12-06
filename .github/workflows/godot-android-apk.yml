@@ -2,7 +2,7 @@ name: Godot Android APK
 
 "on":
   push:
-    branches: [main, feature/godot-android-migration]
+    branches: [main, feature/unity-world-save-travel, feature/godot-android-migration]
     paths:
       - 'Godot/**'
       - 'src/**'
@@ -40,7 +40,7 @@ jobs:
           set -euo pipefail
           test -f Godot/project.godot
           test -f Godot/WandaoChangsheng.Godot.csproj
-grep -F 'project/assembly_name="WandaoChangsheng.Godot"' Godot/project.godot
+          grep -F 'project/assembly_name="WandaoChangsheng.Godot"' Godot/project.godot
           test -f Godot/export_presets.cfg
 
       - name: Setup .NET SDKs
