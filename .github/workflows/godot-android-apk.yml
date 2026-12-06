@@ -113,7 +113,7 @@ jobs:
       - name: Export APK
         run: |
           mkdir -p artifacts
-          "${GODOT_BIN}" --headless --path Godot --export-debug "Android" artifacts/WandaoChangsheng-Godot-Android.apk
+          "${GODOT_BIN}" --headless --path Godot --export-debug "Android" ../artifacts/WandaoChangsheng-Godot-Android.apk
           test -s artifacts/WandaoChangsheng-Godot-Android.apk
 
       - name: Verify APK package, signature and ARM64 payload
