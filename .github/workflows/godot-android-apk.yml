@@ -79,7 +79,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="4.7.2"
-          mkdir -p "${RUNNER_TEMP}/godot" "${HOME}/.local/share/godot/export_templates/${VERSION}.stable"
+          mkdir -p "${RUNNER_TEMP}/godot" "${HOME}/.local/share/godot/export_templates/${VERSION}.stable.mono"
           curl -L --fail --retry 3 "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_mono_linux_x86_64.zip" -o "${RUNNER_TEMP}/godot/godot.zip"
           unzip -q "${RUNNER_TEMP}/godot/godot.zip" -d "${RUNNER_TEMP}/godot/editor"
           GODOT_BIN="$(find "${RUNNER_TEMP}/godot/editor" -type f -name 'Godot_v*' | head -n 1)"
@@ -90,9 +90,9 @@ jobs:
           unzip -q "${RUNNER_TEMP}/godot/templates.tpz" -d "${RUNNER_TEMP}/godot/templates-unpacked"
           TEMPLATE_DIR="${RUNNER_TEMP}/godot/templates-unpacked/templates"
           test -d "${TEMPLATE_DIR}"
-          cp -a "${TEMPLATE_DIR}/." "${HOME}/.local/share/godot/export_templates/${VERSION}.stable/"
-          test -s "${HOME}/.local/share/godot/export_templates/${VERSION}.stable/android_debug.apk"
-          test -s "${HOME}/.local/share/godot/export_templates/${VERSION}.stable/android_release.apk"
+          cp -a "${TEMPLATE_DIR}/." "${HOME}/.local/share/godot/export_templates/${VERSION}.stable.mono/"
+          test -s "${HOME}/.local/share/godot/export_templates/${VERSION}.stable.mono/android_debug.apk"
+          test -s "${HOME}/.local/share/godot/export_templates/${VERSION}.stable.mono/android_release.apk"
 
       - name: Restore and compile Godot project
         run: |
