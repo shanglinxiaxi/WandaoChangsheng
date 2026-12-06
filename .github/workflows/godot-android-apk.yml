@@ -2,33 +2,30 @@ name: Godot Android APK
 
 on:
   push:
-    branches: [feature/godot-android-migration]
-    paths:
-      - 'Godot/**'
-      - 'src/**'
-      - 'tests/**'
-      - '.github/workflows/godot-android-apk.yml'
+    branches:
+      - feature/godot-android-migration
   pull_request:
-    paths:
-      - 'Godot/**'
-      - 'src/**'
-      - 'tests/**'
-      - '.github/workflows/godot-android-apk.yml'
+    branches:
+      - feature/godot-android-migration
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: godot-android-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  android:
-    name: Godot C# Android ARM64
+  android-apk:
+    name: Build Godot Android ARM64 APK
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Confirm workflow scheduler and source tree
+        run: |
+          echo "Workflow reached runner."
+          test -f Godot/project.godot
+          test -f Godot/WandaoChangsheng.Godot.csproj
 
       - name: Setup .NET SDKs
         uses: actions/setup-dotnet@v4
@@ -47,37 +44,32 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
-        run: |
-          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.1" "cmdline-tools;latest" "ndk;28.1.13356709"
+        run: sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.1" "cmdline-tools;latest" "ndk;28.1.13356709"
 
-      - name: Run canonical domain tests
-        run: |
-          dotnet restore tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj
-          dotnet test tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj --configuration Release --logger "trx;LogFileName=domain-tests.trx"
+      - name: Run domain tests
+        run: dotnet test tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj --configuration Release
 
       - name: Install Godot 4.7.2 .NET editor and export templates
         shell: bash
         run: |
           set -euo pipefail
-          GODOT_VERSION="4.7.2"
-          mkdir -p "${RUNNER_TEMP}/godot" "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
-          curl -L --fail --retry 3 "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64.zip" -o "${RUNNER_TEMP}/godot/godot.zip"
+          VERSION="4.7.2"
+          mkdir -p "${RUNNER_TEMP}/godot" "${HOME}/.local/share/godot/export_templates/${VERSION}.stable"
+          curl -L --fail --retry 3 "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_mono_linux_x86_64.zip" -o "${RUNNER_TEMP}/godot/godot.zip"
           unzip -q "${RUNNER_TEMP}/godot/godot.zip" -d "${RUNNER_TEMP}/godot/editor"
           GODOT_BIN="$(find "${RUNNER_TEMP}/godot/editor" -type f -name 'Godot_v*' | head -n 1)"
+          test -n "${GODOT_BIN}"
           chmod +x "${GODOT_BIN}"
           echo "GODOT_BIN=${GODOT_BIN}" >> "${GITHUB_ENV}"
-          curl -L --fail --retry 3 "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_mono_export_templates.tpz" -o "${RUNNER_TEMP}/godot/templates.tpz"
-          mkdir -p "${RUNNER_TEMP}/godot/templates-unpacked"
+          curl -L --fail --retry 3 "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_mono_export_templates.tpz" -o "${RUNNER_TEMP}/godot/templates.tpz"
           unzip -q "${RUNNER_TEMP}/godot/templates.tpz" -d "${RUNNER_TEMP}/godot/templates-unpacked"
           TEMPLATE_DIR="${RUNNER_TEMP}/godot/templates-unpacked/templates"
           test -d "${TEMPLATE_DIR}"
-          cp -a "${TEMPLATE_DIR}/." "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
-          test -f "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_debug.apk"
-          test -f "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_release.apk"
-          echo "Installed Godot Android export templates:" 
-          ls -lh "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.stable/" | head -n 20
+          cp -a "${TEMPLATE_DIR}/." "${HOME}/.local/share/godot/export_templates/${VERSION}.stable/"
+          test -s "${HOME}/.local/share/godot/export_templates/${VERSION}.stable/android_debug.apk"
+          test -s "${HOME}/.local/share/godot/export_templates/${VERSION}.stable/android_release.apk"
 
-      - name: Compile Godot C# project
+      - name: Restore and compile Godot project
         run: |
           dotnet restore Godot/WandaoChangsheng.Godot.csproj
           dotnet build Godot/WandaoChangsheng.Godot.csproj --configuration Release --no-restore
@@ -85,14 +77,14 @@ jobs:
       - name: Import Godot project
         run: "${GODOT_BIN}" --headless --editor --path Godot --quit
 
-      - name: Create temporary Android debug keystore
+      - name: Create debug keystore
         run: |
           keytool -genkeypair -v -keystore "${RUNNER_TEMP}/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=${RUNNER_TEMP}/debug.keystore" >> "${GITHUB_ENV}"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "${GITHUB_ENV}"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "${GITHUB_ENV}"
 
-      - name: Export Android ARM64 APK
+      - name: Export APK
         run: |
           mkdir -p artifacts
           "${GODOT_BIN}" --headless --path Godot --export-debug "Android" artifacts/WandaoChangsheng-Godot-Android.apk
