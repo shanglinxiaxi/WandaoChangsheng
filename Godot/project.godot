@@ -1,0 +1,22 @@
+; 万道长生 Godot project
+; Engine: Godot 4.7.2 stable (.NET edition)
+config_version=5
+
+[application]
+config/name="万道长生"
+run/main_scene="res://Scenes/Main.tscn"
+config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
+config/description="离线优先的多地区社会模拟修行 RPG"
+
+[display]
+window/size/viewport_width=720
+window/size/viewport_height=1280
+window/size/window_width_override=450
+window/size/window_height_override=800
+window/stretch/mode="canvas_items"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0.055, 0.063, 0.078, 1)
