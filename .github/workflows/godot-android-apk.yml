@@ -121,9 +121,16 @@ jobs:
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "${GITHUB_ENV}"
 
       - name: Export APK
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p artifacts
-          "${GODOT_BIN}" --headless --path Godot --export-debug "Android" ../artifacts/WandaoChangsheng-Godot-Android.apk
+          EXPORT_LOG="${RUNNER_TEMP}/godot-android-export.log"
+          "${GODOT_BIN}" --headless --path Godot --export-debug "Android" ../artifacts/WandaoChangsheng-Godot-Android.apk 2>&1 | tee "${EXPORT_LOG}"
+          if grep -Eq "ERROR: Export \.NET Project|Failed to build project|no solution file exists" "${EXPORT_LOG}"; then
+            echo "Godot reported a managed C# export failure; refusing to publish an incomplete APK."
+            exit 1
+          fi
           test -s artifacts/WandaoChangsheng-Godot-Android.apk
 
       - name: Verify APK package, signature and ARM64 payload
