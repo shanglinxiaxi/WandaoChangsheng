@@ -5,7 +5,14 @@ using Wandao.Domain;
 
 namespace Wandao.Infrastructure;
 
-public sealed record WorldSaveArchive(WorldSaveCheckpoint Checkpoint, IntegratedWorldState State);
+public sealed record WorldSaveArchive(WorldSaveCheckpoint Checkpoint, IntegratedWorldState State)
+{
+    public const int CurrentSchemaVersion = 1;
+    public const string CurrentRulesetVersion = "1.0.0";
+
+    public int SchemaVersion { get; init; } = CurrentSchemaVersion;
+    public string RulesetVersion { get; init; } = CurrentRulesetVersion;
+}
 
 /// <summary>
 /// Append-only local JSON checkpoint store. It writes only on in-game seven-day boundaries,
@@ -125,6 +132,14 @@ public sealed class JsonWorldSaveStore : IWorldSaveStore
 
     private void ValidateArchive(WorldSaveArchive archive)
     {
+        if (archive.SchemaVersion != WorldSaveArchive.CurrentSchemaVersion)
+            throw new InvalidDataException(
+                $"不支持的存档Schema版本：{archive.SchemaVersion}，当前支持 {WorldSaveArchive.CurrentSchemaVersion}");
+        if (!StringComparer.Ordinal.Equals(
+            archive.RulesetVersion, WorldSaveArchive.CurrentRulesetVersion))
+            throw new InvalidDataException(
+                $"存档规则版本不兼容：{archive.RulesetVersion}");
+
         var bytes = JsonSerializer.SerializeToUtf8Bytes(archive.State, _json);
         var hash = Convert.ToHexString(SHA256.HashData(bytes));
         if (!StringComparer.Ordinal.Equals(hash, archive.Checkpoint.ContentHash))
