@@ -129,12 +129,7 @@ jobs:
           echo "${BADGING}" | grep -F "sdkVersion:'26'"
           "${ANDROID_HOME}/build-tools/35.0.1/apksigner" verify --verbose "${APK}"
           unzip -Z1 "${APK}" > "${RUNNER_TEMP}/apk-files.txt"
-          grep -Eq '^lib/arm64-v8a/[^/]+\.so        with:
-          name: WandaoChangsheng-Godot-Android-ARM64
-          path: artifacts/WandaoChangsheng-Godot-Android.apk
-          if-no-files-found: error
-          retention-days: 30
- "${RUNNER_TEMP}/apk-files.txt"
+          grep -Eq '^lib/arm64-v8a/[^/]+\.so$' "${RUNNER_TEMP}/apk-files.txt"
           if grep -Eq '^lib/(armeabi-v7a|x86|x86_64)/' "${RUNNER_TEMP}/apk-files.txt"; then
             echo "Unexpected non-ARM64 native payload found."
             exit 1
@@ -142,7 +137,6 @@ jobs:
           sha256sum "${APK}"
           echo "APK size: ${APK_SIZE} bytes"
           echo "APK integrity, package identity, min API and ARM64 payload verified."
-
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
