@@ -145,7 +145,7 @@ public partial class Main : Control
         var household = state.Society.Households[0];
         var region = state.Society.Regions.FirstOrDefault(x => x.Id == person.RegionId);
         _dayLabel.Text = $"世界纪年 · 第 {state.Society.Day} 日 · 内核修订 {_session.Kernel.Revision}";
-        _personLabel.Text = $"人物：{person.Name} · 家庭：{person.FamilyId} · 所在地区：{person.RegionId}";
+        _personLabel.Text = $"人物：{person.Name} · 家庭：{household.Id} · 所在地区：{person.RegionId}";
         _regionLabel.Text = region is null
             ? "地区：未找到人物所在地区"
             : $"地区：{region.Name} · 家庭人口：{household.Population} · 家庭粮食：{household.Grain}";
