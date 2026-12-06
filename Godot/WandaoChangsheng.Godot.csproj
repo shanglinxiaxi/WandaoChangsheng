@@ -7,6 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../src/Wandao.Domain/Wandao.Domain.csproj" />
-    <ProjectReference Include="../src/Wandao.Unity.Persistence/Wandao.Unity.Persistence.csproj" />
+    <ProjectReference Include="../src/Wandao.Infrastructure/Wandao.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
