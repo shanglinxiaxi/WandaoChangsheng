@@ -83,4 +83,6 @@ Godot Presentation
 7. APK 包名、签名、最低 API 26、ARM64 ABI 与 ZIP 完整性检查。
 8. Artifact 上传。
 
+Android 导出使用 Godot 4.7.2 对应的 Gradle 模板，固定 minSdk 26、targetSdk 36、Build Tools 36.1.0 和 NDK 29.0.14206865。
+
 CI 通过不代表已完成真机验收。Android 安装、启动、后台挂起、进程回收、存档恢复和性能测试必须单独确认。

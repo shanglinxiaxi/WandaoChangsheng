@@ -69,19 +69,18 @@ jobs:
           set +o pipefail
           yes | "${SDKMANAGER}" --licenses >/dev/null
           set -o pipefail
-          "${SDKMANAGER}" --install "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;35.0.1" "build-tools;36.0.0" "ndk;28.1.13356709" "cmake;3.10.2.4988404"
+          "${SDKMANAGER}" --install "platform-tools" "platforms;android-36" "build-tools;36.1.0" "ndk;29.0.14206865" "cmake;3.10.2.4988404"
 
       - name: Verify Android toolchain compatibility
         shell: bash
         run: |
           set -euo pipefail
-          test -d "${ANDROID_HOME}/platforms/android-35"
           test -d "${ANDROID_HOME}/platforms/android-36"
-          test -x "${ANDROID_HOME}/build-tools/36.0.0/aapt"
-          test -x "${ANDROID_HOME}/build-tools/36.0.0/apksigner"
+          test -x "${ANDROID_HOME}/build-tools/36.1.0/aapt"
+          test -x "${ANDROID_HOME}/build-tools/36.1.0/apksigner"
           test -x "${ANDROID_HOME}/platform-tools/adb"
-          NDK_REVISION="$(sed -n 's/^Pkg.Revision = //p' "${ANDROID_HOME}/ndk/28.1.13356709/source.properties")"
-          test "${NDK_REVISION}" = "28.1.13356709"
+          NDK_REVISION="$(sed -n 's/^Pkg.Revision = //p' "${ANDROID_HOME}/ndk/29.0.14206865/source.properties")"
+          test "${NDK_REVISION}" = "29.0.14206865"
           java -version
           dotnet --version
 
@@ -193,10 +192,11 @@ jobs:
           APK="artifacts/WandaoChangsheng-Godot-Android.apk"
           test -s "${APK}"
           test "$(stat -c%s "${APK}")" -gt 1048576
-          BADGING="$("${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging "${APK}")"
+          BADGING="$("${ANDROID_HOME}/build-tools/36.1.0/aapt" dump badging "${APK}")"
           echo "${BADGING}" | grep -F "package: name='com.wandao.changsheng'"
           echo "${BADGING}" | grep -F "sdkVersion:'26'"
-          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose "${APK}"
+          echo "${BADGING}" | grep -F "targetSdkVersion:'36'"
+          "${ANDROID_HOME}/build-tools/36.1.0/apksigner" verify --verbose "${APK}"
           unzip -t "${APK}" >/dev/null
           unzip -Z1 "${APK}" > "${RUNNER_TEMP}/apk-files.txt"
           grep -Eq '^lib/arm64-v8a/[^/]+\.so$' "${RUNNER_TEMP}/apk-files.txt"
@@ -205,7 +205,7 @@ jobs:
             exit 1
           fi
           sha256sum "${APK}"
-          echo "APK package, signature, minimum API 26 and ARM64 payload verified."
+          echo "APK package, signature, minimum API 26, target API 36 and ARM64 payload verified."
 
       - name: Collect Godot managed build diagnostics
         if: always()
