@@ -9,7 +9,7 @@ public partial class Main : Control
 {
     private WorldSession _session = null!;
     private Label _day = null!, _region = null!, _person = null!, _cultivation = null!, _notice = null!;
-    private Button _advance = null!, _travel = null!, _interrupt = null!, _resume = null!, _retry = null!;
+    private Button _advance = null!, _travel = null!, _interrupt = null!, _resume = null!, _retry = null!, _cultivationToggle = null!;
     private bool _busy;
 
     public override async void _Ready()
