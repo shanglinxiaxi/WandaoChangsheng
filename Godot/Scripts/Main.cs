@@ -25,9 +25,9 @@ public partial class Main : Control
         var title = new Label
         {
             Text = "万道长生",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            AddThemeFontSizeOverride = { ["font_size"] = 32 }
+            HorizontalAlignment = HorizontalAlignment.Center
         };
+        title.AddThemeFontSizeOverride("font_size", 32);
         root.AddChild(title);
 
         var subtitle = new Label
