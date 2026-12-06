@@ -117,6 +117,8 @@ jobs:
           test -s "${SOURCE_ZIP}"
           mkdir -p Godot/android/build
           unzip -q -o "${SOURCE_ZIP}" -d Godot/android/build
+          echo "4.7.2.stable" > Godot/android/.build_version
+          touch Godot/android/build/.gdignore
           test -s Godot/android/build/build.gradle
           test -s Godot/android/build/settings.gradle
           test -s Godot/android/build/gradlew
