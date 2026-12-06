@@ -21,9 +21,10 @@ jobs:
 
       - name: Confirm workflow scheduler and source tree
         run: |
-          echo "Workflow reached runner."
+          set -euo pipefail
           test -f Godot/project.godot
           test -f Godot/WandaoChangsheng.Godot.csproj
+          test -f Godot/export_presets.cfg
 
       - name: Setup .NET SDKs
         uses: actions/setup-dotnet@v4
@@ -38,7 +39,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configure preinstalled Android SDK
+      - name: Configure Android SDK
         shell: bash
         run: |
           set -euo pipefail
@@ -48,11 +49,10 @@ jobs:
           echo "${ANDROID_HOME}/platform-tools" >> "${GITHUB_PATH}"
           SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           test -x "${SDKMANAGER}"
-          echo "SDKMANAGER=${SDKMANAGER}" >> "${GITHUB_ENV}"
           set +o pipefail
           yes | "${SDKMANAGER}" --licenses >/dev/null
           set -o pipefail
-          "${SDKMANAGER}" --install "platform-tools" "platforms;android-35" "build-tools;35.0.1" "ndk;28.1.13356709"
+          "${SDKMANAGER}" --install "platform-tools" "platforms;android-35" "build-tools;35.0.1" "ndk;28.1.13356709" "cmake;3.10.2.4988404"
 
       - name: Verify Android toolchain compatibility
         shell: bash
@@ -61,6 +61,7 @@ jobs:
           test -d "${ANDROID_HOME}/platforms/android-35"
           test -x "${ANDROID_HOME}/build-tools/35.0.1/aapt"
           test -x "${ANDROID_HOME}/build-tools/35.0.1/apksigner"
+          test -x "${ANDROID_HOME}/platform-tools/adb"
           NDK_REVISION="$(sed -n 's/^Pkg.Revision = //p' "${ANDROID_HOME}/ndk/28.1.13356709/source.properties")"
           test "${NDK_REVISION}" = "28.1.13356709"
           java -version
@@ -103,20 +104,13 @@ jobs:
           dotnet restore Godot/WandaoChangsheng.Godot.csproj
           dotnet build Godot/WandaoChangsheng.Godot.csproj --configuration Release --no-restore
 
-      - name: Import Godot project in editor mode
-        run: |
-          "${GODOT_BIN}" --headless --editor --path Godot --quit
+      - name: Import Godot project
+        run: "${GODOT_BIN}" --headless --editor --path Godot --quit
 
-      - name: Install Godot Android Gradle build template
+      - name: Create debug keystore
         shell: bash
         run: |
           set -euo pipefail
-          "${GODOT_BIN}" --headless --editor --path Godot --install-android-build-template --quit
-          test -s Godot/android/build/build.gradle
-          test -s Godot/android/build/settings.gradle
-
-      - name: Create debug keystore
-        run: |
           keytool -genkeypair -v -keystore "${RUNNER_TEMP}/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=${RUNNER_TEMP}/debug.keystore" >> "${GITHUB_ENV}"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "${GITHUB_ENV}"
@@ -127,15 +121,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts
+          APK="artifacts/WandaoChangsheng-Godot-Android.apk"
           EXPORT_LOG="${RUNNER_TEMP}/godot-android-export.log"
-          "${GODOT_BIN}" --headless --path Godot --export-debug "Android" ../artifacts/WandaoChangsheng-Godot-Android.apk 2>&1 | tee "${EXPORT_LOG}"
+          "${GODOT_BIN}" --headless --path Godot --export-debug "Android" "../${APK}" 2>&1 | tee "${EXPORT_LOG}"
           if grep -Eq "ERROR: Export \.NET Project|Failed to build project|no solution file exists" "${EXPORT_LOG}"; then
             echo "Godot reported a managed C# export failure."
             exit 1
           fi
-          test -s artifacts/WandaoChangsheng-Godot-Android.apk
+          test -s "${APK}"
 
-      - name: Verify APK package, signature and ARM64 payload
+      - name: Verify APK package, signature, minimum API and ARM64 payload
         shell: bash
         run: |
           set -euo pipefail
@@ -144,11 +139,17 @@ jobs:
           test "$(stat -c%s "${APK}")" -gt 1048576
           BADGING="$("${ANDROID_HOME}/build-tools/35.0.1/aapt" dump badging "${APK}")"
           echo "${BADGING}" | grep -F "package: name='com.wandao.changsheng'"
+          echo "${BADGING}" | grep -F "sdkVersion:'26'"
           "${ANDROID_HOME}/build-tools/35.0.1/apksigner" verify --verbose "${APK}"
+          unzip -t "${APK}" >/dev/null
           unzip -Z1 "${APK}" > "${RUNNER_TEMP}/apk-files.txt"
           grep -Eq '^lib/arm64-v8a/[^/]+\.so$' "${RUNNER_TEMP}/apk-files.txt"
-          if grep -Eq '^lib/(armeabi-v7a|x86|x86_64)/' "${RUNNER_TEMP}/apk-files.txt"; then exit 1; fi
+          if grep -Eq '^lib/(armeabi-v7a|x86|x86_64)/' "${RUNNER_TEMP}/apk-files.txt"; then
+            echo "Unexpected non-ARM64 native payload found."
+            exit 1
+          fi
           sha256sum "${APK}"
+          echo "APK package, signature, minimum API 26 and ARM64 payload verified."
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
