@@ -69,15 +69,16 @@ jobs:
           set +o pipefail
           yes | "${SDKMANAGER}" --licenses >/dev/null
           set -o pipefail
-          "${SDKMANAGER}" --install "platform-tools" "platforms;android-35" "build-tools;35.0.1" "ndk;28.1.13356709" "cmake;3.10.2.4988404"
+          "${SDKMANAGER}" --install "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;35.0.1" "build-tools;36.0.0" "ndk;28.1.13356709" "cmake;3.10.2.4988404"
 
       - name: Verify Android toolchain compatibility
         shell: bash
         run: |
           set -euo pipefail
           test -d "${ANDROID_HOME}/platforms/android-35"
-          test -x "${ANDROID_HOME}/build-tools/35.0.1/aapt"
-          test -x "${ANDROID_HOME}/build-tools/35.0.1/apksigner"
+          test -d "${ANDROID_HOME}/platforms/android-36"
+          test -x "${ANDROID_HOME}/build-tools/36.0.0/aapt"
+          test -x "${ANDROID_HOME}/build-tools/36.0.0/apksigner"
           test -x "${ANDROID_HOME}/platform-tools/adb"
           NDK_REVISION="$(sed -n 's/^Pkg.Revision = //p' "${ANDROID_HOME}/ndk/28.1.13356709/source.properties")"
           test "${NDK_REVISION}" = "28.1.13356709"
@@ -106,6 +107,21 @@ jobs:
           cp -a "${TEMPLATE_DIR}/." "${HOME}/.local/share/godot/export_templates/${VERSION}.stable.mono/"
           test -s "${HOME}/.local/share/godot/export_templates/${VERSION}.stable.mono/android_debug.apk"
           test -s "${HOME}/.local/share/godot/export_templates/${VERSION}.stable.mono/android_release.apk"
+
+      - name: Install Godot Android Gradle build template
+        shell: bash
+        run: |
+          set -euo pipefail
+          TEMPLATE_DIR="${HOME}/.local/share/godot/export_templates/4.7.2.stable.mono"
+          SOURCE_ZIP="${TEMPLATE_DIR}/android_source.zip"
+          test -s "${SOURCE_ZIP}"
+          mkdir -p Godot/android/build
+          unzip -q -o "${SOURCE_ZIP}" -d Godot/android/build
+          test -s Godot/android/build/build.gradle
+          test -s Godot/android/build/settings.gradle
+          test -s Godot/android/build/gradlew
+          chmod +x Godot/android/build/gradlew
+          echo "Godot Android Gradle template installed from the matching 4.7.2 export templates."
 
       - name: Generate Godot C# solution for export
         shell: bash
@@ -175,10 +191,10 @@ jobs:
           APK="artifacts/WandaoChangsheng-Godot-Android.apk"
           test -s "${APK}"
           test "$(stat -c%s "${APK}")" -gt 1048576
-          BADGING="$("${ANDROID_HOME}/build-tools/35.0.1/aapt" dump badging "${APK}")"
+          BADGING="$("${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging "${APK}")"
           echo "${BADGING}" | grep -F "package: name='com.wandao.changsheng'"
           echo "${BADGING}" | grep -F "sdkVersion:'26'"
-          "${ANDROID_HOME}/build-tools/35.0.1/apksigner" verify --verbose "${APK}"
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose "${APK}"
           unzip -t "${APK}" >/dev/null
           unzip -Z1 "${APK}" > "${RUNNER_TEMP}/apk-files.txt"
           grep -Eq '^lib/arm64-v8a/[^/]+\.so$' "${RUNNER_TEMP}/apk-files.txt"
