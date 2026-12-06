@@ -183,6 +183,28 @@ public sealed class WorldSessionService
         }
     }
 
+    public async Task<WorldKernelResult<IntegratedWorldState>> SetAutoCultivationAsync(
+        string personId,
+        bool enabled,
+        CancellationToken cancellationToken = default)
+    {
+        await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureWritable();
+            var snapshot = _kernel.ReadSnapshot();
+            var day = new WorldDay(snapshot.State.Society.Day);
+            var transactionId = $"world.cultivation.auto:{personId}:{day.Value}:{enabled}:{snapshot.Revision}";
+            return _kernel.SetAutoCultivation(
+                transactionId, snapshot.Revision, day, personId, enabled);
+        }
+        finally
+        {
+            _operationGate.Release();
+        }
+    }
+
     /// <summary>
     /// Retries a failed seven-day checkpoint without advancing the world a second time.
     /// The same operation gate prevents commands from racing with the retry.

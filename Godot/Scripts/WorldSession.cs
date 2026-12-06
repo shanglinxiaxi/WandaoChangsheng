@@ -63,6 +63,10 @@ public sealed class WorldSession
     public Task<WorldKernelResult<IntegratedWorldState>> ResumeTravelAsync(string travelId) =>
         _service.ResumeTravelAsync(travelId);
 
+    public Task<WorldKernelResult<IntegratedWorldState>> SetAutoCultivationAsync(
+        string personId, bool enabled) =>
+        _service.SetAutoCultivationAsync(personId, enabled);
+
     public async Task<bool> RetryCheckpointAsync()
     {
         try
