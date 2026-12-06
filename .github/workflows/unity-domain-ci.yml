@@ -1,12 +1,13 @@
-name: Unity Domain CI
+name: World Domain CI
 
 on:
   push:
-    branches: [feature/unified-csharp-world-kernel, feature/unity-2-5d-foundation, feature/unity-save-session-adapter, feature/unity-world-save-travel]
+    branches: [feature/unified-csharp-world-kernel, feature/unity-2-5d-foundation, feature/unity-save-session-adapter, feature/unity-world-save-travel, feature/godot-android-migration]
     paths:
       - 'src/**'
       - 'tests/**'
       - 'Unity/**'
+      - 'Godot/**'
       - 'docs/UNITY_SAVE_INTEGRATION.md'
       - '.github/workflows/unity-domain-ci.yml'
   pull_request:
@@ -18,7 +19,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: unity-domain-${{ github.ref }}
+  group: world-domain-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -37,9 +38,9 @@ jobs:
         run: dotnet restore tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj
       - name: Build
         run: dotnet build tests/Wandao.Domain.Tests/Wandao.Domain.Tests.csproj --no-restore --configuration Release
-      - name: Unity runtime compatibility build
+      - name: Engine-neutral domain compatibility build
         run: dotnet build src/Wandao.Domain/Wandao.Domain.csproj --no-restore --configuration Release -f netstandard2.1
-      - name: Publish Unity domain assembly
+      - name: Publish engine-neutral domain assembly
         uses: actions/upload-artifact@v4
         with:
           name: Wandao.Domain-netstandard2.1
