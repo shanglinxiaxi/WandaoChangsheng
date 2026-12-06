@@ -76,7 +76,7 @@ public partial class Main : Control
         var panel=new PanelContainer();
         var style=new StyleBoxFlat { BgColor=new Color("#172630"), BorderColor=new Color("#3a5052") };
         style.SetBorderWidthAll(1); style.SetCornerRadiusAll(14);
-        style.ContentMarginLeft=16; style.ContentMarginRight=16; style.ContentMarginTop=12; style.ContentMarginBottom=12;
+        style.ContentMarginLeft=24; style.ContentMarginRight=24; style.ContentMarginTop=18; style.ContentMarginBottom=18;
         panel.AddThemeStyleboxOverride("panel",style);
         var stack=new VBoxContainer(); stack.AddChild(Heading(title,24));
         var body=new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart };
@@ -87,10 +87,10 @@ public partial class Main : Control
     private static Button Action(Control parent,string text,Action action)
     {
         var b=new Button { Text=text, CustomMinimumSize=new Vector2(220,96), SizeFlagsHorizontal=SizeFlags.ExpandFill };
-        b.AddThemeFontSizeOverride("font_size",15);
+        b.AddThemeFontSizeOverride("font_size",26);
         var normal=new StyleBoxFlat { BgColor=new Color("#294b4c"), BorderColor=new Color("#71836d") };
         normal.SetBorderWidthAll(1); normal.SetCornerRadiusAll(12);
-        normal.ContentMarginLeft=12; normal.ContentMarginRight=12;
+        normal.ContentMarginLeft=16; normal.ContentMarginRight=16;
         b.AddThemeStyleboxOverride("normal",normal);
         var pressed=new StyleBoxFlat { BgColor=new Color("#1a3438") }; pressed.SetCornerRadiusAll(12);
         b.AddThemeStyleboxOverride("pressed",pressed); b.Pressed+=action; parent.AddChild(b); return b;
