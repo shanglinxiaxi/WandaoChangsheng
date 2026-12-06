@@ -1,0 +1,12 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../src/Wandao.Domain/Wandao.Domain.csproj" />
+    <ProjectReference Include="../src/Wandao.Unity.Persistence/Wandao.Unity.Persistence.csproj" />
+  </ItemGroup>
+</Project>
