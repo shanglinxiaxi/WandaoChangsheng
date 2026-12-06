@@ -2,14 +2,14 @@ name: World Domain CI
 
 on:
   push:
-    branches: [main, feature/unity-world-save-travel, feature/godot-android-migration]
+    branches: [main, feature/godot-android-migration]
     paths:
       - 'src/**'
       - 'tests/**'
       - 'Godot/**'
       - '.github/workflows/domain-ci.yml'
   pull_request:
-    branches: [main, feature/unity-world-save-travel]
+    branches: [main]
     paths:
       - 'src/**'
       - 'tests/**'
@@ -18,8 +18,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: world-domain-${{ github.ref }}
-  cancel-in-progress: false
+  group: world-domain-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
