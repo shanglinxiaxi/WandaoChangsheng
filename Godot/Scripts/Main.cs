@@ -28,24 +28,24 @@ public partial class Main : Control
         var scroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
         scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); AddChild(scroll);
         var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        foreach (var pair in new[] { ("margin_left",16),("margin_right",16),("margin_top",16),("margin_bottom",28) })
+        foreach (var pair in new[] { ("margin_left",24),("margin_right",24),("margin_top",24),("margin_bottom",36) })
             margin.AddThemeConstantOverride(pair.Item1,pair.Item2);
         scroll.AddChild(margin);
         var page = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        page.AddThemeConstantOverride("separation",14); margin.AddChild(page);
+        page.AddThemeConstantOverride("separation",18); margin.AddChild(page);
 
-        var hero = new PanelContainer { CustomMinimumSize = new Vector2(0,205), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var hero = new PanelContainer { CustomMinimumSize = new Vector2(0,250), SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var hs = new VBoxContainer(); hero.AddChild(hs);
         hs.AddChild(new TextureRect {
             Texture = GD.Load<Texture2D>("res://Assets/Illustrations/wanxian-river-valley.svg"),
-            CustomMinimumSize = new Vector2(0,160), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            CustomMinimumSize = new Vector2(0,200), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, SizeFlagsHorizontal = SizeFlags.ExpandFill
         });
-        var title = Heading("万道长生 · 山河为卷，众生为棋",20);
+        var title = Heading("万道长生 · 山河为卷，众生为棋",32);
         title.HorizontalAlignment = HorizontalAlignment.Center; hs.AddChild(title); page.AddChild(hero);
 
         _day = Card(page,"世界纪年"); _region = Card(page,"河谷州 · 地区"); _person = Card(page,"人物档案"); _cultivation = Card(page,"修行与传承");
-        page.AddChild(Heading("行止与修炼",18));
+        page.AddChild(Heading("行止与修炼",28));
         var actions = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         actions.AddThemeConstantOverride("h_separation",10); actions.AddThemeConstantOverride("v_separation",10); page.AddChild(actions);
         _advance = Action(actions,"闭关一日",AdvanceDay);
@@ -54,7 +54,7 @@ public partial class Main : Control
         _travel = Action(actions,"前往青岭州",StartTravel);
         _interrupt = Action(actions,"中断远行",InterruptTravel);
         _resume = Action(actions,"继续远行",ResumeTravel);
-        page.AddChild(Heading("存档与历程",18));
+        page.AddChild(Heading("存档与历程",28));
         _retry = Action(page,"重试七日存档",RetrySave);
         _notice = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _notice.AddThemeColorOverride("font_color",new Color("#e5c995")); page.AddChild(_notice);
@@ -62,7 +62,7 @@ public partial class Main : Control
             Text = "修行受根骨、功法、环境、精力和每日上限约束，不是无限点击增长。旅行会推进路程并保留中断进度；世界按七日检查点保存。",
             AutowrapMode = TextServer.AutowrapMode.WordSmart
         };
-        note.AddThemeFontSizeOverride("font_size",12); note.AddThemeColorOverride("font_color",new Color("#8b9aa0")); page.AddChild(note);
+        note.AddThemeFontSizeOverride("font_size",20); note.AddThemeColorOverride("font_color",new Color("#8b9aa0")); page.AddChild(note);
     }
 
     private static Label Heading(string text,int size)
@@ -76,21 +76,21 @@ public partial class Main : Control
         var panel=new PanelContainer();
         var style=new StyleBoxFlat { BgColor=new Color("#172630"), BorderColor=new Color("#3a5052") };
         style.SetBorderWidthAll(1); style.SetCornerRadiusAll(14);
-        style.ContentMarginLeft=16; style.ContentMarginRight=16; style.ContentMarginTop=12; style.ContentMarginBottom=12;
+        style.ContentMarginLeft=24; style.ContentMarginRight=24; style.ContentMarginTop=18; style.ContentMarginBottom=18;
         panel.AddThemeStyleboxOverride("panel",style);
-        var stack=new VBoxContainer(); stack.AddChild(Heading(title,17));
+        var stack=new VBoxContainer(); stack.AddChild(Heading(title,24));
         var body=new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart };
-        body.AddThemeFontSizeOverride("font_size",15); body.AddThemeColorOverride("font_color",new Color("#e3e6de"));
+        body.AddThemeFontSizeOverride("font_size",26); body.AddThemeColorOverride("font_color",new Color("#e3e6de"));
         stack.AddChild(body); panel.AddChild(stack); parent.AddChild(panel); return body;
     }
 
     private static Button Action(Control parent,string text,Action action)
     {
-        var b=new Button { Text=text, CustomMinimumSize=new Vector2(148,58), SizeFlagsHorizontal=SizeFlags.ExpandFill };
-        b.AddThemeFontSizeOverride("font_size",15);
+        var b=new Button { Text=text, CustomMinimumSize=new Vector2(220,96), SizeFlagsHorizontal=SizeFlags.ExpandFill };
+        b.AddThemeFontSizeOverride("font_size",26);
         var normal=new StyleBoxFlat { BgColor=new Color("#294b4c"), BorderColor=new Color("#71836d") };
         normal.SetBorderWidthAll(1); normal.SetCornerRadiusAll(12);
-        normal.ContentMarginLeft=12; normal.ContentMarginRight=12;
+        normal.ContentMarginLeft=16; normal.ContentMarginRight=16;
         b.AddThemeStyleboxOverride("normal",normal);
         var pressed=new StyleBoxFlat { BgColor=new Color("#1a3438") }; pressed.SetCornerRadiusAll(12);
         b.AddThemeStyleboxOverride("pressed",pressed); b.Pressed+=action; parent.AddChild(b); return b;
