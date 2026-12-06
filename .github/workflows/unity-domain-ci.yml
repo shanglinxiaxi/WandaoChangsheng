@@ -15,6 +15,7 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'Unity/**'
+      - 'Godot/**'
       - '.github/workflows/unity-domain-ci.yml'
   workflow_dispatch:
 
