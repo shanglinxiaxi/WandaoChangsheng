@@ -75,7 +75,8 @@ jobs:
           dotnet build Godot/WandaoChangsheng.Godot.csproj --configuration Release --no-restore
 
       - name: Import Godot project
-        run: "${GODOT_BIN}" --headless --editor --path Godot --quit
+        run: |
+          "${GODOT_BIN}" --headless --editor --path Godot --quit
 
       - name: Create debug keystore
         run: |
