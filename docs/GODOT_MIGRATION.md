@@ -28,7 +28,7 @@
 - 固定 Godot 4.7.2 stable .NET editor 与对应 export templates。
 - Godot 客户端使用 .NET 9；领域程序集保持引擎无关。
 - 使用 Java 17、Android Platform 36、Build Tools 36.1.0、NDK 29.0.14206865。
-- 采用 Godot 4.7.2 官方 `android_source.zip` 安装 Gradle 模板；启用 Gradle 并设置 `gradle_build/min_sdk=26`，因为预编译 APK 模板不提供该最低版本的可配置保证。
+- 采用 Godot 4.7.2 官方 `Mono export template 中的 android_source.zip` 安装 Gradle 模板；启用 Gradle 并设置 `gradle_build/min_sdk=26`，因为预编译 APK 模板不提供该最低版本的可配置保证。
 - APK 目标 ARM64、竖屏、包名 `com.wandao.changsheng`、最低 Android API 26。
 - CI 使用 debug keystore，仅用于开发测试；公开发行前必须使用受保护的 release keystore。
 - APK Artifact 必须通过包名、签名、最低 API、ABI 和文件完整性检查。

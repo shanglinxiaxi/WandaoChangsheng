@@ -22,7 +22,7 @@
 
 GitHub Actions 工作流：**Godot Android APK**。
 
-使用 Godot 4.7.2 对应的官方 `android_source.zip` 安装 Gradle 模板。由于预编译 APK 模板不能通过普通 preset 字段可靠地提高 minSdk，正式导出启用 Gradle，并显式设置 `gradle_build/min_sdk=26`。工具链检查 Java 17、Android Platform 36、Build Tools 36.1.0、NDK 29.0.14206865。APK 必须从 Manifest 实测包名、minSdk 26、签名和 ARM64 ABI 后才上传 Artifact。
+使用 Godot 4.7.2 对应的官方 `Mono export template 中的 android_source.zip` 安装 Gradle 模板。由于预编译 APK 模板不能通过普通 preset 字段可靠地提高 minSdk，正式导出启用 Gradle，并显式设置 `gradle_build/min_sdk=26`。工具链检查 Java 17、Android Platform 36、Build Tools 36.1.0、NDK 29.0.14206865。APK 必须从 Manifest 实测包名、minSdk 26、签名和 ARM64 ABI 后才上传 Artifact。
 
 ## 当前验证边界
 

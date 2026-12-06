@@ -116,7 +116,7 @@ jobs:
           test -s "${SOURCE_ZIP}"
           mkdir -p Godot/android/build
           unzip -q -o "${SOURCE_ZIP}" -d Godot/android/build
-          echo "4.7.2.stable" > Godot/android/.build_version
+          echo "4.7.2.stable.mono" > Godot/android/.build_version
           touch Godot/android/build/.gdignore
           test -s Godot/android/build/build.gradle
           test -s Godot/android/build/settings.gradle
@@ -136,7 +136,7 @@ jobs:
       - name: Restore and compile Godot project
         run: |
           dotnet restore Godot/WandaoChangsheng.Godot.csproj
-          dotnet build Godot/WandaoChangsheng.Godot.csproj --configuration Release --no-restore
+          dotnet build Godot/WandaoChangsheng.Godot.csproj --configuration Debug --no-restore
 
       - name: Import Godot project
         run: |
