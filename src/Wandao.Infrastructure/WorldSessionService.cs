@@ -183,6 +183,31 @@ public sealed class WorldSessionService
         }
     }
 
+    public async Task<WorldKernelResult<IntegratedWorldState>> AttemptBreakthroughAsync(
+        string personId,
+        int roll,
+        CancellationToken cancellationToken = default)
+    {
+        await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureWritable();
+            var snapshot = _kernel.ReadSnapshot();
+            var day = new WorldDay(snapshot.State.Society.Day);
+            return _kernel.AttemptBreakthrough(
+                $"world.cultivation.breakthrough:{personId}:{day.Value}",
+                snapshot.Revision,
+                day,
+                personId,
+                roll);
+        }
+        finally
+        {
+            _operationGate.Release();
+        }
+    }
+
     public async Task<WorldKernelResult<IntegratedWorldState>> SetAutoCultivationAsync(
         string personId,
         bool enabled,
