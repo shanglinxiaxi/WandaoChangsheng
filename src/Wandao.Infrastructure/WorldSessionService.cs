@@ -26,14 +26,15 @@ public sealed class WorldSessionService
         _kernel = new IntegratedWorldKernel(initialState);
     }
 
-    public IntegratedWorldState State => _kernel.ReadSnapshot().State;
-    public long Revision => _kernel.ReadSnapshot().Revision;
+    public WorldKernelSnapshot<IntegratedWorldState> ReadSnapshot() => _kernel.ReadSnapshot();
+    public IntegratedWorldState State => ReadSnapshot().State;
+    public long Revision => _kernel.Revision;
 
     /// <summary>
     /// Monotonic revision across process restarts. The kernel's in-memory revision starts at zero
     /// after loading; this offset preserves the checkpoint chain's persisted revision sequence.
     /// </summary>
-    public long PersistedRevision => checked(_revisionBase + Revision);
+    public long PersistedRevision => checked(_revisionBase + _kernel.Revision);
 
     public static WorldSessionService StartNew(
         IntegratedWorldState initialState,
@@ -66,10 +67,12 @@ public sealed class WorldSessionService
 
             var snapshot = _kernel.ReadSnapshot();
             var targetDay = new WorldDay(checked(snapshot.State.Society.Day + 1));
-            var tick = _kernel.RunWorldTick(
-                "world-day:" + targetDay.Value,
-                snapshot.Revision,
-                targetDay);
+            var tick = await Task.Run(
+                () => _kernel.RunWorldTick(
+                    "world-day:" + targetDay.Value,
+                    snapshot.Revision,
+                    targetDay),
+                cancellationToken).ConfigureAwait(false);
 
             if (!tick.Committed || !WorldSaveSchedule.IsCheckpointDay(targetDay))
                 return new WorldSessionTickResult(tick, null, null);

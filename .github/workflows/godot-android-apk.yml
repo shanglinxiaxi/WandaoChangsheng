@@ -2,7 +2,7 @@ name: Godot Android APK
 
 "on":
   push:
-    branches: [main, feature/unity-world-save-travel, feature/godot-android-migration]
+    branches: [main, feature/godot-android-migration]
     paths:
       - 'Godot/**'
       - 'src/**'

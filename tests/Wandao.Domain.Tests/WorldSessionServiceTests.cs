@@ -56,12 +56,13 @@ public sealed class WorldSessionServiceTests
         var store = new FailOnceWorldSaveStore();
         var session = WorldSessionService.StartNew(WorldSeedFactory.CreateInitial(), store);
 
-        for (var day = 1; day < WorldSaveSchedule.IntervalDays; day++)
+        for (var day = 1; day < WorldSaveSchedule.IntervalDays - 1; day++)
         {
             var result = await session.AdvanceOneDayAsync();
             Assert.True(result.Tick.Committed, result.Tick.RejectionReason);
         }
 
+        Assert.Equal(6, session.State.Society.Day);
         var failedCheckpoint = await session.AdvanceOneDayAsync();
         Assert.True(failedCheckpoint.Tick.Committed);
         Assert.Equal(7, session.State.Society.Day);

@@ -120,7 +120,7 @@ public partial class Main : Control
         _busy = true;
         try
         {
-            var person = _session.State.Society.People[0];
+            var person = _session.ReadSnapshot().State.Society.People[0];
             var result = await _session.StartTravelAsync(
                 DemoTravelId, [person.Id], person.RegionId, "ridge");
             RefreshWorldView(result.Committed
@@ -198,11 +198,12 @@ public partial class Main : Control
 
     private void RefreshWorldView(string message)
     {
-        var state = _session.State;
+        var snapshot = _session.ReadSnapshot();
+        var state = snapshot.State;
         var person = state.Society.People[0];
         var household = state.Society.Households[0];
         var region = state.Society.Regions.FirstOrDefault(x => x.Id == person.RegionId);
-        _dayLabel.Text = $"世界纪年 · 第 {state.Society.Day} 日 · 内核修订 {_session.Revision}";
+        _dayLabel.Text = $"世界纪年 · 第 {state.Society.Day} 日 · 内核修订 {snapshot.Revision}";
         _personLabel.Text = $"人物：{person.Name} · 家庭：{household.Id} · 所在地区：{person.RegionId}";
         _regionLabel.Text = region is null
             ? "地区：未找到人物所在地区"

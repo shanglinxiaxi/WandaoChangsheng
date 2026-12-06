@@ -22,7 +22,8 @@ public sealed class WorldSession
         SaveLocation = saveLocation;
     }
 
-    public IntegratedWorldState State => _service.State;
+    public WorldKernelSnapshot<IntegratedWorldState> ReadSnapshot() => _service.ReadSnapshot();
+    public IntegratedWorldState State => ReadSnapshot().State;
     public long Revision => _service.Revision;
     public string SaveLocation { get; }
     public string? LastSaveError { get; private set; }
