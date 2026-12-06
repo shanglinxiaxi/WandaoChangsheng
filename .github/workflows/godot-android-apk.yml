@@ -2,7 +2,7 @@ name: Godot Android APK
 
 "on":
   push:
-    branches: [main, feature/unity-world-save-travel, feature/godot-android-migration]
+    branches: [main, feature/godot-android-migration]
     paths:
       - 'Godot/**'
       - 'src/**'
@@ -10,7 +10,7 @@ name: Godot Android APK
       - '.github/workflows/godot-android-apk.yml'
       - '.github/workflows/domain-ci.yml'
   pull_request:
-    branches: [main, feature/unity-world-save-travel]
+    branches: [main]
     paths:
       - 'Godot/**'
       - 'src/**'
@@ -18,6 +18,10 @@ name: Godot Android APK
       - '.github/workflows/godot-android-apk.yml'
       - '.github/workflows/domain-ci.yml'
   workflow_dispatch:
+
+concurrency:
+  group: godot-android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
