@@ -1,6 +1,6 @@
 name: Godot Android APK
 
-on:
+"on":
   push:
     branches:
       - feature/godot-android-migration
