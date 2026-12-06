@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using Wandao.Domain;
 
@@ -12,13 +13,14 @@ public partial class Main : Control
     private Label _personLabel = null!;
     private Label _regionLabel = null!;
     private Label _statusLabel = null!;
+    private bool _busy;
     private const string DemoTravelId = "travel-founder-river-ridge";
 
-    public override void _Ready()
+    public override async void _Ready()
     {
         try
         {
-            _session = new WorldSession();
+            _session = await WorldSession.OpenAsync();
         }
         catch (Exception exception)
         {
@@ -88,18 +90,28 @@ public partial class Main : Control
         root.AddChild(button);
     }
 
-    private void AdvanceOneDay()
+    private async void AdvanceOneDay()
     {
+        if (_busy) return;
+        _busy = true;
         try
         {
-            var result = _session.AdvanceOneDay();
-            RefreshWorldView(result.Committed
+            var sessionResult = await _session.AdvanceOneDayAsync();
+            var tick = sessionResult.Tick;
+            var message = tick.Committed
                 ? "世界日结算成功。"
-                : "世界日结算被拒绝：" + result.RejectionReason);
+                : "世界日结算被拒绝：" + tick.RejectionReason;
+            if (sessionResult.CheckpointError is not null)
+                message += "\n七日存档失败，可单独重试：" + sessionResult.CheckpointError;
+            RefreshWorldView(message);
         }
         catch (Exception exception)
         {
             RefreshWorldView("推进世界日失败：" + exception.Message);
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 
@@ -130,12 +142,21 @@ public partial class Main : Control
             : "恢复失败：" + result.RejectionReason);
     }
 
-    private void RetryCheckpoint()
+    private async void RetryCheckpoint()
     {
-        var saved = _session.RetryCheckpoint();
-        RefreshWorldView(saved
-            ? "七日检查点重试成功。"
-            : _session.LastSaveError ?? "当前不是检查点日，无需重试。");
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var saved = await _session.RetryCheckpointAsync();
+            RefreshWorldView(saved
+                ? "七日检查点重试成功。"
+                : _session.LastSaveError ?? "当前不是检查点日，无需重试。");
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private void RefreshWorldView(string message)
