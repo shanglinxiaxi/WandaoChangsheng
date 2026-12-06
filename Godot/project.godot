@@ -4,6 +4,7 @@ config_version=5
 
 [application]
 config/name="万道长生"
+config/icon="res://Assets/icon.svg"
 run/main_scene="res://Scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 config/description="离线优先的多地区社会模拟修行 RPG"
