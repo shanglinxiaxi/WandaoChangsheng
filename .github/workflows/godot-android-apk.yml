@@ -67,11 +67,15 @@ jobs:
           chmod +x "${GODOT_BIN}"
           echo "GODOT_BIN=${GODOT_BIN}" >> "${GITHUB_ENV}"
           curl -L --fail --retry 3 "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_mono_export_templates.tpz" -o "${RUNNER_TEMP}/godot/templates.tpz"
-          mkdir -p "${RUNNER_TEMP}/godot/templates"
-          unzip -q "${RUNNER_TEMP}/godot/templates.tpz" -d "${RUNNER_TEMP}/godot/templates"
-          TEMPLATE_DIR="$(find "${RUNNER_TEMP}/godot/templates" -type d -name '*templates*' | head -n 1)"
-          if [ -z "${TEMPLATE_DIR}" ]; then TEMPLATE_DIR="${RUNNER_TEMP}/godot/templates"; fi
+          mkdir -p "${RUNNER_TEMP}/godot/templates-unpacked"
+          unzip -q "${RUNNER_TEMP}/godot/templates.tpz" -d "${RUNNER_TEMP}/godot/templates-unpacked"
+          TEMPLATE_DIR="${RUNNER_TEMP}/godot/templates-unpacked/templates"
+          test -d "${TEMPLATE_DIR}"
           cp -a "${TEMPLATE_DIR}/." "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          test -f "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_debug.apk"
+          test -f "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_release.apk"
+          echo "Installed Godot Android export templates:" 
+          ls -lh "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.stable/" | head -n 20
 
       - name: Compile Godot C# project
         run: |
