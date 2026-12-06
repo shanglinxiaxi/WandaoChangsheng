@@ -3,7 +3,7 @@ using Wandao.Domain;
 namespace Wandao.Infrastructure;
 
 /// <summary>
-/// Replaceable persistence port for the Unity client. Platform-specific storage owns only bytes;
+/// Replaceable persistence port for the Godot client. Platform-specific storage owns only bytes;
 /// the domain state and checkpoint policy remain authoritative in the application layer.
 /// </summary>
 public interface IWorldSaveStore
