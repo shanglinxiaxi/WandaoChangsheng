@@ -23,7 +23,7 @@
 
 ## 技术方向
 
-最终游戏客户端调整为 Unity + C#，采用 2.5D 国风世界表现（等距/斜俯视地图、立体城池建筑、2D 分层人物与经营 UI）。当前仓库仍是 Flutter + Dart 原型，作为现有玩法规则、数据结构与交互参考；Unity 迁移在独立分支进行，不覆盖稳定分支。领域模拟层保持纯 C#、不依赖 Unity 场景对象；Unity 负责渲染、交互和场景表现。本地离线存档优先。迁移细则见 [Unity 2.5D 技术迁移方案](docs/UNITY_2_5D_MIGRATION.md)。
+最终游戏客户端采用 Godot + C#，目标为 2.5D 国风世界表现（等距/斜俯视地图、立体城池建筑、2D 分层人物与经营 UI）。现有 Flutter/Dart 原型保留为玩法规则、数据结构与交互参考；Godot 迁移在独立分支进行，不覆盖稳定分支。领域模拟层保持纯 C#、不依赖 Godot 场景节点；Godot 负责渲染、交互和场景表现。本地离线存档优先。Unity 迁移工作保留为历史分支。迁移细则见 [Godot 引擎迁移方案](docs/GODOT_MIGRATION.md)。
 
 ## 开发原则
 
@@ -38,7 +38,7 @@
 
 当前为 Android 开发原型，已具备人物/势力基础模型、SQLite 持久化、秘境规则原型和新手指南。河谷州垂直切片已接入可操作的社会运行面板，包含多人物、家庭、地区库存、市场、财政、季节天气、任务队列和跨地区运输等第一阶段规则。完整《史海长河·万朝纪元》尚未完成；订单簿与自动套利、个体人口生命周期、地块产权制度、任务自动改派/重试等仍在后续研发。当前世界时间原子事务、旧存档合并迁移和跨领域资源耦合在独立开发分支验证中，只有 CI 与测试通过并合并后才计入稳定主线。
 
-GitHub Actions 负责 Flutter 分析、测试、Android debug APK 构建与 artifact 上传；请查看 [Actions](https://github.com/shanglinxiaxi/WandaoChangsheng/actions) 获取当前结果。云端构建成功不代表真实设备安装验收。
+GitHub Actions 负责现有 Flutter 原型分析/测试，以及 Godot C# 领域测试、Android ARM64 debug APK 云构建与 artifact 上传；请查看 [Actions](https://github.com/shanglinxiaxi/WandaoChangsheng/actions) 获取当前结果。Godot C# Android 导出仍属实验性支持，必须以实际 CI 和真机验收结果为准。
 
 ## 主要文档
 
