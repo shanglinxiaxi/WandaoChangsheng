@@ -113,6 +113,15 @@ jobs:
         run: |
           "${GODOT_BIN}" --headless --editor --path Godot --quit
 
+      - name: Install Godot Android Gradle build template
+        shell: bash
+        run: |
+          set -euo pipefail
+          "${GODOT_BIN}" --headless --path Godot --install-android-build-template
+          test -s Godot/android/build/build.gradle
+          test -s Godot/android/build/settings.gradle
+          echo "Godot Android Gradle build template installed."
+
       - name: Create debug keystore
         run: |
           keytool -genkeypair -v -keystore "${RUNNER_TEMP}/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
