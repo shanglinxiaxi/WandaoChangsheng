@@ -154,6 +154,28 @@ jobs:
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "${GITHUB_ENV}"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "${GITHUB_ENV}"
 
+      - name: Configure Gradle Maven mirror and conservative concurrency
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "${HOME}/.gradle/init.d"
+          cat > "${HOME}/.gradle/init.d/maven-central-mirror.gradle" <<'EOF'
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories {
+                  maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+              }
+          }
+          gradle.beforeProject { project ->
+              project.buildscript.repositories {
+                  maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+              }
+              project.repositories {
+                  maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+              }
+          }
+          EOF
+          printf 'org.gradle.workers.max=2\norg.gradle.parallel=false\n' >> "${HOME}/.gradle/gradle.properties"
+
       - name: Export APK
         shell: bash
         run: |
@@ -161,9 +183,22 @@ jobs:
           mkdir -p artifacts
           APK="artifacts/WandaoChangsheng-Godot-Android.apk"
           EXPORT_LOG="${RUNNER_TEMP}/godot-android-export.log"
-          "${GODOT_BIN}" --verbose --headless --path Godot --install-android-build-template --export-debug "Android" "../${APK}" 2>&1 | tee "${EXPORT_LOG}"
-          if grep -Eq "ERROR: Export \.NET Project|Failed to build project|no solution file exists" "${EXPORT_LOG}"; then
-            echo "Godot reported a managed C# export failure."
+          export_succeeded=0
+          for attempt in 1 2 3; do
+            if "${GODOT_BIN}" --verbose --headless --path Godot --install-android-build-template --export-debug "Android" "../${APK}" 2>&1 | tee "${EXPORT_LOG}"; then
+              export_succeeded=1
+              break
+            fi
+            if grep -Eq "429|Too Many Requests|Could not GET|Could not resolve" "${EXPORT_LOG}" && [ "${attempt}" -lt 3 ]; then
+              sleep "$((attempt * 30))"
+              continue
+            fi
+            break
+          done
+          if [ "${export_succeeded}" -ne 1 ]; then
+            if grep -Eq "ERROR: Export \.NET Project|Failed to build project|no solution file exists" "${EXPORT_LOG}"; then
+              echo "Godot reported a managed C# export failure."
+            fi
             exit 1
           fi
           test -s "${APK}"
