@@ -3,15 +3,16 @@ using Wandao.Domain;
 namespace Wandao.Infrastructure;
 
 /// <summary>
-/// Application boundary between a game client and the authoritative C# world kernel.
-/// Godot scenes and views must consume this service rather than own persistent world state.
+/// The single application write boundary between a game client, the authoritative world kernel,
+/// and checkpoint persistence. All world writes are serialized here.
 /// </summary>
 public sealed class WorldSessionService
 {
     private readonly IWorldSaveStore _saveStore;
     private readonly long _revisionBase;
-    private IntegratedWorldState? _pendingCheckpointState;
-    private long _pendingCheckpointRevision;
+    private readonly IntegratedWorldKernel _kernel;
+    private readonly SemaphoreSlim _operationGate = new(1, 1);
+    private bool _checkpointPending;
 
     private WorldSessionService(
         IntegratedWorldState initialState,
@@ -22,17 +23,17 @@ public sealed class WorldSessionService
         _saveStore = saveStore ?? throw new ArgumentNullException(nameof(saveStore));
         if (revisionBase < 0) throw new ArgumentOutOfRangeException(nameof(revisionBase));
         _revisionBase = revisionBase;
-        Kernel = new IntegratedWorldKernel(initialState);
+        _kernel = new IntegratedWorldKernel(initialState);
     }
 
-    public IntegratedWorldKernel Kernel { get; }
-    public bool HasPendingCheckpoint => _pendingCheckpointState is not null;
+    public IntegratedWorldState State => _kernel.ReadSnapshot().State;
+    public long Revision => _kernel.ReadSnapshot().Revision;
 
     /// <summary>
     /// Monotonic revision across process restarts. The kernel's in-memory revision starts at zero
     /// after loading; this offset preserves the checkpoint chain's persisted revision sequence.
     /// </summary>
-    public long PersistedRevision => checked(_revisionBase + Kernel.Revision);
+    public long PersistedRevision => checked(_revisionBase + Revision);
 
     public static WorldSessionService StartNew(
         IntegratedWorldState initialState,
@@ -50,91 +51,169 @@ public sealed class WorldSessionService
     }
 
     /// <summary>
-    /// Advances exactly one in-game day through the atomic world kernel. A seven-day checkpoint
-    /// is attempted only after the tick commits. A storage failure is retained as an immutable
-    /// pending snapshot and must be persisted before a later world day can advance.
+    /// Advances exactly one in-game day through the atomic world kernel. The operation gate remains
+    /// held through checkpoint persistence so no command can change the world between the tick
+    /// snapshot and the saved revision. A failed checkpoint blocks every later write until retried.
     /// </summary>
     public async Task<WorldSessionTickResult> AdvanceOneDayAsync(
-        string tickId,
-        long expectedKernelRevision,
-        WorldDay targetDay,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        // Never let the live world move beyond a failed checkpoint until that exact snapshot
-        // is safely stored. Retrying this write cannot execute the already-committed world tick.
-        if (_pendingCheckpointState is not null)
-        {
-            try
-            {
-                await PersistPendingCheckpointAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                throw new InvalidOperationException(
-                    "上一检查点尚未保存成功，已阻止推进下一世界日。请先重试存档。", exception);
-            }
-        }
-
-        var tick = Kernel.RunWorldTick(tickId, expectedKernelRevision, targetDay);
-        if (!tick.Committed || !WorldSaveSchedule.IsCheckpointDay(targetDay))
-            return new WorldSessionTickResult(tick, null, null);
-
-        _pendingCheckpointState = tick.State;
-        _pendingCheckpointRevision = PersistedRevision;
-
+        await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var checkpoint = await PersistPendingCheckpointAsync(cancellationToken).ConfigureAwait(false);
-            return new WorldSessionTickResult(tick, checkpoint, null);
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureWritable();
+
+            var snapshot = _kernel.ReadSnapshot();
+            var targetDay = new WorldDay(checked(snapshot.State.Society.Day + 1));
+            var tick = _kernel.RunWorldTick(
+                "world-day:" + targetDay.Value,
+                snapshot.Revision,
+                targetDay);
+
+            if (!tick.Committed || !WorldSaveSchedule.IsCheckpointDay(targetDay))
+                return new WorldSessionTickResult(tick, null, null);
+
+            try
+            {
+                var persistedRevision = checked(_revisionBase + tick.Revision);
+                var checkpoint = await _saveStore.SaveIfDueAsync(
+                    tick.State, persistedRevision, cancellationToken).ConfigureAwait(false);
+                if (checkpoint is null)
+                {
+                    _checkpointPending = true;
+                    return new WorldSessionTickResult(
+                        tick, null, "七日检查点未写入，必须先重试存档才能继续世界运行");
+                }
+
+                return new WorldSessionTickResult(tick, checkpoint, null);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                _checkpointPending = true;
+                return new WorldSessionTickResult(
+                    tick, null, "七日检查点写入被取消，必须先重试存档才能继续世界运行");
+            }
+            catch (Exception exception)
+            {
+                _checkpointPending = true;
+                return new WorldSessionTickResult(tick, null, exception.Message);
+            }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        finally
         {
-            throw;
+            _operationGate.Release();
         }
-        catch (Exception exception)
+    }
+
+    public async Task<WorldKernelResult<IntegratedWorldState>> StartTravelAsync(
+        string travelId,
+        IReadOnlyList<string> actorIds,
+        string originRegionId,
+        string destinationRegionId,
+        CancellationToken cancellationToken = default)
+    {
+        await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            return new WorldSessionTickResult(tick, null, exception.Message);
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureWritable();
+            var snapshot = _kernel.ReadSnapshot();
+            return _kernel.StartTravel(
+                "world.travel.start:" + travelId,
+                snapshot.Revision,
+                new WorldDay(snapshot.State.Society.Day),
+                travelId,
+                actorIds,
+                originRegionId,
+                destinationRegionId);
+        }
+        finally
+        {
+            _operationGate.Release();
+        }
+    }
+
+    public async Task<WorldKernelResult<IntegratedWorldState>> InterruptTravelAsync(
+        string travelId,
+        string reason,
+        CancellationToken cancellationToken = default)
+    {
+        await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureWritable();
+            var snapshot = _kernel.ReadSnapshot();
+            return _kernel.InterruptTravel(
+                "world.travel.interrupt:" + travelId,
+                snapshot.Revision,
+                new WorldDay(snapshot.State.Society.Day),
+                travelId,
+                reason);
+        }
+        finally
+        {
+            _operationGate.Release();
+        }
+    }
+
+    public async Task<WorldKernelResult<IntegratedWorldState>> ResumeTravelAsync(
+        string travelId,
+        CancellationToken cancellationToken = default)
+    {
+        await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureWritable();
+            var snapshot = _kernel.ReadSnapshot();
+            return _kernel.ResumeTravel(
+                "world.travel.resume:" + travelId,
+                snapshot.Revision,
+                new WorldDay(snapshot.State.Society.Day),
+                travelId);
+        }
+        finally
+        {
+            _operationGate.Release();
         }
     }
 
     /// <summary>
-    /// Retries the exact failed checkpoint snapshot, even if the live world has since been
-    /// restored or otherwise moved. The caller must never re-run the corresponding world tick.
+    /// Retries a failed seven-day checkpoint without advancing the world a second time.
+    /// The same operation gate prevents commands from racing with the retry.
     /// </summary>
     public async Task<WorldSaveCheckpoint?> RetryCheckpointAsync(
         CancellationToken cancellationToken = default)
     {
-        if (_pendingCheckpointState is not null)
-            return await PersistPendingCheckpointAsync(cancellationToken).ConfigureAwait(false);
+        await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var snapshot = _kernel.ReadSnapshot();
+            var day = new WorldDay(snapshot.State.Society.Day);
+            if (!WorldSaveSchedule.IsCheckpointDay(day))
+                return null;
 
-        var state = Kernel.State;
-        var day = new WorldDay(state.Society.Day);
-        if (!WorldSaveSchedule.IsCheckpointDay(day))
-            return null;
-
-        return await _saveStore.SaveIfDueAsync(
-            state, PersistedRevision, cancellationToken).ConfigureAwait(false);
+            var checkpoint = await _saveStore.SaveIfDueAsync(
+                snapshot.State,
+                checked(_revisionBase + snapshot.Revision),
+                cancellationToken).ConfigureAwait(false);
+            if (checkpoint is not null)
+                _checkpointPending = false;
+            return checkpoint;
+        }
+        finally
+        {
+            _operationGate.Release();
+        }
     }
 
-    private async Task<WorldSaveCheckpoint?> PersistPendingCheckpointAsync(
-        CancellationToken cancellationToken)
+    private void EnsureWritable()
     {
-        var state = _pendingCheckpointState
-            ?? throw new InvalidOperationException("没有待重试的世界检查点");
-        var revision = _pendingCheckpointRevision;
-
-        var checkpoint = await _saveStore.SaveIfDueAsync(
-            state, revision, cancellationToken).ConfigureAwait(false);
-
-        if (checkpoint is null)
-            throw new InvalidOperationException("存档服务未生成预期的七日检查点");
-
-        // Clear only after the persistence layer confirms success.
-        _pendingCheckpointState = null;
-        _pendingCheckpointRevision = 0;
-        return checkpoint;
+        if (_checkpointPending)
+            throw new InvalidOperationException(
+                "上一七日检查点尚未保存成功。请先重试存档；在检查点恢复前禁止推进时间或修改世界。");
     }
 }
 

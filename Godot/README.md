@@ -12,6 +12,8 @@
 - `Godot/`：只负责场景、渲染、地图、触控输入、UI、动画和资源加载。
 - `WorldSession` 是薄客户端适配器；会话启动、日结与检查点写入委托给 `WorldSessionService`。
 - `WorldSeedFactory` 提供确定性初始世界，不在场景脚本中维护世界规则。
+- 会话服务串行化所有世界写命令；七日存档失败时暂停后续写入，避免检查点遗漏或保存状态与版本不一致。
+- `project.godot` 显式绑定 `dotnet/project/assembly_name=WandaoChangsheng.Godot` 与 `WandaoChangsheng.Godot.csproj`。
 - UI 不得直接修改人物、人口、货币、库存、土地、债务或财政；所有变更经领域命令/事务提交。
 
 当前会话服务暂时与存档接口同处 Infrastructure 项目，避免过早增加项目数量；当应用用例明显增长时，再抽取独立 Application 程序集。

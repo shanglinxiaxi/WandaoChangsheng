@@ -22,6 +22,7 @@ Godot Presentation
 - Domain 不得引用任何引擎程序集、UI、存档实现或平台 API。
 - Infrastructure 实现存档接口并承载当前世界会话编排。
 - Godot 通过薄适配器调用会话服务，不自行创建第二套世界内核。
+- 会话服务用单一异步操作闸门串行化日结、旅行等所有写命令；七日检查点失败后，所有世界写入暂停，直到检查点重试成功。
 - `WorldSeedFactory` 放在 Infrastructure，初始世界数据不属于场景脚本。
 - 当前会话服务暂时与存档接口同处 Infrastructure，避免过早拆分程序集；当用例规模增长，再把接口和应用服务抽取到独立 `Wandao.Application` 项目。
 

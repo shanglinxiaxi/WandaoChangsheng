@@ -9,8 +9,8 @@ using Wandao.Infrastructure;
 namespace Wandao.GodotClient;
 
 /// <summary>
-/// Thin Godot adapter. Session lifecycle and persistence policy belong to Infrastructure;
-/// the client only forwards commands and exposes read-only world snapshots.
+/// Thin Godot adapter. It exposes read-only world data and forwards all writes to the
+/// serialized application service; the scene layer never owns the world kernel.
 /// </summary>
 public sealed class WorldSession
 {
@@ -22,8 +22,8 @@ public sealed class WorldSession
         SaveLocation = saveLocation;
     }
 
-    public IntegratedWorldKernel Kernel => _service.Kernel;
-    public IntegratedWorldState State => _service.Kernel.ReadSnapshot().State;
+    public IntegratedWorldState State => _service.State;
+    public long Revision => _service.Revision;
     public string SaveLocation { get; }
     public string? LastSaveError { get; private set; }
 
@@ -45,57 +45,30 @@ public sealed class WorldSession
 
     public async Task<WorldSessionTickResult> AdvanceOneDayAsync()
     {
-        var snapshot = Kernel.ReadSnapshot();
-        var nextDay = new WorldDay(checked(snapshot.State.Society.Day + 1));
-        var result = await _service.AdvanceOneDayAsync(
-            "godot-world-day:" + nextDay.Value,
-            snapshot.Revision,
-            nextDay);
+        var result = await _service.AdvanceOneDayAsync();
         LastSaveError = result.CheckpointError;
         return result;
     }
 
-    public WorldKernelResult<IntegratedWorldState> StartTravel(
-        string travelId, string actorId, string originRegionId, string destinationRegionId)
-    {
-        var snapshot = Kernel.ReadSnapshot();
-        return Kernel.StartTravel(
-            "godot-travel-start:" + travelId,
-            snapshot.Revision,
-            new WorldDay(snapshot.State.Society.Day),
-            travelId,
-            [actorId],
-            originRegionId,
-            destinationRegionId);
-    }
+    public Task<WorldKernelResult<IntegratedWorldState>> StartTravelAsync(
+        string travelId, IReadOnlyList<string> actorIds,
+        string originRegionId, string destinationRegionId) =>
+        _service.StartTravelAsync(travelId, actorIds, originRegionId, destinationRegionId);
 
-    public WorldKernelResult<IntegratedWorldState> InterruptTravel(string travelId, string reason)
-    {
-        var snapshot = Kernel.ReadSnapshot();
-        return Kernel.InterruptTravel(
-            "godot-travel-interrupt:" + travelId,
-            snapshot.Revision,
-            new WorldDay(snapshot.State.Society.Day),
-            travelId,
-            reason);
-    }
+    public Task<WorldKernelResult<IntegratedWorldState>> InterruptTravelAsync(
+        string travelId, string reason) =>
+        _service.InterruptTravelAsync(travelId, reason);
 
-    public WorldKernelResult<IntegratedWorldState> ResumeTravel(string travelId)
-    {
-        var snapshot = Kernel.ReadSnapshot();
-        return Kernel.ResumeTravel(
-            "godot-travel-resume:" + travelId,
-            snapshot.Revision,
-            new WorldDay(snapshot.State.Society.Day),
-            travelId);
-    }
+    public Task<WorldKernelResult<IntegratedWorldState>> ResumeTravelAsync(string travelId) =>
+        _service.ResumeTravelAsync(travelId);
 
     public async Task<bool> RetryCheckpointAsync()
     {
         try
         {
             var checkpoint = await _service.RetryCheckpointAsync();
-            LastSaveError = null;
+            if (checkpoint is not null)
+                LastSaveError = null;
             return checkpoint is not null;
         }
         catch (Exception exception)

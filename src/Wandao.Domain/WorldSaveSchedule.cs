@@ -45,10 +45,13 @@ public static class WorldSaveCheckpointChain
         {
             var item = ordered[index];
             if (item.Sequence != index + 1 ||
+                item.WorldDay <= 0 ||
+                item.WorldDay % WorldSaveSchedule.IntervalDays != 0 ||
+                (index == 0 && item.PreviousCheckpointId is not null) ||
                 (index > 0 && (item.PreviousCheckpointId != ordered[index - 1].Id ||
                     item.WorldDay <= ordered[index - 1].WorldDay ||
                     item.WorldRevision <= ordered[index - 1].WorldRevision)))
-                throw new InvalidOperationException("世界存档链损坏或发生回溯");
+                throw new InvalidOperationException("世界存档链损坏、周期错误或发生回溯");
         }
         return ordered[^1];
     }

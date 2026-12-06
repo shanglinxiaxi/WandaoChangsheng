@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Threading.Tasks;
 using Godot;
 using Wandao.Domain;
 
@@ -115,31 +114,69 @@ public partial class Main : Control
         }
     }
 
-    private void StartTravel()
+    private async void StartTravel()
     {
-        var state = _session.State;
-        var person = state.Society.People[0];
-        var result = _session.StartTravel(
-            DemoTravelId, person.Id, person.RegionId, "ridge");
-        RefreshWorldView(result.Committed
-            ? "旅行已提交，后续路段由世界日结算推进。"
-            : "旅行未能开始：" + result.RejectionReason);
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var person = _session.State.Society.People[0];
+            var result = await _session.StartTravelAsync(
+                DemoTravelId, [person.Id], person.RegionId, "ridge");
+            RefreshWorldView(result.Committed
+                ? "旅行已提交，后续路段由世界日结算推进。"
+                : "旅行未能开始：" + result.RejectionReason);
+        }
+        catch (Exception exception)
+        {
+            RefreshWorldView("旅行启动失败：" + exception.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
-    private void InterruptTravel()
+    private async void InterruptTravel()
     {
-        var result = _session.InterruptTravel(DemoTravelId, "玩家手动中断");
-        RefreshWorldView(result.Committed
-            ? "旅行已中断，人员位置与旅行记录已由领域内核更新。"
-            : "中断失败：" + result.RejectionReason);
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var result = await _session.InterruptTravelAsync(DemoTravelId, "玩家手动中断");
+            RefreshWorldView(result.Committed
+                ? "旅行已中断，人员位置与旅行记录已由领域内核更新。"
+                : "中断失败：" + result.RejectionReason);
+        }
+        catch (Exception exception)
+        {
+            RefreshWorldView("中断旅行失败：" + exception.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
-    private void ResumeTravel()
+    private async void ResumeTravel()
     {
-        var result = _session.ResumeTravel(DemoTravelId);
-        RefreshWorldView(result.Committed
-            ? "旅行已从保存的进度恢复。"
-            : "恢复失败：" + result.RejectionReason);
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var result = await _session.ResumeTravelAsync(DemoTravelId);
+            RefreshWorldView(result.Committed
+                ? "旅行已从保存的进度恢复。"
+                : "恢复失败：" + result.RejectionReason);
+        }
+        catch (Exception exception)
+        {
+            RefreshWorldView("恢复旅行失败：" + exception.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private async void RetryCheckpoint()
@@ -165,7 +202,7 @@ public partial class Main : Control
         var person = state.Society.People[0];
         var household = state.Society.Households[0];
         var region = state.Society.Regions.FirstOrDefault(x => x.Id == person.RegionId);
-        _dayLabel.Text = $"世界纪年 · 第 {state.Society.Day} 日 · 内核修订 {_session.Kernel.Revision}";
+        _dayLabel.Text = $"世界纪年 · 第 {state.Society.Day} 日 · 内核修订 {_session.Revision}";
         _personLabel.Text = $"人物：{person.Name} · 家庭：{household.Id} · 所在地区：{person.RegionId}";
         _regionLabel.Text = region is null
             ? "地区：未找到人物所在地区"

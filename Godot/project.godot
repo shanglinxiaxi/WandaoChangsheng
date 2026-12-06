@@ -22,3 +22,6 @@ renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
 textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.055, 0.063, 0.078, 1)
+
+[dotnet]
+project/assembly_name="WandaoChangsheng.Godot"

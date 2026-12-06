@@ -40,6 +40,7 @@ jobs:
           set -euo pipefail
           test -f Godot/project.godot
           test -f Godot/WandaoChangsheng.Godot.csproj
+grep -F 'project/assembly_name="WandaoChangsheng.Godot"' Godot/project.godot
           test -f Godot/export_presets.cfg
 
       - name: Setup .NET SDKs
@@ -188,12 +189,24 @@ jobs:
           sha256sum "${APK}"
           echo "APK package, signature, minimum API 26 and ARM64 payload verified."
 
+      - name: Collect Godot managed build diagnostics
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE="${HOME}/.local/share/godot/mono/build_logs"
+          TARGET="artifacts/godot-build-logs"
+          mkdir -p "${TARGET}"
+          if [ -d "${SOURCE}" ]; then
+            cp -R "${SOURCE}/." "${TARGET}/"
+          fi
+
       - name: Upload Godot managed build diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Wandao-Godot-managed-build-logs
-          path: Godot/.godot/mono/logs/**
+          path: artifacts/godot-build-logs/**
           if-no-files-found: warn
           retention-days: 7
 
