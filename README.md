@@ -25,12 +25,12 @@
 
 - **客户端：** Godot 4.7.2 stable（.NET edition），C#，Android ARM64 优先。
 - **领域层：** `src/Wandao.Domain`，纯 C# 权威世界状态、事务和每日结算，不依赖引擎。
-- **基础设施：** `src/Wandao.Infrastructure`，本地 JSON 存档、版本校验和会话服务。
+- **基础设施：** `src/Wandao.Infrastructure`，本地 JSON 存档、版本校验、世界会话服务和初始世界种子。
 - **表现层：** Godot 场景、地图、触控 UI、动画与资源加载。
-- **存档：** 本地离线优先，按游戏内七日建立检查点；保留校验、恢复和失败重试。
+- **存档：** 本地离线优先，按游戏内七日建立检查点；保留哈希校验、追加链、原子写入和失败重试。
 - **渲染：** 目标为 2.5D 国风世界表现（等距/斜俯视地图、城池建筑、分层人物与经营 UI）。
 
-旧 Flutter 原型仅作为玩法与数据迁移参考，不再作为正式客户端；Unity 客户端代码已从当前开发分支移除。迁移决策和验收边界见 [Godot 引擎迁移方案](docs/GODOT_MIGRATION.md)。
+旧 Flutter 原型保留在 `apps/mobile/`，仅用于玩法与数据迁移参考，不再作为正式客户端，不参与正式构建或交付；Flutter CI 已停用。Unity 客户端代码已从 Godot 迁移分支移除。当前正式技术路线见 [架构说明](docs/ARCHITECTURE.md) 和 [Godot 引擎迁移方案](docs/GODOT_MIGRATION.md)。
 
 ## 开发原则
 
@@ -54,4 +54,5 @@ GitHub Actions 负责 C# 领域测试、Godot 工程编译和 Android ARM64 debu
 - [本体与 DLC 策略](docs/BASE_GAME_AND_DLC_STRATEGY.md)
 - [核心人物与势力架构](docs/CORE_GAMEPLAY_ARCHITECTURE.md)
 - [核心玩法逻辑不变量](docs/CORE_GAMEPLAY_LOGIC_INVARIANTS.md)
+- [Godot 引擎迁移方案](docs/GODOT_MIGRATION.md)
 - [史海长河 DLC 世界设计](docs/HISTORY_DLC_WORLD_DESIGN.md)

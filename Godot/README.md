@@ -5,20 +5,25 @@
 - 目标：Android ARM64，竖屏，最低 Android API 26
 - 渲染：GL Compatibility，优先覆盖中端移动设备
 
-## 架构
+## 架构边界
 
-- `src/Wandao.Domain` 是唯一权威世界模拟与规则内核，保持引擎无关。
-- `src/Wandao.Infrastructure` 提供本地 JSON 存档和应用层服务，不依赖游戏引擎。
-- Godot 负责场景、渲染、触控输入、导航和表现层。
-- 人口、家庭、经济、土地、修行、势力和世界日结算规则不得写入场景脚本。
-- 存档版本与世界状态独立于 Godot 节点生命周期。
+- `src/Wandao.Domain`：唯一权威世界状态、事务与规则内核；保持引擎无关。
+- `src/Wandao.Infrastructure`：本地 JSON 存档、校验、世界会话服务和初始世界种子。
+- `Godot/`：只负责场景、渲染、地图、触控输入、UI、动画和资源加载。
+- `WorldSession` 是薄客户端适配器；会话启动、日结与检查点写入委托给 `WorldSessionService`。
+- `WorldSeedFactory` 提供确定性初始世界，不在场景脚本中维护世界规则。
+- UI 不得直接修改人物、人口、货币、库存、土地、债务或财政；所有变更经领域命令/事务提交。
+
+当前会话服务暂时与存档接口同处 Infrastructure 项目，避免过早增加项目数量；当应用用例明显增长时，再抽取独立 Application 程序集。
 
 ## Android 构建
 
 GitHub Actions 工作流：**Godot Android APK**。
 
-工作流安装 Godot 4.7.2 .NET 导出模板、.NET 9、Java 17 和 Android SDK，执行领域测试、编译 Godot C# 项目并导出 ARM64 APK。只有 APK Artifact 上传且包名、签名、最低 API 和 ABI 校验全部通过，才算构建成功。
+采用 Godot 4.7.2 对应的官方预编译 Android 导出模板，不启用自定义 Gradle 工程。工具链固定检查 Java 17、Android Platform/Build Tools 35、NDK 28.1.13356709。APK 必须验证包名、签名、最低 API 26 和 ARM64 ABI 后才上传 Artifact。
 
 ## 当前验证边界
 
-Godot C# Android 导出仍需以实际云构建和真机验证为准。当前主场景已接入统一 `IntegratedWorldKernel`、跨地区旅行和七日检查点存档；仍需继续补充场景级自动化测试、存档恢复测试和 Android 真机生命周期验证。
+领域规则测试和 Godot C# 工程编译是代码门槛，不等同于真机验收。Godot 官方仍将 C# Android 导出标注为实验性支持；需要继续验证 Android 安装启动、应用挂起/恢复、进程被系统回收后的存档恢复、长时间运行和中端设备性能。
+
+当前主场景是世界内核接入用的功能验证界面，不代表最终美术和完整玩法 UI。
