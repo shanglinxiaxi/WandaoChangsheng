@@ -241,30 +241,6 @@ public partial class Main : Control
         _ => "未知境界"
     };
 
-    private async void ToggleAutoCultivation()
-    {
-        if (_busy) return;
-        _busy = true;
-        try
-        {
-            var state = _session.ReadSnapshot().State;
-            var person = state.Society.People.First(item => item.Active);
-            var profile = state.CultivationProfileItems.First(item => item.PersonId == person.Id);
-            var result = await _session.SetAutoCultivationAsync(person.Id, !profile.AutoCultivation);
-            RefreshWorldView(result.Committed
-                ? (profile.AutoCultivation ? "已暂停自动修炼。" : "已开启自动修炼。")
-                : "自动修炼设置未提交：" + result.RejectionReason);
-        }
-        catch (Exception exception)
-        {
-            RefreshWorldView("自动修炼设置失败：" + exception.Message);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
     private void RefreshWorldView(string message)
     {
         var snapshot = _session.ReadSnapshot();
